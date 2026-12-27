@@ -34,7 +34,7 @@ Name: "desktopicon"; Description: "Een snelkoppeling op het bureaublad maken"; G
 
 [Files]
 Source: "..\publish\CrystalBall-VideoConverter.ps1"; DestDir: "{app}"; Flags: ignoreversion
-Source: "CrystalBall-Launcher.vbs"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\\publish\\CrystalBall-Launcher.vbs"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\publish\ffmpeg\*"; DestDir: "{app}\ffmpeg"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\publish\LICENSES\*"; DestDir: "{app}\LICENSES"; Flags: ignoreversion recursesubdirs createallsubdirs
 
