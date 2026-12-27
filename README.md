@@ -37,6 +37,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution, review, and release-sec
 - Converted videos: `%USERPROFILE%\\Videos\\CrystalBallVideoConverter`
 
 ## Current limitations
-- The installer offers Dutch and English setup languages, although some custom installer labels remain Dutch.
-- The application interface is currently Dutch. A Dutch/English language selector and full English translation of the application interface and messages are in development; they are not available in the current release yet.
+- The installer and application interface support Dutch and English.
+- The application includes a Dutch/English language selector. The main interface, conversion messages, USB copy workflow, dialogs, and update messages are available in both languages.
 - The app can check GitHub Releases for updates and launch the new installer. Running the installer over an existing installation updates the application in the same Program Files folder; user videos and settings are kept.
