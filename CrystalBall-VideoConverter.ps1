@@ -11,11 +11,16 @@ public static extern System.IntPtr GetConsoleWindow();
 
 [System.Runtime.InteropServices.DllImport("user32.dll")]
 public static extern bool ShowWindow(System.IntPtr hWnd, int nCmdShow);
+
+[System.Runtime.InteropServices.DllImport("kernel32.dll")]
+public static extern bool FreeConsole();
 '@
 $consoleWindow = [KristallenBol.ConsoleWindow]::GetConsoleWindow()
 if ($consoleWindow -ne [System.IntPtr]::Zero) {
     [void][KristallenBol.ConsoleWindow]::ShowWindow($consoleWindow, 0)
 }
+# Koppel het proces los van de console-host; sluiten van een terminalvenster kan de app niet meer beëindigen.
+[void][KristallenBol.ConsoleWindow]::FreeConsole()
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -340,8 +345,14 @@ function New-KristallenBolShortcut {
         $shell = New-Object -ComObject WScript.Shell
         $shortcutPath = Join-Path $desktop "Crystal Ball Video Converter.lnk"
         $shortcut = $shell.CreateShortcut($shortcutPath)
-        $shortcut.TargetPath = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
-        $shortcut.Arguments = '-NoProfile -ExecutionPolicy Bypass -STA -File "' + $scriptPath + '"'
+        $launcherPath = Join-Path $InstallFolder "CrystalBall-Launcher.vbs"
+        if (Test-Path -LiteralPath $launcherPath -PathType Leaf) {
+            $shortcut.TargetPath = Join-Path $env:SystemRoot "System32\wscript.exe"
+            $shortcut.Arguments = '"' + $launcherPath + '"'
+        } else {
+            $shortcut.TargetPath = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+            $shortcut.Arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -STA -File "' + $scriptPath + '"'
+        }
         $shortcut.WorkingDirectory = $InstallFolder
         $shortcut.IconLocation = "$iconPath,0"
         $shortcut.Description = "Convert videos for your Crystal Ball device"
