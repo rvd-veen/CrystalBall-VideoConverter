@@ -1,5 +1,5 @@
 ﻿# Video Kristallen Bol - Windows GUI
-$AppVersion = "1.0.3"
+$AppVersion = "1.0.4"
 $GitHubRepository = "rvd-veen/CrystalBall-VideoConverter"
 # Vereist: FFmpeg geïnstalleerd via winget (Gyan.FFmpeg.Shared)
 
@@ -105,9 +105,11 @@ try {
         "Icoon niet beschikbaar", "OK", "Warning"
     ) | Out-Null
 }
-$form.Size = New-Object System.Drawing.Size(790, 800)
+$form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::Dpi
+$form.AutoScaleDimensions = New-Object System.Drawing.SizeF(96, 96)
+$form.Size = New-Object System.Drawing.Size(900, 850)
 $form.StartPosition = "CenterScreen"
-$form.MinimumSize = New-Object System.Drawing.Size(790, 800)
+$form.MinimumSize = New-Object System.Drawing.Size(820, 780)
 
 $font = New-Object System.Drawing.Font("Segoe UI", 9)
 $form.Font = $font
@@ -133,7 +135,7 @@ $form.Controls.Add($listLabel)
 
 $list = New-Object System.Windows.Forms.ListBox
 $list.Location = New-Object System.Drawing.Point(22, 130)
-$list.Size = New-Object System.Drawing.Size(585, 115)
+$list.Size = New-Object System.Drawing.Size(690, 115)
 $list.HorizontalScrollbar = $true
 $list.AllowDrop = $true
 $form.Controls.Add($list)
@@ -141,38 +143,38 @@ $form.Controls.Add($list)
 $dropHint = New-Object System.Windows.Forms.Label
 $dropHint.Text = "Tip: sleep video's vanuit Verkenner hierheen om ze toe te voegen."
 $dropHint.Location = New-Object System.Drawing.Point(22, 247)
-$dropHint.Size = New-Object System.Drawing.Size(585, 18)
+$dropHint.Size = New-Object System.Drawing.Size(690, 18)
 $dropHint.ForeColor = [System.Drawing.Color]::DimGray
 $form.Controls.Add($dropHint)
 
 $addButton = New-Object System.Windows.Forms.Button
 $addButton.Text = "Video's toevoegen..."
-$addButton.Location = New-Object System.Drawing.Point(620, 130)
+$addButton.Location = New-Object System.Drawing.Point(730, 130)
 $addButton.Size = New-Object System.Drawing.Size(110, 34)
 $form.Controls.Add($addButton)
 
 $removeButton = New-Object System.Windows.Forms.Button
 $removeButton.Text = "Selectie wissen"
-$removeButton.Location = New-Object System.Drawing.Point(620, 172)
+$removeButton.Location = New-Object System.Drawing.Point(730, 172)
 $removeButton.Size = New-Object System.Drawing.Size(110, 34)
 $form.Controls.Add($removeButton)
 
 $outLabel = New-Object System.Windows.Forms.Label
 $outLabel.Text = "Eindresultaten opslaan in:"
 $outLabel.Location = New-Object System.Drawing.Point(22, 270)
-$outLabel.Size = New-Object System.Drawing.Size(100, 22)
+$outLabel.Size = New-Object System.Drawing.Size(260, 22)
 $form.Controls.Add($outLabel)
 
 $outBox = New-Object System.Windows.Forms.TextBox
 $outBox.Location = New-Object System.Drawing.Point(22, 295)
-$outBox.Size = New-Object System.Drawing.Size(585, 25)
+$outBox.Size = New-Object System.Drawing.Size(690, 25)
 $outBox.Text = $OutputFolder
 $form.Controls.Add($outBox)
 
 $outButton = New-Object System.Windows.Forms.Button
 $outButton.Text = "Bladeren..."
-$outButton.Location = New-Object System.Drawing.Point(620, 291)
-$outButton.Size = New-Object System.Drawing.Size(110, 32)
+$outButton.Location = New-Object System.Drawing.Point(730, 291)
+$outButton.Size = New-Object System.Drawing.Size(120, 32)
 $form.Controls.Add($outButton)
 
 $modeLabel = New-Object System.Windows.Forms.Label
@@ -209,30 +211,15 @@ $form.Controls.Add($orderHint)
 
 $upButton = New-Object System.Windows.Forms.Button
 $upButton.Text = "Omhoog"
-$upButton.Location = New-Object System.Drawing.Point(620, 210)
+$upButton.Location = New-Object System.Drawing.Point(730, 210)
 $upButton.Size = New-Object System.Drawing.Size(110, 28)
 $form.Controls.Add($upButton)
 
 $downButton = New-Object System.Windows.Forms.Button
 $downButton.Text = "Omlaag"
-$downButton.Location = New-Object System.Drawing.Point(620, 244)
+$downButton.Location = New-Object System.Drawing.Point(730, 244)
 $downButton.Size = New-Object System.Drawing.Size(110, 28)
 $form.Controls.Add($downButton)
-
-$shortcutCheck = New-Object System.Windows.Forms.CheckBox
-$shortcutCheck.Text = "Maak ook een snelkoppeling op mijn bureaublad"
-$shortcutCheck.Location = New-Object System.Drawing.Point(22, 455)
-$shortcutCheck.Size = New-Object System.Drawing.Size(400, 24)
-$shortcutCheck.Checked = $false
-$form.Controls.Add($shortcutCheck)
-
-$shortcutButton = New-Object System.Windows.Forms.Button
-$shortcutButton.Text = "Snelkoppeling maken"
-$shortcutButton.Location = New-Object System.Drawing.Point(500, 450)
-$shortcutButton.Size = New-Object System.Drawing.Size(180, 30)
-$form.Controls.Add($shortcutButton)
-$shortcutButton.Enabled = $false
-$shortcutCheck.Add_CheckedChanged({ $shortcutButton.Enabled = $shortcutCheck.Checked })
 
 $startButton = New-Object System.Windows.Forms.Button
 $startButton.Text = "Start conversie"
@@ -249,6 +236,12 @@ $copyButton.Location = New-Object System.Drawing.Point(205, 490)
 $copyButton.Size = New-Object System.Drawing.Size(230, 40)
 $copyButton.BackColor = [System.Drawing.Color]::FromArgb(220, 232, 250)
 $form.Controls.Add($copyButton)
+
+$updateButton = New-Object System.Windows.Forms.Button
+$updateButton.Text = "Controleren op updates"
+$updateButton.Location = New-Object System.Drawing.Point(590, 490)
+$updateButton.Size = New-Object System.Drawing.Size(240, 40)
+$form.Controls.Add($updateButton)
 
 $stopButton = New-Object System.Windows.Forms.Button
 $stopButton.Text = "Stoppen"
@@ -273,7 +266,7 @@ $stopButton.Add_Click({
 
 $progress = New-Object System.Windows.Forms.ProgressBar
 $progress.Location = New-Object System.Drawing.Point(22, 535)
-$progress.Size = New-Object System.Drawing.Size(708, 22)
+$progress.Size = New-Object System.Drawing.Size(808, 22)
 $progress.Minimum = 0
 $progress.Value = 0
 $form.Controls.Add($progress)
@@ -281,12 +274,12 @@ $form.Controls.Add($progress)
 $status = New-Object System.Windows.Forms.Label
 $status.Text = "Klaar om video's toe te voegen."
 $status.Location = New-Object System.Drawing.Point(22, 565)
-$status.Size = New-Object System.Drawing.Size(700, 22)
+$status.Size = New-Object System.Drawing.Size(800, 22)
 $form.Controls.Add($status)
 
 $log = New-Object System.Windows.Forms.TextBox
 $log.Location = New-Object System.Drawing.Point(22, 590)
-$log.Size = New-Object System.Drawing.Size(708, 130)
+$log.Size = New-Object System.Drawing.Size(808, 150)
 $log.Multiline = $true
 $log.ReadOnly = $true
 $log.ScrollBars = "Vertical"
@@ -294,109 +287,6 @@ $form.Controls.Add($log)
 
 $script:files = New-Object System.Collections.ArrayList
 $script:manualOrder = $false
-
-function New-KristallenBolShortcut {
-    try {
-        $desktop = [Environment]::GetFolderPath([Environment+SpecialFolder]::DesktopDirectory)
-        if ([string]::IsNullOrWhiteSpace($desktop) -or -not (Test-Path -LiteralPath $desktop -PathType Container)) {
-            throw "De bureaubladmap is niet beschikbaar."
-        }
-
-        $scriptPath = Join-Path $InstallFolder "CrystalBall-VideoConverter.ps1"
-        if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
-            # Gebruik het daadwerkelijk gestarte script als de bestandsnaam anders is.
-            $scriptPath = $PSCommandPath
-        }
-        if ([string]::IsNullOrWhiteSpace($scriptPath) -or -not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
-            throw "Het PowerShell-script kon niet worden gevonden. Plaats het script eerst in C:\KristallenBol."
-        }
-
-        # Maak een herkenbaar eigen pictogram: blauwe kristallen bol met afspeeldriehoek.
-        $iconPath = Join-Path $BaseFolder "KristallenBol.ico"
-        $bitmap = New-Object System.Drawing.Bitmap(64, 64)
-        $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-        $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-        $graphics.Clear([System.Drawing.Color]::Transparent)
-        $rect = New-Object System.Drawing.Rectangle(4, 4, 56, 56)
-        $brush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
-            $rect,
-            [System.Drawing.Color]::FromArgb(35, 105, 220),
-            [System.Drawing.Color]::FromArgb(20, 35, 95),
-            [System.Drawing.Drawing2D.LinearGradientMode]::ForwardDiagonal
-        )
-        $graphics.FillEllipse($brush, 4, 4, 56, 56)
-        $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::White, 3)
-        $graphics.DrawEllipse($pen, 5, 5, 54, 54)
-        $points = [System.Drawing.Point[]]@(
-            (New-Object System.Drawing.Point(26, 18)),
-            (New-Object System.Drawing.Point(47, 32)),
-            (New-Object System.Drawing.Point(26, 46))
-        )
-        $graphics.FillPolygon([System.Drawing.Brushes]::White, $points)
-        $graphics.Dispose()
-        $brush.Dispose()
-        $pen.Dispose()
-
-        $hIcon = $bitmap.GetHicon()
-        $icon = [System.Drawing.Icon]::FromHandle($hIcon)
-        $stream = [System.IO.File]::Open($iconPath, [System.IO.FileMode]::Create)
-        try { $icon.Save($stream) } finally { $stream.Dispose(); $icon.Dispose(); $bitmap.Dispose() }
-
-        $shell = New-Object -ComObject WScript.Shell
-        $shortcutPath = Join-Path $desktop "Crystal Ball Video Converter.lnk"
-        $shortcut = $shell.CreateShortcut($shortcutPath)
-        $launcherPath = Join-Path $InstallFolder "CrystalBall-Launcher.vbs"
-        if (Test-Path -LiteralPath $launcherPath -PathType Leaf) {
-            $shortcut.TargetPath = Join-Path $env:SystemRoot "System32\wscript.exe"
-            $shortcut.Arguments = '"' + $launcherPath + '"'
-        } else {
-            $shortcut.TargetPath = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
-            $shortcut.Arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -STA -File "' + $scriptPath + '"'
-        }
-        $shortcut.WorkingDirectory = $InstallFolder
-        $shortcut.IconLocation = "$iconPath,0"
-        $shortcut.Description = "Convert videos for your Crystal Ball device"
-        $shortcut.Save()
-        return $shortcutPath
-    } catch {
-        throw $_
-    }
-}
-
-# Maak bij de eerste succesvolle start automatisch een bureaubladsnelkoppeling.
-# De snelkoppeling start PowerShell met -ExecutionPolicy Bypass, zodat de gebruiker
-# voortaan alleen het bureaubladpictogram hoeft te openen.
-try {
-    $desktopShortcut = New-KristallenBolShortcut
-    $log.AppendText("Bureaubladsnelkoppeling gecontroleerd/aangemaakt: $desktopShortcut`r`n")
-} catch {
-    $log.AppendText("Automatisch aanmaken van de snelkoppeling is niet gelukt: $($_.Exception.Message)`r`n")
-}
-
-$shortcutButton.Add_Click({
-    try {
-        $created = New-KristallenBolShortcut
-        $shortcutCheck.Checked = $true
-        [System.Windows.Forms.MessageBox]::Show("De snelkoppeling is aangemaakt op het bureaublad:`r`n$created`r`n`r`nHet pictogram is opgeslagen in $BaseFolder.", "Snelkoppeling aangemaakt", "OK", "Information") | Out-Null
-    } catch {
-        [System.Windows.Forms.MessageBox]::Show("De snelkoppeling kon niet worden aangemaakt:`r`n$($_.Exception.Message)", "Snelkoppeling mislukt", "OK", "Error") | Out-Null
-    }
-})
-
-# Zorg automatisch voor één startpunt op het bureaublad.
-# De snelkoppeling start PowerShell met een tijdelijke ExecutionPolicy Bypass;
-# de systeeminstelling van Windows wordt hierdoor niet gewijzigd.
-try {
-    $desktopFolder = [Environment]::GetFolderPath([Environment+SpecialFolder]::DesktopDirectory)
-    $desktopShortcut = Join-Path $desktopFolder "Crystal Ball Video Converter.lnk"
-    if (-not (Test-Path -LiteralPath $desktopShortcut -PathType Leaf)) {
-        $null = New-KristallenBolShortcut
-        $status.Text = "Snelkoppeling is automatisch op je bureaublad aangemaakt."
-    }
-} catch {
-    # De omzetter blijft bruikbaar als het bureaublad niet toegankelijk is.
-    $log.AppendText("Snelkoppeling kon niet automatisch worden aangemaakt: $($_.Exception.Message)`r`n")
-}
 
 function Test-FolderWritable([string]$Path) {
     try {
@@ -989,6 +879,38 @@ $copyButton.Add_Click({
     [System.Windows.Forms.MessageBox]::Show("Kopiëren afgerond.`r`nGelukt: $copied`r`nMislukt: $copyFailed`r`n`r`nBestaande video's zijn niet overschreven.", "Klaar", "OK", "Information") | Out-Null
 })
 
+$updateButton.Add_Click({
+    $updateButton.Enabled = $false
+    $status.Text = "Controleren op updates..."
+    $form.Refresh()
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$GitHubRepository/releases/latest" -Headers @{ "User-Agent" = "CrystalBallVideoConverter" } -TimeoutSec 20
+        $latestVersion = ([string]$release.tag_name).TrimStart("v")
+        if ([version]$latestVersion -le [version]$AppVersion) {
+            $status.Text = "Je gebruikt de nieuwste versie ($AppVersion)."
+            [System.Windows.Forms.MessageBox]::Show("Je gebruikt al de nieuwste versie ($AppVersion).", "Geen update beschikbaar", "OK", "Information") | Out-Null
+        } else {
+            $asset = $release.assets | Where-Object { $_.name -match "^CrystalBall-Video-Converter-Setup-.*\.exe$" } | Select-Object -First 1
+            if (-not $asset) { throw "De nieuwste GitHub-release bevat geen installerbestand." }
+            $answer = [System.Windows.Forms.MessageBox]::Show("Versie $latestVersion is beschikbaar. Je huidige versie is $AppVersion. Wilt u de update downloaden en installeren? De app wordt hiervoor afgesloten.", "Update beschikbaar", [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
+            if ($answer -eq [System.Windows.Forms.DialogResult]::Yes) {
+                $installerPath = Join-Path $TempFolder ("CrystalBall-Setup-" + $latestVersion + ".exe")
+                $status.Text = "Update downloaden..."
+                $form.Refresh()
+                Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $installerPath -Headers @{ "User-Agent" = "CrystalBallVideoConverter" } -UseBasicParsing -TimeoutSec 300
+                if (-not (Test-Path -LiteralPath $installerPath) -or (Get-Item -LiteralPath $installerPath).Length -lt 1MB) { throw "De installerdownload lijkt onvolledig." }
+                Start-Process -FilePath $installerPath
+                $form.Close()
+            }
+        }
+    } catch {
+        $status.Text = "Updatecontrole mislukt."
+        [System.Windows.Forms.MessageBox]::Show("Updatecontrole mislukt: " + $_.Exception.Message + ". Download eventueel handmatig via GitHub Releases.", "Update mislukt", "OK", "Warning") | Out-Null
+    } finally {
+        if (-not $form.IsDisposed) { $updateButton.Enabled = $true }
+    }
+})
 # Gebruik de standaard WinForms-berichtlus voor correcte taakbalkactivering
 # en betrouwbaar herstel van het venster na minimaliseren.
 $form.ShowInTaskbar = $true
