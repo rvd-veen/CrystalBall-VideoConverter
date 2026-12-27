@@ -30,4 +30,4 @@ The workflow downloads the FFmpeg Essentials build from [gyan.dev](https://www.g
 
 ## Current limitations
 - The application interface is currently Dutch.
-- In-app automatic updates are not implemented; releases are distributed through GitHub Releases.
+- The app can check GitHub Releases for updates and launch the new installer. Running the installer over an existing installation updates the application in the same Program Files folder; user videos and settings are kept.
