@@ -26,7 +26,7 @@ The original Crystal Ball Video Converter source code is licensed under the [MIT
 Third-party components are not relicensed by this project. In particular, FFmpeg is downloaded separately during the build from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/); its own license terms and notices continue to apply. See the installer\'s `LICENSES` folder and the upstream build information.
 
 ## Code signing policy
-See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md). The project is preparing an application to the SignPath Foundation open-source signing program. **The project has not yet been approved and no trusted signing certificate is currently configured.** Until that changes, Windows SmartScreen may show an unknown-publisher warning. Only download installers from the official GitHub Releases page.
+See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md). The project applied to the SignPath Foundation open-source signing program but was not accepted. No trusted signing certificate is currently configured, so Windows SmartScreen may show an unknown-publisher warning. Only download installers from the official GitHub Releases page.
 
 ## Contributions and security
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution, review, and release-security guidelines.
@@ -37,5 +37,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution, review, and release-sec
 - Converted videos: `%USERPROFILE%\\Videos\\CrystalBallVideoConverter`
 
 ## Current limitations
-- The application interface is available in Dutch and English.
+- The installer offers Dutch and English setup languages, although some custom installer labels remain Dutch.
+- The application interface itself is currently Dutch.
 - The app can check GitHub Releases for updates and launch the new installer. Running the installer over an existing installation updates the application in the same Program Files folder; user videos and settings are kept.
