@@ -1,5 +1,5 @@
 ﻿# Video Kristallen Bol - Windows GUI
-$AppVersion = "1.0.5"
+$AppVersion = "1.0.6"
 $GitHubRepository = "rvd-veen/CrystalBall-VideoConverter"
 # Vereist: FFmpeg geïnstalleerd via winget (Gyan.FFmpeg.Shared)
 
@@ -856,9 +856,22 @@ $updateButton.Add_Click({
                 $installerPath = Join-Path $TempFolder ("CrystalBall-Setup-" + $latestVersion + ".exe")
                 $status.Text = "Update downloaden..."
                 $form.Refresh()
-                Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $installerPath -Headers @{ "User-Agent" = "CrystalBallVideoConverter" } -UseBasicParsing -TimeoutSec 300
+                # Deze app draait zonder console. Schakel PowerShell-voortgang uit om Win32-fout 0x6 te voorkomen.
+                $previousProgressPreference = $ProgressPreference
+                $ProgressPreference = 'SilentlyContinue'
+                try {
+                    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $installerPath -Headers @{ "User-Agent" = "CrystalBallVideoConverter" } -UseBasicParsing -TimeoutSec 300
+                } finally {
+                    $ProgressPreference = $previousProgressPreference
+                }
                 if (-not (Test-Path -LiteralPath $installerPath) -or (Get-Item -LiteralPath $installerPath).Length -lt 1MB) { throw "De installerdownload lijkt onvolledig." }
-                Start-Process -FilePath $installerPath
+                # Start de installer via de Windows Shell, onafhankelijk van de verborgen console.
+                $installerStartInfo = New-Object System.Diagnostics.ProcessStartInfo
+                $installerStartInfo.FileName = $installerPath
+                $installerStartInfo.WorkingDirectory = $TempFolder
+                $installerStartInfo.UseShellExecute = $true
+                $installerStartInfo.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Normal
+                [void][System.Diagnostics.Process]::Start($installerStartInfo)
                 $form.Close()
             }
         }
