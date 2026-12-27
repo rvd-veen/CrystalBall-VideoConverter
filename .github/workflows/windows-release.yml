@@ -18,7 +18,7 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          if ("${{ github.ref_type }}" -eq "tag") { $version = "${{ github.ref_name }}".TrimStart("v") } else { $version = "1.0.3" }
+          if ("${{ github.ref_type }}" -eq "tag") { $version = "${{ github.ref_name }}".TrimStart("v") } else { $version = "1.0.4" }
           "version=$version" >> $env:GITHUB_OUTPUT
           (Get-Content installer/CrystalBall-VideoConverter.iss -Raw) -replace '(?m)^#define MyAppVersion "[^"]+"', "#define MyAppVersion `"$version`"" | Set-Content installer/CrystalBall-VideoConverter.iss -Encoding UTF8
       - name: Prepare app and bundled FFmpeg
@@ -26,6 +26,13 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force publish/ffmpeg/bin, publish/LICENSES | Out-Null
           Copy-Item CrystalBall-VideoConverter.ps1 publish/
+          @"
+          Set shell = CreateObject("WScript.Shell")
+          Set fso = CreateObject("Scripting.FileSystemObject")
+          script = fso.BuildPath(fso.GetParentFolderName(WScript.ScriptFullName), "CrystalBall-VideoConverter.ps1")
+          command = """" & shell.ExpandEnvironmentStrings("%SystemRoot%") & "\System32\WindowsPowerShell\v1.0\powershell.exe"""" & " -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -STA -File " & """" & script & """"
+          shell.Run command, 0, False
+          "@ | Set-Content publish/CrystalBall-Launcher.vbs -Encoding ASCII
           Invoke-WebRequest "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile ffmpeg.zip
           Expand-Archive ffmpeg.zip ffmpeg-unpacked
           $bin = Get-ChildItem ffmpeg-unpacked -Directory | Select-Object -First 1
