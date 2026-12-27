@@ -1,5 +1,5 @@
 #define MyAppName "Crystal Ball Video Converter"
-#define MyAppVersion "1.0.6"
+#define MyAppVersion "1.0.8"
 #define MyAppPublisher "Crystal Ball Video Converter"
 #define MyAppExeName "CrystalBall-VideoConverter.ps1"
 
@@ -31,8 +31,16 @@ UninstallDisplayIcon={app}\CrystalBall.ico
 Name: "dutch"; MessagesFile: "compiler:Languages\Dutch.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[CustomMessages]
+dutch.DesktopIconTask=Een snelkoppeling op het bureaublad maken
+english.DesktopIconTask=Create a desktop shortcut
+dutch.ExtraShortcuts=Extra snelkoppelingen:
+english.ExtraShortcuts=Additional shortcuts:
+dutch.LaunchApp=Crystal Ball Video Converter starten
+english.LaunchApp=Launch Crystal Ball Video Converter
+
 [Tasks]
-Name: "desktopicon"; Description: "Een snelkoppeling op het bureaublad maken"; GroupDescription: "Extra snelkoppelingen:"; Flags: checkedonce
+Name: "desktopicon"; Description: "{cm:DesktopIconTask}"; GroupDescription: "{cm:ExtraShortcuts}"; Flags: checkedonce
 
 [Files]
 Source: "..\publish\CrystalBall-VideoConverter.ps1"; DestDir: "{app}"; Flags: ignoreversion
@@ -46,4 +54,4 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{sys}\wscript.exe"; Parameters: 
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\CrystalBall-Launcher.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\CrystalBall.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{sys}\wscript.exe"; Parameters: """{app}\CrystalBall-Launcher.vbs"""; WorkingDir: "{app}"; Description: "Crystal Ball Video Converter starten"; Flags: postinstall nowait skipifsilent
+Filename: "{sys}\wscript.exe"; Parameters: """{app}\CrystalBall-Launcher.vbs"""; WorkingDir: "{app}"; Description: "{cm:LaunchApp}"; Flags: postinstall nowait skipifsilent
