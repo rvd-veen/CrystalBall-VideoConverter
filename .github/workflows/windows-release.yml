@@ -26,6 +26,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force publish/ffmpeg/bin, publish/LICENSES | Out-Null
           Copy-Item CrystalBall-VideoConverter.ps1 publish/
+          Copy-Item installer/CrystalBall-Launcher.vbs publish/
+          if (-not (Test-Path publish/CrystalBall-Launcher.vbs)) { throw "Launcher missing from publish folder." }
           Invoke-WebRequest "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile ffmpeg.zip
           Expand-Archive ffmpeg.zip ffmpeg-unpacked
           $bin = Get-ChildItem ffmpeg-unpacked -Directory | Select-Object -First 1
