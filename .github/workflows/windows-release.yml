@@ -26,13 +26,15 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force publish/ffmpeg/bin, publish/LICENSES | Out-Null
           Copy-Item CrystalBall-VideoConverter.ps1 publish/
-          @"
+          @'
           Set shell = CreateObject("WScript.Shell")
           Set fso = CreateObject("Scripting.FileSystemObject")
           script = fso.BuildPath(fso.GetParentFolderName(WScript.ScriptFullName), "CrystalBall-VideoConverter.ps1")
           command = """" & shell.ExpandEnvironmentStrings("%SystemRoot%") & "\System32\WindowsPowerShell\v1.0\powershell.exe"""" & " -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -STA -File " & """" & script & """"
           shell.Run command, 0, False
-          "@ | Set-Content publish/CrystalBall-Launcher.vbs -Encoding ASCII
+          '@ | Set-Content -Path publish/CrystalBall-Launcher.vbs -Encoding ASCII
+          if (-not (Test-Path "publish/CrystalBall-Launcher.vbs")) { throw "Launcher VBS was not generated." }
+          Get-Item "publish/CrystalBall-Launcher.vbs" | Format-List FullName,Length
           Invoke-WebRequest "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile ffmpeg.zip
           Expand-Archive ffmpeg.zip ffmpeg-unpacked
           $bin = Get-ChildItem ffmpeg-unpacked -Directory | Select-Object -First 1
