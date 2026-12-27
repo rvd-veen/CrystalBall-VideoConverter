@@ -1,6 +1,126 @@
 ﻿# Video Kristallen Bol - Windows GUI
-$AppVersion = "1.0.6"
+$AppVersion = "1.0.8"
 $GitHubRepository = "rvd-veen/CrystalBall-VideoConverter"
+
+# UI language and translations
+$script:Language = "nl"
+$script:Translations = @{
+    en = @{
+        "De gebruikersmappen konden niet worden aangemaakt:`r`n$BaseFolder`r`n$OutputFolder`r`n`r`nControleer de toegangsrechten.`r`nDetails: $($_.Exception.Message)" = "The user folders could not be created:`r`n$BaseFolder`r`n$OutputFolder`r`n`r`nCheck your permissions.`r`nDetails: $($_.Exception.Message)"
+        "Kan mappen niet initialiseren" = "Unable to initialize folders"
+        "Video's klaarmaken voor je Crystal Ball" = "Prepare videos for your Crystal Ball"
+        "Voeg één of meer video's toe. De app maakt compatibele MP4-video's van 480 × 480 pixels. Je originelen blijven altijd behouden." = "Add one or more videos. The app creates compatible 480 × 480 MP4 videos. Your original files are always kept."
+        "Geselecteerde video's:" = "Selected videos:"
+        "Tip: sleep video's vanuit Verkenner hierheen om ze toe te voegen." = "Tip: drag videos here from File Explorer to add them."
+        "Video's toevoegen..." = "Add videos..."
+        "Selectie wissen" = "Clear selection"
+        "Eindresultaten opslaan in:" = "Save converted videos to:"
+        "Bladeren..." = "Browse..."
+        "Hoe moet het beeld passend worden gemaakt?" = "How should the video fit the square?"
+        "Alles behouden (eventueel zwarte randen)" = "Fit (keep the full image; add black bars if needed)"
+        "Beeld vullen (randen van video kunnen wegvallen)" = "Fill (crop the edges if needed)"
+        "Geselecteerde video's samenvoegen tot één filmpje" = "Combine selected videos into one movie"
+        "Standaard: oudste eerst op basis van datum gewijzigd. Pas volgorde zelf aan met Omhoog/Omlaag." = "Default order: oldest modified first. Change the order with Move up / Move down."
+        "Omhoog" = "Move up"
+        "Omlaag" = "Move down"
+        "Start conversie" = "Start conversion"
+        "Kopieer naar Crystal Ball" = "Copy to Crystal Ball"
+        "Controleren op updates" = "Check for updates"
+        "Stoppen" = "Stop"
+        "Stoppen aangevraagd... huidige bewerking wordt veilig afgebroken." = "Stop requested... the current operation is being safely cancelled."
+        "Klaar om video's toe te voegen." = "Ready to add videos."
+        "$($script:files.Count) video('s) geselecteerd. $added nieuw toegevoegd." = "$($script:files.Count) video(s) selected. $added newly added."
+        "Samenvoegen ingeschakeld: oudste video eerst." = "Combine enabled: oldest video first."
+        "Selecteer video's" = "Select videos"
+        "Videobestanden|*.mp4;*.mov;*.avi;*.mkv;*.wmv;*.webm;*.m4v;*.3gp|Alle bestanden|*.*" = "Video files|*.mp4;*.mov;*.avi;*.mkv;*.wmv;*.webm;*.m4v;*.3gp|All files|*.*"
+        "Selectie gewist." = "Selection cleared."
+        "Kies de map waarin de omgezette video's worden opgeslagen" = "Choose the folder where converted videos will be saved"
+        "FFmpeg kon niet worden gestart." = "FFmpeg could not be started."
+        "Video voorbereiden $segmentIndex van $($Sources.Count): $([IO.Path]::GetFileName($source))" = "Preparing video $segmentIndex of $($Sources.Count): $([IO.Path]::GetFileName($source))"
+        "Omzetten van '$([IO.Path]::GetFileName($source))' is mislukt." = "Conversion failed for '$([IO.Path]::GetFileName($source))'."
+        "Het samenvoegen van de videodelen is mislukt." = "Combining the video segments failed."
+        "Alle video's samenvoegen tot één filmpje..." = "Combining all videos into one movie..."
+        "Samengevoegd bestand: $finalOutput`r`n" = "Combined file: $finalOutput`r`n"
+        "Gebruikte volgorde:`r`n" = "Order used:`r`n"
+        " - $([IO.Path]::GetFileName($source))`r`n" = " - $([IO.Path]::GetFileName($source))`r`n"
+        "Voeg eerst één of meer video's toe." = "Add one or more videos first."
+        "Geen video's geselecteerd" = "No videos selected"
+        "De meegeleverde FFmpeg-bestanden ontbreken. Voer de installatie opnieuw uit of herstel de applicatie." = "The bundled FFmpeg files are missing. Reinstall or repair the application."
+        "FFmpeg ontbreekt" = "FFmpeg missing"
+        "Kies eerst een opslagmap." = "Choose an output folder first."
+        "Opslagmap ontbreekt" = "Output folder missing"
+        "De uitvoermap kan niet worden aangemaakt:`r`n$destination`r`n`r`n$($_.Exception.Message)" = "The output folder could not be created:`r`n$destination`r`n`r`n$($_.Exception.Message)"
+        "Uitvoermap niet beschikbaar" = "Output folder unavailable"
+        "Er kan niet naar deze map worden geschreven:`r`n$destination`r`n`r`nKies een andere map of controleer de toegangsrechten." = "Cannot write to this folder:`r`n$destination`r`n`r`nChoose another folder or check your permissions."
+        "Geen schrijfrechten" = "No write permission"
+        "Geen van de geselecteerde videobestanden bestaat nog. Voeg de video's opnieuw toe." = "None of the selected video files can be found. Add the videos again."
+        "Bronbestanden ontbreken" = "Source files missing"
+        "FOUT bij samenvoegen: $($_.Exception.Message)`r`n" = "ERROR while combining: $($_.Exception.Message)`r`n"
+        "Bezig met $index van $($script:files.Count): $([System.IO.Path]::GetFileName($source))" = "Processing $index of $($script:files.Count): $([System.IO.Path]::GetFileName($source))"
+        "FOUT: $([System.IO.Path]::GetFileName($source)) - $($_.Exception.Message)`r`n" = "ERROR: $([System.IO.Path]::GetFileName($source)) - $($_.Exception.Message)`r`n"
+        "OK: $([System.IO.Path]::GetFileName($target))`r`n" = "OK: $([System.IO.Path]::GetFileName($target))`r`n"
+        "Origineel behouden: $([IO.Path]::GetFileName($source))`r`n" = "Original kept: $([IO.Path]::GetFileName($source))`r`n"
+        "FOUT: resultaat kon niet definitief worden opgeslagen; origineel behouden: $($_.Exception.Message)`r`n" = "ERROR: could not save the final result; original kept: $($_.Exception.Message)`r`n"
+        "FOUT: $([IO.Path]::GetFileName($source)) - origineel behouden`r`n" = "ERROR: $([IO.Path]::GetFileName($source)) - original kept`r`n"
+        "Geannuleerd. Gelukt: $success | Mislukt: $failed" = "Cancelled. Successful: $success | Failed: $failed"
+        "De verwerking is gestopt. Voltooide resultaten zijn bewaard; tijdelijke bestanden zijn opgeruimd. Originelen zijn behouden." = "Processing stopped. Completed results have been kept; temporary files were cleaned up. Original files are kept."
+        "Verwerking gestopt" = "Processing stopped"
+        "Klaar. Gelukt: $success | Mislukt: $failed" = "Done. Successful: $success | Failed: $failed"
+        "Verwerking afgerond.`r`nGelukt: $success`r`nMislukt: $failed`r`n`r`nAlle originele videobestanden zijn behouden." = "Processing complete.`r`nSuccessful: $success`r`nFailed: $failed`r`n`r`nAll original video files have been kept."
+        "Klaar" = "Done"
+        "De gekozen uitvoermap bestaat niet. Kies eerst een geldige map." = "The selected output folder does not exist. Choose a valid folder first."
+        "Uitvoermap ontbreekt" = "Output folder missing"
+        "Er staan nog geen MP4-video's in:`r`n$copySourceFolder" = "There are no MP4 videos in:`r`n$copySourceFolder"
+        "Geen video's gevonden" = "No videos found"
+        "De aangesloten apparaten konden niet worden gecontroleerd: $($_.Exception.Message)" = "Connected devices could not be checked: $($_.Exception.Message)"
+        "USB-detectie" = "USB detection"
+        "Geen aangesloten station gevonden met een map VIDEO in de hoofdmap.`r`n`r`nSluit de kristallen bol aan en controleer of de map VIDEO direct op de schijf staat." = "No connected drive with a VIDEO folder in its root was found.`r`n`r`nConnect your Crystal Ball and make sure the VIDEO folder is directly on the drive."
+        "Kristallen bol niet gevonden" = "Crystal Ball not found"
+        "Ik heb dit apparaat gevonden:`r`n`r`n$($selected.Label)`r`n`r`nKopiëren naar $($selected.VideoFolder)?" = "This device was found:`r`n`r`n$($selected.Label)`r`n`r`nCopy to $($selected.VideoFolder)?"
+        "Apparaat gevonden" = "Device found"
+        "Kies de kristallen bol" = "Select your Crystal Ball"
+        "Er zijn meerdere stations met een map VIDEO gevonden. Kies het juiste apparaat:" = "Multiple drives with a VIDEO folder were found. Select the correct device:"
+        "Doorgaan" = "Continue"
+        "Annuleren" = "Cancel"
+        "Alle video's staan al op de kristallen bol. Er is niets gekopieerd." = "All videos are already on the Crystal Ball. Nothing was copied."
+        "Alles is al aanwezig" = "Everything is already there"
+        "De VIDEO-map is niet meer bereikbaar. Controleer de USB-verbinding en probeer opnieuw." = "The VIDEO folder is no longer accessible. Check the USB connection and try again."
+        "Apparaat niet beschikbaar" = "Device unavailable"
+        "Waarschijnlijk onvoldoende vrije ruimte op de kristallen bol.`r`nNodig: $([math]::Round($requiredBytes / 1MB, 1)) MB`r`nVrij: $([math]::Round($freeBytes / 1MB, 1)) MB`r`n`r`nMaak ruimte vrij of kies minder video's." = "Probably not enough free space on the Crystal Ball.`r`nRequired: $([math]::Round($requiredBytes / 1MB, 1)) MB`r`nAvailable: $([math]::Round($freeBytes / 1MB, 1)) MB`r`n`r`nFree up space or select fewer videos."
+        "Onvoldoende opslagruimte" = "Not enough storage space"
+        "$($toCopy.Count) nieuwe video('s) worden gekopieerd naar:`r`n$($selected.VideoFolder)`r`n`r`nBestaande bestanden blijven staan. Doorgaan?" = "$($toCopy.Count) new video(s) will be copied to:`r`n$($selected.VideoFolder)`r`n`r`nExisting files will be kept. Continue?"
+        "Kopiëren bevestigen" = "Confirm copy"
+        "Kopiëren naar $($selected.VideoFolder)`r`n" = "Copying to $($selected.VideoFolder)`r`n"
+        "Kopiëren $i van $($toCopy.Count): $($file.Name)" = "Copying $i of $($toCopy.Count): $($file.Name)"
+        "De VIDEO-map is niet meer bereikbaar. Is de kristallen bol losgekoppeld?" = "The VIDEO folder is no longer accessible. Has the Crystal Ball been disconnected?"
+        "Er bestaat inmiddels al een bestand met deze naam. Het bestaande bestand is niet overschreven." = "A file with this name already exists. The existing file was not overwritten."
+        "Gekopieerd en gecontroleerd: $($file.Name)`r`n" = "Copied and verified: $($file.Name)`r`n"
+        "Bestandsgrootte wijkt af na kopiëren; het onvolledige bestand wordt verwijderd." = "File size differs after copying; the incomplete file will be deleted."
+        "FOUT bij $($file.Name): $($_.Exception.Message)`r`n" = "ERROR for $($file.Name): $($_.Exception.Message)`r`n"
+        "Apparaat niet meer bereikbaar; overige kopieeracties worden gestopt.`r`n" = "Device is no longer accessible; remaining copy operations will be stopped.`r`n"
+        "Kopiëren klaar. Gelukt: $copied | Mislukt: $copyFailed" = "Copy complete. Successful: $copied | Failed: $copyFailed"
+        "Kopiëren afgerond.`r`nGelukt: $copied`r`nMislukt: $copyFailed`r`n`r`nBestaande video's zijn niet overschreven." = "Copy complete.`r`nSuccessful: $copied`r`nFailed: $copyFailed`r`n`r`nExisting videos were not overwritten."
+        "Controleren op updates..." = "Checking for updates..."
+        "Je gebruikt de nieuwste versie ($AppVersion)." = "You are using the latest version ($AppVersion)."
+        "Je gebruikt al de nieuwste versie ($AppVersion)." = "You are already using the latest version ($AppVersion)."
+        "Geen update beschikbaar" = "No update available"
+        "De nieuwste GitHub-release bevat geen installerbestand." = "The latest GitHub release does not contain an installer file."
+        "Versie $latestVersion is beschikbaar. Je huidige versie is $AppVersion. Wilt u de update downloaden en installeren? De app wordt hiervoor afgesloten." = "Version $latestVersion is available. Your current version is $AppVersion. Do you want to download and install the update? The app will close."
+        "Update beschikbaar" = "Update available"
+        "Update downloaden..." = "Downloading update..."
+        "De installerdownload lijkt onvolledig." = "The installer download appears to be incomplete."
+        "Updatecontrole mislukt." = "Update check failed."
+        "Updatecontrole mislukt: " = "Update check failed: "
+        ". Download eventueel handmatig via GitHub Releases." = ". You can also download it manually from GitHub Releases."
+        "Update mislukt" = "Update failed"
+    }
+}
+function T([string]$Text) {
+    if ($script:Language -eq "en" -and $script:Translations.en.ContainsKey($Text)) {
+        return $script:Translations.en[$Text]
+    }
+    return $Text
+}
 # Vereist: FFmpeg geïnstalleerd via winget (Gyan.FFmpeg.Shared)
 
 # Verberg het PowerShell-consolevenster; de Windows Forms-app blijft zichtbaar.
@@ -44,8 +164,8 @@ try {
     }
 } catch {
     [System.Windows.Forms.MessageBox]::Show(
-        "De gebruikersmappen konden niet worden aangemaakt:`r`n$BaseFolder`r`n$OutputFolder`r`n`r`nControleer de toegangsrechten.`r`nDetails: $($_.Exception.Message)",
-        "Kan mappen niet initialiseren", "OK", "Error"
+        (T "De gebruikersmappen konden niet worden aangemaakt:`r`n$BaseFolder`r`n$OutputFolder`r`n`r`nControleer de toegangsrechten.`r`nDetails: $($_.Exception.Message)"),
+        (T "Kan mappen niet initialiseren"), "OK", "Error"
     ) | Out-Null
     return
 }
@@ -72,21 +192,37 @@ $form.MinimumSize = New-Object System.Drawing.Size(820, 780)
 $font = New-Object System.Drawing.Font("Segoe UI", 9)
 $form.Font = $font
 
+# Language selector
+$languageLabel = New-Object System.Windows.Forms.Label
+$languageLabel.Text = "Taal / Language"
+$languageLabel.Location = New-Object System.Drawing.Point(730, 15)
+$languageLabel.Size = New-Object System.Drawing.Size(120, 20)
+$form.Controls.Add($languageLabel)
+$languageCombo = New-Object System.Windows.Forms.ComboBox
+$languageCombo.DropDownStyle = "DropDownList"
+$languageCombo.Location = New-Object System.Drawing.Point(730, 37)
+$languageCombo.Size = New-Object System.Drawing.Size(120, 25)
+[void]$languageCombo.Items.Add("Nederlands")
+[void]$languageCombo.Items.Add("English")
+$languageCombo.SelectedIndex = 0
+$form.Controls.Add($languageCombo)
+
+
 $title = New-Object System.Windows.Forms.Label
-$title.Text = "Video's klaarmaken voor je Crystal Ball"
+$title.Text = (T "Video's klaarmaken voor je Crystal Ball")
 $title.Font = New-Object System.Drawing.Font("Segoe UI", 14, [System.Drawing.FontStyle]::Bold)
 $title.Location = New-Object System.Drawing.Point(20, 15)
 $title.Size = New-Object System.Drawing.Size(700, 32)
 $form.Controls.Add($title)
 
 $intro = New-Object System.Windows.Forms.Label
-$intro.Text = "Voeg één of meer video's toe. De app maakt compatibele MP4-video's van 480 × 480 pixels. Je originelen blijven altijd behouden."
+$intro.Text = (T "Voeg één of meer video's toe. De app maakt compatibele MP4-video's van 480 × 480 pixels. Je originelen blijven altijd behouden.")
 $intro.Location = New-Object System.Drawing.Point(22, 52)
 $intro.Size = New-Object System.Drawing.Size(700, 42)
 $form.Controls.Add($intro)
 
 $listLabel = New-Object System.Windows.Forms.Label
-$listLabel.Text = "Geselecteerde video's:"
+$listLabel.Text = (T "Geselecteerde video's:")
 $listLabel.Location = New-Object System.Drawing.Point(22, 105)
 $listLabel.Size = New-Object System.Drawing.Size(250, 22)
 $form.Controls.Add($listLabel)
@@ -99,26 +235,26 @@ $list.AllowDrop = $true
 $form.Controls.Add($list)
 
 $dropHint = New-Object System.Windows.Forms.Label
-$dropHint.Text = "Tip: sleep video's vanuit Verkenner hierheen om ze toe te voegen."
+$dropHint.Text = (T "Tip: sleep video's vanuit Verkenner hierheen om ze toe te voegen.")
 $dropHint.Location = New-Object System.Drawing.Point(22, 247)
 $dropHint.Size = New-Object System.Drawing.Size(690, 18)
 $dropHint.ForeColor = [System.Drawing.Color]::DimGray
 $form.Controls.Add($dropHint)
 
 $addButton = New-Object System.Windows.Forms.Button
-$addButton.Text = "Video's toevoegen..."
+$addButton.Text = (T "Video's toevoegen...")
 $addButton.Location = New-Object System.Drawing.Point(730, 130)
 $addButton.Size = New-Object System.Drawing.Size(110, 34)
 $form.Controls.Add($addButton)
 
 $removeButton = New-Object System.Windows.Forms.Button
-$removeButton.Text = "Selectie wissen"
+$removeButton.Text = (T "Selectie wissen")
 $removeButton.Location = New-Object System.Drawing.Point(730, 172)
 $removeButton.Size = New-Object System.Drawing.Size(110, 34)
 $form.Controls.Add($removeButton)
 
 $outLabel = New-Object System.Windows.Forms.Label
-$outLabel.Text = "Eindresultaten opslaan in:"
+$outLabel.Text = (T "Eindresultaten opslaan in:")
 $outLabel.Location = New-Object System.Drawing.Point(22, 270)
 $outLabel.Size = New-Object System.Drawing.Size(260, 22)
 $form.Controls.Add($outLabel)
@@ -130,57 +266,57 @@ $outBox.Text = $OutputFolder
 $form.Controls.Add($outBox)
 
 $outButton = New-Object System.Windows.Forms.Button
-$outButton.Text = "Bladeren..."
+$outButton.Text = (T "Bladeren...")
 $outButton.Location = New-Object System.Drawing.Point(730, 291)
 $outButton.Size = New-Object System.Drawing.Size(120, 32)
 $form.Controls.Add($outButton)
 
 $modeLabel = New-Object System.Windows.Forms.Label
-$modeLabel.Text = "Hoe moet het beeld passend worden gemaakt?"
+$modeLabel.Text = (T "Hoe moet het beeld passend worden gemaakt?")
 $modeLabel.Location = New-Object System.Drawing.Point(22, 335)
 $modeLabel.Size = New-Object System.Drawing.Size(500, 22)
 $form.Controls.Add($modeLabel)
 
 $fitRadio = New-Object System.Windows.Forms.RadioButton
-$fitRadio.Text = "Alles behouden (eventueel zwarte randen)"
+$fitRadio.Text = (T "Alles behouden (eventueel zwarte randen)")
 $fitRadio.Location = New-Object System.Drawing.Point(25, 360)
 $fitRadio.Size = New-Object System.Drawing.Size(330, 24)
 $fitRadio.Checked = $true
 $form.Controls.Add($fitRadio)
 
 $cropRadio = New-Object System.Windows.Forms.RadioButton
-$cropRadio.Text = "Beeld vullen (randen van video kunnen wegvallen)"
+$cropRadio.Text = (T "Beeld vullen (randen van video kunnen wegvallen)")
 $cropRadio.Location = New-Object System.Drawing.Point(25, 386)
 $cropRadio.Size = New-Object System.Drawing.Size(500, 24)
 $form.Controls.Add($cropRadio)
 
 $combineCheck = New-Object System.Windows.Forms.CheckBox
-$combineCheck.Text = "Geselecteerde video's samenvoegen tot één filmpje"
+$combineCheck.Text = (T "Geselecteerde video's samenvoegen tot één filmpje")
 $combineCheck.Location = New-Object System.Drawing.Point(22, 415)
 $combineCheck.Size = New-Object System.Drawing.Size(500, 24)
 $form.Controls.Add($combineCheck)
 
 $orderHint = New-Object System.Windows.Forms.Label
-$orderHint.Text = "Standaard: oudste eerst op basis van datum gewijzigd. Pas volgorde zelf aan met Omhoog/Omlaag."
+$orderHint.Text = (T "Standaard: oudste eerst op basis van datum gewijzigd. Pas volgorde zelf aan met Omhoog/Omlaag.")
 $orderHint.Location = New-Object System.Drawing.Point(22, 438)
 $orderHint.Size = New-Object System.Drawing.Size(700, 18)
 $orderHint.ForeColor = [System.Drawing.Color]::DimGray
 $form.Controls.Add($orderHint)
 
 $upButton = New-Object System.Windows.Forms.Button
-$upButton.Text = "Omhoog"
+$upButton.Text = (T "Omhoog")
 $upButton.Location = New-Object System.Drawing.Point(730, 210)
 $upButton.Size = New-Object System.Drawing.Size(110, 28)
 $form.Controls.Add($upButton)
 
 $downButton = New-Object System.Windows.Forms.Button
-$downButton.Text = "Omlaag"
+$downButton.Text = (T "Omlaag")
 $downButton.Location = New-Object System.Drawing.Point(730, 244)
 $downButton.Size = New-Object System.Drawing.Size(110, 28)
 $form.Controls.Add($downButton)
 
 $startButton = New-Object System.Windows.Forms.Button
-$startButton.Text = "Start conversie"
+$startButton.Text = (T "Start conversie")
 $startButton.Font = New-Object System.Drawing.Font("Segoe UI", 10, [System.Drawing.FontStyle]::Bold)
 $startButton.Location = New-Object System.Drawing.Point(22, 490)
 $startButton.Size = New-Object System.Drawing.Size(170, 40)
@@ -188,7 +324,7 @@ $startButton.BackColor = [System.Drawing.Color]::FromArgb(220, 240, 220)
 $form.Controls.Add($startButton)
 
 $copyButton = New-Object System.Windows.Forms.Button
-$copyButton.Text = "Kopieer naar Crystal Ball"
+$copyButton.Text = (T "Kopieer naar Crystal Ball")
 $copyButton.Font = New-Object System.Drawing.Font("Segoe UI", 9, [System.Drawing.FontStyle]::Bold)
 $copyButton.Location = New-Object System.Drawing.Point(205, 490)
 $copyButton.Size = New-Object System.Drawing.Size(230, 40)
@@ -196,13 +332,13 @@ $copyButton.BackColor = [System.Drawing.Color]::FromArgb(220, 232, 250)
 $form.Controls.Add($copyButton)
 
 $updateButton = New-Object System.Windows.Forms.Button
-$updateButton.Text = "Controleren op updates"
+$updateButton.Text = (T "Controleren op updates")
 $updateButton.Location = New-Object System.Drawing.Point(590, 490)
 $updateButton.Size = New-Object System.Drawing.Size(240, 40)
 $form.Controls.Add($updateButton)
 
 $stopButton = New-Object System.Windows.Forms.Button
-$stopButton.Text = "Stoppen"
+$stopButton.Text = (T "Stoppen")
 $stopButton.Font = New-Object System.Drawing.Font("Segoe UI", 9, [System.Drawing.FontStyle]::Bold)
 $stopButton.Location = New-Object System.Drawing.Point(455, 490)
 $stopButton.Size = New-Object System.Drawing.Size(120, 40)
@@ -214,7 +350,7 @@ $script:currentProcess = $null
 $stopButton.Add_Click({
     if ($script:currentProcess -and -not $script:currentProcess.HasExited) {
         $script:cancelRequested = $true
-        $status.Text = "Stoppen aangevraagd... huidige bewerking wordt veilig afgebroken."
+        $status.Text = (T "Stoppen aangevraagd... huidige bewerking wordt veilig afgebroken.")
         try { $script:currentProcess.Kill() } catch { }
     } else {
         $script:cancelRequested = $true
@@ -230,7 +366,7 @@ $progress.Value = 0
 $form.Controls.Add($progress)
 
 $status = New-Object System.Windows.Forms.Label
-$status.Text = "Klaar om video's toe te voegen."
+$status.Text = (T "Klaar om video's toe te voegen.")
 $status.Location = New-Object System.Drawing.Point(22, 565)
 $status.Size = New-Object System.Drawing.Size(800, 22)
 $form.Controls.Add($status)
@@ -242,6 +378,42 @@ $log.Multiline = $true
 $log.ReadOnly = $true
 $log.ScrollBars = "Vertical"
 $form.Controls.Add($log)
+
+
+function Set-UiLanguage {
+    $form.Text = (T "Crystal Ball Video Converter v$AppVersion")
+    $title.Text = (T "Video's klaarmaken voor je Crystal Ball")
+    $intro.Text = (T "Voeg één of meer video's toe. De app maakt compatibele MP4-video's van 480 × 480 pixels. Je originelen blijven altijd behouden.")
+    $listLabel.Text = (T "Geselecteerde video's:")
+    $dropHint.Text = (T "Tip: sleep video's vanuit Verkenner hierheen om ze toe te voegen.")
+    $addButton.Text = (T "Video's toevoegen...")
+    $removeButton.Text = (T "Selectie wissen")
+    $outLabel.Text = (T "Eindresultaten opslaan in:")
+    $outButton.Text = (T "Bladeren...")
+    $modeLabel.Text = (T "Hoe moet het beeld passend worden gemaakt?")
+    $fitRadio.Text = (T "Alles behouden (eventueel zwarte randen)")
+    $cropRadio.Text = (T "Beeld vullen (randen van video kunnen wegvallen)")
+    $combineCheck.Text = (T "Geselecteerde video's samenvoegen tot één filmpje")
+    $orderHint.Text = (T "Standaard: oudste eerst op basis van datum gewijzigd. Pas volgorde zelf aan met Omhoog/Omlaag.")
+    $upButton.Text = (T "Omhoog")
+    $downButton.Text = (T "Omlaag")
+    $startButton.Text = (T "Start conversie")
+    $copyButton.Text = (T "Kopieer naar Crystal Ball")
+    $updateButton.Text = (T "Controleren op updates")
+    $stopButton.Text = (T "Stoppen")
+    if ($script:Language -eq "en") {
+        $languageLabel.Text = "Language"
+        $languageCombo.SelectedIndex = 1
+    } else {
+        $languageLabel.Text = "Taal"
+        $languageCombo.SelectedIndex = 0
+    }
+}
+$languageCombo.Add_SelectedIndexChanged({
+    if ($languageCombo.SelectedIndex -eq 1) { $script:Language = "en" } else { $script:Language = "nl" }
+    Set-UiLanguage
+})
+Set-UiLanguage
 
 $script:files = New-Object System.Collections.ArrayList
 $script:manualOrder = $false
@@ -289,7 +461,7 @@ function Add-VideoFiles([string[]]$Paths) {
             $added++
         }
     }
-    $status.Text = "$($script:files.Count) video('s) geselecteerd. $added nieuw toegevoegd."
+    $status.Text = (T "$($script:files.Count) video('s) geselecteerd. $added nieuw toegevoegd.")
 }
 
 function Set-DefaultVideoOrder {
@@ -306,7 +478,7 @@ $combineCheck.Add_CheckedChanged({
     if ($combineCheck.Checked) {
         $script:manualOrder = $false
         Set-DefaultVideoOrder
-        $status.Text = "Samenvoegen ingeschakeld: oudste video eerst."
+        $status.Text = (T "Samenvoegen ingeschakeld: oudste video eerst.")
     }
 })
 $upButton.Add_Click({
@@ -336,8 +508,8 @@ $downButton.Add_Click({
 
 $addButton.Add_Click({
     $dialog = New-Object System.Windows.Forms.OpenFileDialog
-    $dialog.Title = "Selecteer video's"
-    $dialog.Filter = "Videobestanden|*.mp4;*.mov;*.avi;*.mkv;*.wmv;*.webm;*.m4v;*.3gp|Alle bestanden|*.*"
+    $dialog.Title = (T "Selecteer video's")
+    $dialog.Filter = (T "Videobestanden|*.mp4;*.mov;*.avi;*.mkv;*.wmv;*.webm;*.m4v;*.3gp|Alle bestanden|*.*")
     $dialog.Multiselect = $true
     $preferredSourceFolder = [Environment]::GetFolderPath([Environment+SpecialFolder]::MyVideos)
     if (-not (Test-Path -LiteralPath $preferredSourceFolder -PathType Container)) {
@@ -377,12 +549,12 @@ $form.Add_DragDrop({
 $removeButton.Add_Click({
     $script:files.Clear()
     $list.Items.Clear()
-    $status.Text = "Selectie gewist."
+    $status.Text = (T "Selectie gewist.")
 })
 
 $outButton.Add_Click({
     $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
-    $dialog.Description = "Kies de map waarin de omgezette video's worden opgeslagen"
+    $dialog.Description = (T "Kies de map waarin de omgezette video's worden opgeslagen")
     $currentOutput = $outBox.Text.Trim()
     if (Test-Path -LiteralPath $currentOutput -PathType Container) {
         $dialog.SelectedPath = $currentOutput
@@ -422,7 +594,7 @@ function Invoke-FfmpegProcess {
     }) -join ' ')
     $proc = New-Object System.Diagnostics.Process
     $proc.StartInfo = $psi
-    if (-not $proc.Start()) { throw "FFmpeg kon niet worden gestart." }
+    if (-not $proc.Start()) { throw (T "FFmpeg kon niet worden gestart.") }
     $script:currentProcess = $proc
     try {
         while (-not $proc.WaitForExit(150)) {
@@ -453,7 +625,7 @@ function Invoke-CombinedVideoConversion {
         foreach ($source in $Sources) {
             $segmentIndex++
             $segment = Join-Path $workFolder ("segment_" + [guid]::NewGuid().ToString("N") + ".mp4")
-            $status.Text = "Video voorbereiden $segmentIndex van $($Sources.Count): $([IO.Path]::GetFileName($source))"
+            $status.Text = (T "Video voorbereiden $segmentIndex van $($Sources.Count): $([IO.Path]::GetFileName($source))")
             $form.Refresh()
             if ($fitRadio.Checked) {
                 $vf = "scale=480:480:force_original_aspect_ratio=decrease,pad=480:480:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30"
@@ -476,7 +648,7 @@ function Invoke-CombinedVideoConversion {
 
             $segmentExitCode = Invoke-FfmpegProcess -Executable $FfmpegPath -Arguments $segmentArgs
             if ($segmentExitCode -ne 0 -or -not (Test-Path -LiteralPath $segment) -or (Get-Item -LiteralPath $segment).Length -le 0) {
-                throw "Omzetten van '$([IO.Path]::GetFileName($source))' is mislukt."
+                throw (T "Omzetten van '$([IO.Path]::GetFileName($source))' is mislukt.")
             }
             [void]$segments.Add($segment)
             $progress.Value = [Math]::Min($segmentIndex, $progress.Maximum)
@@ -490,17 +662,17 @@ function Invoke-CombinedVideoConversion {
 
         $finalOutput = New-UniqueVideoPath -Folder $Destination -BaseName "Samengevoegde_video"
         $tempOutput = Join-Path $workFolder "combined.partial.mp4"
-        $status.Text = "Alle video's samenvoegen tot één filmpje..."
+        $status.Text = (T "Alle video's samenvoegen tot één filmpje...")
         $form.Refresh()
         $mergeExitCode = Invoke-FfmpegProcess -Executable $FfmpegPath -Arguments @("-hide_banner","-loglevel","error","-y","-f","concat","-safe","0","-i",$concatFile,"-c","copy","-movflags","+faststart",$tempOutput)
         if ($mergeExitCode -ne 0 -or -not (Test-Path -LiteralPath $tempOutput) -or (Get-Item -LiteralPath $tempOutput).Length -le 0) {
-            throw "Het samenvoegen van de videodelen is mislukt."
+            throw (T "Het samenvoegen van de videodelen is mislukt.")
         }
         Move-Item -LiteralPath $tempOutput -Destination $finalOutput -ErrorAction Stop
         $progress.Value = $progress.Maximum
-        $log.AppendText("Samengevoegd bestand: $finalOutput`r`n")
-        $log.AppendText("Gebruikte volgorde:`r`n")
-        foreach ($source in $Sources) { $log.AppendText(" - $([IO.Path]::GetFileName($source))`r`n") }
+        $log.AppendText((T "Samengevoegd bestand: $finalOutput`r`n"))
+        $log.AppendText((T "Gebruikte volgorde:`r`n"))
+        foreach ($source in $Sources) { $log.AppendText((T " - $([IO.Path]::GetFileName($source))`r`n")) }
         return $true
     } finally {
         foreach ($segmentPath in $segments) {
@@ -514,7 +686,7 @@ function Invoke-CombinedVideoConversion {
 
 $startButton.Add_Click({
     if ($script:files.Count -eq 0) {
-        [System.Windows.Forms.MessageBox]::Show("Voeg eerst één of meer video's toe.", "Geen video's geselecteerd", "OK", "Information") | Out-Null
+        [System.Windows.Forms.MessageBox]::Show((T "Voeg eerst één of meer video's toe."), (T "Geen video's geselecteerd"), "OK", "Information") | Out-Null
         return
     }
 
@@ -526,13 +698,13 @@ $startButton.Add_Click({
         if ($ffmpegCommand) { $ffmpegPath = $ffmpegCommand.Source }
     }
     if (-not $ffmpegPath) {
-        [System.Windows.Forms.MessageBox]::Show("De meegeleverde FFmpeg-bestanden ontbreken. Voer de installatie opnieuw uit of herstel de applicatie.", "FFmpeg ontbreekt", "OK", "Error") | Out-Null
+        [System.Windows.Forms.MessageBox]::Show((T "De meegeleverde FFmpeg-bestanden ontbreken. Voer de installatie opnieuw uit of herstel de applicatie."), (T "FFmpeg ontbreekt"), "OK", "Error") | Out-Null
         return
     }
 
     $destination = $outBox.Text.Trim()
     if ([string]::IsNullOrWhiteSpace($destination)) {
-        [System.Windows.Forms.MessageBox]::Show("Kies eerst een opslagmap.", "Opslagmap ontbreekt", "OK", "Warning") | Out-Null
+        [System.Windows.Forms.MessageBox]::Show((T "Kies eerst een opslagmap."), (T "Opslagmap ontbreekt"), "OK", "Warning") | Out-Null
         return
     }
     try {
@@ -540,16 +712,16 @@ $startButton.Add_Click({
             New-Item -ItemType Directory -Force -Path $destination -ErrorAction Stop | Out-Null
         }
     } catch {
-        [System.Windows.Forms.MessageBox]::Show("De uitvoermap kan niet worden aangemaakt:`r`n$destination`r`n`r`n$($_.Exception.Message)", "Uitvoermap niet beschikbaar", "OK", "Error") | Out-Null
+        [System.Windows.Forms.MessageBox]::Show((T "De uitvoermap kan niet worden aangemaakt:`r`n$destination`r`n`r`n$($_.Exception.Message)"), (T "Uitvoermap niet beschikbaar"), "OK", "Error") | Out-Null
         return
     }
     if (-not (Test-FolderWritable -Path $destination)) {
-        [System.Windows.Forms.MessageBox]::Show("Er kan niet naar deze map worden geschreven:`r`n$destination`r`n`r`nKies een andere map of controleer de toegangsrechten.", "Geen schrijfrechten", "OK", "Error") | Out-Null
+        [System.Windows.Forms.MessageBox]::Show((T "Er kan niet naar deze map worden geschreven:`r`n$destination`r`n`r`nKies een andere map of controleer de toegangsrechten."), (T "Geen schrijfrechten"), "OK", "Error") | Out-Null
         return
     }
     $validSources = @($script:files | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
     if ($validSources.Count -eq 0) {
-        [System.Windows.Forms.MessageBox]::Show("Geen van de geselecteerde videobestanden bestaat nog. Voeg de video's opnieuw toe.", "Bronbestanden ontbreken", "OK", "Warning") | Out-Null
+        [System.Windows.Forms.MessageBox]::Show((T "Geen van de geselecteerde videobestanden bestaat nog. Voeg de video's opnieuw toe."), (T "Bronbestanden ontbreken"), "OK", "Warning") | Out-Null
         return
     }
     $script:files.Clear()
@@ -581,7 +753,7 @@ $startButton.Add_Click({
             $combinedOk = Invoke-CombinedVideoConversion -Sources @($script:files) -Destination $destination -FfmpegPath $ffmpegPath
             if ($combinedOk) { $success = 1 } else { $failed = 1 }
         } catch {
-            if (-not $script:cancelRequested) { $failed = 1; $log.AppendText("FOUT bij samenvoegen: $($_.Exception.Message)`r`n") }
+            if (-not $script:cancelRequested) { $failed = 1; $log.AppendText((T "FOUT bij samenvoegen: $($_.Exception.Message)`r`n")) }
         }
     } else {
         foreach ($source in @($script:files)) {
@@ -590,7 +762,7 @@ $startButton.Add_Click({
             $target = New-UniqueVideoPath -Folder $destination -BaseName $base
             $tempTarget = Join-Path $TempFolder ([guid]::NewGuid().ToString("N") + ".partial.mp4")
             if (Test-Path -LiteralPath $tempTarget) { Remove-Item -LiteralPath $tempTarget -Force -ErrorAction SilentlyContinue }
-            $status.Text = "Bezig met $index van $($script:files.Count): $([System.IO.Path]::GetFileName($source))"
+            $status.Text = (T "Bezig met $index van $($script:files.Count): $([System.IO.Path]::GetFileName($source))")
             $form.Refresh()
     
             if ($fitRadio.Checked) {
@@ -616,18 +788,18 @@ $startButton.Add_Click({
                 if (Test-Path -LiteralPath $tempTarget) { Remove-Item -LiteralPath $tempTarget -Force -ErrorAction SilentlyContinue }
                 if ($script:cancelRequested) { break }
                 $failed++
-                $log.AppendText("FOUT: $([System.IO.Path]::GetFileName($source)) - $($_.Exception.Message)`r`n")
+                $log.AppendText((T "FOUT: $([System.IO.Path]::GetFileName($source)) - $($_.Exception.Message)`r`n"))
                 continue
             }
             if ($ffmpegExitCode -eq 0 -and (Test-Path -LiteralPath $tempTarget) -and (Get-Item -LiteralPath $tempTarget).Length -gt 0) {
                 try {
                     Move-Item -LiteralPath $tempTarget -Destination $target -ErrorAction Stop
                     $success++
-                    $log.AppendText("OK: $([System.IO.Path]::GetFileName($target))`r`n")
+                    $log.AppendText((T "OK: $([System.IO.Path]::GetFileName($target))`r`n"))
                     $log.AppendText("Origineel behouden: $([System.IO.Path]::GetFileName($source))`r`n")
                 } catch {
                     $failed++
-                    $log.AppendText("FOUT: resultaat kon niet definitief worden opgeslagen; origineel behouden: $($_.Exception.Message)`r`n")
+                    $log.AppendText((T "FOUT: resultaat kon niet definitief worden opgeslagen; origineel behouden: $($_.Exception.Message)`r`n"))
                     if (Test-Path -LiteralPath $tempTarget) { Remove-Item -LiteralPath $tempTarget -Force -ErrorAction SilentlyContinue }
                 }
             } else {
@@ -657,20 +829,20 @@ $startButton.Add_Click({
     $removeButton.Enabled = $true
     $outButton.Enabled = $true
     $copyButton.Enabled = $true
-    if ($script:cancelRequested) { $status.Text = "Geannuleerd. Gelukt: $success | Mislukt: $failed"; [System.Windows.Forms.MessageBox]::Show("De verwerking is gestopt. Voltooide resultaten zijn bewaard; tijdelijke bestanden zijn opgeruimd. Originelen zijn behouden.", "Verwerking gestopt", "OK", "Information") | Out-Null } else { $status.Text = "Klaar. Gelukt: $success | Mislukt: $failed"; [System.Windows.Forms.MessageBox]::Show("Verwerking afgerond.`r`nGelukt: $success`r`nMislukt: $failed`r`n`r`nAlle originele videobestanden zijn behouden.", "Klaar", "OK", "Information") | Out-Null }
+    if ($script:cancelRequested) { $status.Text = (T "Geannuleerd. Gelukt: $success | Mislukt: $failed"); [System.Windows.Forms.MessageBox]::Show((T "De verwerking is gestopt. Voltooide resultaten zijn bewaard; tijdelijke bestanden zijn opgeruimd. Originelen zijn behouden."), (T "Verwerking gestopt"), "OK", "Information") | Out-Null } else { $status.Text = (T "Klaar. Gelukt: $success | Mislukt: $failed"); [System.Windows.Forms.MessageBox]::Show((T "Verwerking afgerond.`r`nGelukt: $success`r`nMislukt: $failed`r`n`r`nAlle originele videobestanden zijn behouden."), (T "Klaar"), "OK", "Information") | Out-Null }
 })
 
 
 $copyButton.Add_Click({
     $copySourceFolder = $outBox.Text.Trim()
     if ([string]::IsNullOrWhiteSpace($copySourceFolder) -or -not (Test-Path -LiteralPath $copySourceFolder -PathType Container)) {
-        [System.Windows.Forms.MessageBox]::Show("De gekozen uitvoermap bestaat niet. Kies eerst een geldige map.", "Uitvoermap ontbreekt", "OK", "Warning") | Out-Null
+        [System.Windows.Forms.MessageBox]::Show((T "De gekozen uitvoermap bestaat niet. Kies eerst een geldige map."), (T "Uitvoermap ontbreekt"), "OK", "Warning") | Out-Null
         return
     }
 
     $videoFiles = @(Get-ChildItem -LiteralPath $copySourceFolder -File -Filter "*.mp4" -ErrorAction SilentlyContinue)
     if ($videoFiles.Count -eq 0) {
-        [System.Windows.Forms.MessageBox]::Show("Er staan nog geen MP4-video's in:`r`n$copySourceFolder", "Geen video's gevonden", "OK", "Information") | Out-Null
+        [System.Windows.Forms.MessageBox]::Show((T "Er staan nog geen MP4-video's in:`r`n$copySourceFolder"), (T "Geen video's gevonden"), "OK", "Information") | Out-Null
         return
     }
 
@@ -690,12 +862,12 @@ $copyButton.Add_Click({
             }
         }
     } catch {
-        [System.Windows.Forms.MessageBox]::Show("De aangesloten apparaten konden niet worden gecontroleerd: $($_.Exception.Message)", "USB-detectie", "OK", "Error") | Out-Null
+        [System.Windows.Forms.MessageBox]::Show((T "De aangesloten apparaten konden niet worden gecontroleerd: $($_.Exception.Message)"), (T "USB-detectie"), "OK", "Error") | Out-Null
         return
     }
 
     if ($candidates.Count -eq 0) {
-        [System.Windows.Forms.MessageBox]::Show("Geen aangesloten station gevonden met een map VIDEO in de hoofdmap.`r`n`r`nSluit de kristallen bol aan en controleer of de map VIDEO direct op de schijf staat.", "Kristallen bol niet gevonden", "OK", "Warning") | Out-Null
+        [System.Windows.Forms.MessageBox]::Show((T "Geen aangesloten station gevonden met een map VIDEO in de hoofdmap.`r`n`r`nSluit de kristallen bol aan en controleer of de map VIDEO direct op de schijf staat."), (T "Kristallen bol niet gevonden"), "OK", "Warning") | Out-Null
         return
     }
 
@@ -703,19 +875,19 @@ $copyButton.Add_Click({
     if ($candidates.Count -eq 1) {
         $selected = $candidates[0]
         $answer = [System.Windows.Forms.MessageBox]::Show(
-            "Ik heb dit apparaat gevonden:`r`n`r`n$($selected.Label)`r`n`r`nKopiëren naar $($selected.VideoFolder)?",
-            "Apparaat gevonden",
+            (T "Ik heb dit apparaat gevonden:`r`n`r`n$($selected.Label)`r`n`r`nKopiëren naar $($selected.VideoFolder)?"),
+            (T "Apparaat gevonden"),
             [System.Windows.Forms.MessageBoxButtons]::YesNo,
             [System.Windows.Forms.MessageBoxIcon]::Question
         )
         if ($answer -ne [System.Windows.Forms.DialogResult]::Yes) { return }
     } else {
         $pickForm = New-Object System.Windows.Forms.Form
-        $pickForm.Text = "Kies de kristallen bol"
+        $pickForm.Text = (T "Kies de kristallen bol")
         $pickForm.Size = New-Object System.Drawing.Size(470, 180)
         $pickForm.StartPosition = "CenterParent"
         $pickLabel = New-Object System.Windows.Forms.Label
-        $pickLabel.Text = "Er zijn meerdere stations met een map VIDEO gevonden. Kies het juiste apparaat:"
+        $pickLabel.Text = (T "Er zijn meerdere stations met een map VIDEO gevonden. Kies het juiste apparaat:")
         $pickLabel.Location = New-Object System.Drawing.Point(12, 12)
         $pickLabel.Size = New-Object System.Drawing.Size(430, 38)
         $pickForm.Controls.Add($pickLabel)
@@ -727,13 +899,13 @@ $copyButton.Add_Click({
         $pickCombo.SelectedIndex = 0
         $pickForm.Controls.Add($pickCombo)
         $ok = New-Object System.Windows.Forms.Button
-        $ok.Text = "Doorgaan"
+        $ok.Text = (T "Doorgaan")
         $ok.DialogResult = [System.Windows.Forms.DialogResult]::OK
         $ok.Location = New-Object System.Drawing.Point(260, 95)
         $ok.Size = New-Object System.Drawing.Size(85, 30)
         $pickForm.Controls.Add($ok)
         $cancel = New-Object System.Windows.Forms.Button
-        $cancel.Text = "Annuleren"
+        $cancel.Text = (T "Annuleren")
         $cancel.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
         $cancel.Location = New-Object System.Drawing.Point(355, 95)
         $cancel.Size = New-Object System.Drawing.Size(85, 30)
@@ -751,27 +923,27 @@ $copyButton.Add_Click({
 
     $toCopy = @($videoFiles | Where-Object { -not $existingNames.ContainsKey($_.Name.ToLowerInvariant()) })
     if ($toCopy.Count -eq 0) {
-        [System.Windows.Forms.MessageBox]::Show("Alle video's staan al op de kristallen bol. Er is niets gekopieerd.", "Alles is al aanwezig", "OK", "Information") | Out-Null
+        [System.Windows.Forms.MessageBox]::Show((T "Alle video's staan al op de kristallen bol. Er is niets gekopieerd."), (T "Alles is al aanwezig"), "OK", "Information") | Out-Null
         return
     }
 
     if (-not (Test-Path -LiteralPath $selected.VideoFolder -PathType Container)) {
-        [System.Windows.Forms.MessageBox]::Show("De VIDEO-map is niet meer bereikbaar. Controleer de USB-verbinding en probeer opnieuw.", "Apparaat niet beschikbaar", "OK", "Warning") | Out-Null
+        [System.Windows.Forms.MessageBox]::Show((T "De VIDEO-map is niet meer bereikbaar. Controleer de USB-verbinding en probeer opnieuw."), (T "Apparaat niet beschikbaar"), "OK", "Warning") | Out-Null
         return
     }
     $requiredBytes = [int64](($toCopy | Measure-Object -Property Length -Sum).Sum)
     $freeBytes = Get-FreeBytes -Path $selected.VideoFolder
     if ($freeBytes -ge 0 -and $freeBytes -lt ($requiredBytes + 5MB)) {
         [System.Windows.Forms.MessageBox]::Show(
-            "Waarschijnlijk onvoldoende vrije ruimte op de kristallen bol.`r`nNodig: $([math]::Round($requiredBytes / 1MB, 1)) MB`r`nVrij: $([math]::Round($freeBytes / 1MB, 1)) MB`r`n`r`nMaak ruimte vrij of kies minder video's.",
-            "Onvoldoende opslagruimte", "OK", "Warning"
+            (T "Waarschijnlijk onvoldoende vrije ruimte op de kristallen bol.`r`nNodig: $([math]::Round($requiredBytes / 1MB, 1)) MB`r`nVrij: $([math]::Round($freeBytes / 1MB, 1)) MB`r`n`r`nMaak ruimte vrij of kies minder video's."),
+            (T "Onvoldoende opslagruimte"), "OK", "Warning"
         ) | Out-Null
         return
     }
 
     $confirm = [System.Windows.Forms.MessageBox]::Show(
-        "$($toCopy.Count) nieuwe video('s) worden gekopieerd naar:`r`n$($selected.VideoFolder)`r`n`r`nBestaande bestanden blijven staan. Doorgaan?",
-        "Kopiëren bevestigen",
+        (T "$($toCopy.Count) nieuwe video('s) worden gekopieerd naar:`r`n$($selected.VideoFolder)`r`n`r`nBestaande bestanden blijven staan. Doorgaan?"),
+        (T "Kopiëren bevestigen"),
         [System.Windows.Forms.MessageBoxButtons]::YesNo,
         [System.Windows.Forms.MessageBoxIcon]::Question
     )
@@ -784,23 +956,23 @@ $copyButton.Add_Click({
     $outButton.Enabled = $false
     $progress.Value = 0
     $progress.Maximum = $toCopy.Count
-    $log.AppendText("Kopiëren naar $($selected.VideoFolder)`r`n")
+    $log.AppendText((T "Kopiëren naar $($selected.VideoFolder)`r`n"))
     $copied = 0
     $copyFailed = 0
     $i = 0
 
     foreach ($file in $toCopy) {
         $i++
-        $status.Text = "Kopiëren $i van $($toCopy.Count): $($file.Name)"
+        $status.Text = (T "Kopiëren $i van $($toCopy.Count): $($file.Name)")
         $form.Refresh()
         $destinationFile = Join-Path $selected.VideoFolder $file.Name
         $temporaryCopy = Join-Path $selected.VideoFolder (".$($file.Name).copying")
         try {
             if (-not (Test-Path -LiteralPath $selected.VideoFolder -PathType Container)) {
-                throw "De VIDEO-map is niet meer bereikbaar. Is de kristallen bol losgekoppeld?"
+                throw (T "De VIDEO-map is niet meer bereikbaar. Is de kristallen bol losgekoppeld?")
             }
             if (Test-Path -LiteralPath $destinationFile) {
-                throw "Er bestaat inmiddels al een bestand met deze naam. Het bestaande bestand is niet overschreven."
+                throw (T "Er bestaat inmiddels al een bestand met deze naam. Het bestaande bestand is niet overschreven.")
             }
             if (Test-Path -LiteralPath $temporaryCopy) {
                 Remove-Item -LiteralPath $temporaryCopy -Force -ErrorAction Stop
@@ -809,18 +981,18 @@ $copyButton.Add_Click({
             if ((Test-Path -LiteralPath $temporaryCopy) -and (Get-Item -LiteralPath $temporaryCopy).Length -eq $file.Length) {
                 Move-Item -LiteralPath $temporaryCopy -Destination $destinationFile -ErrorAction Stop
                 $copied++
-                $log.AppendText("Gekopieerd en gecontroleerd: $($file.Name)`r`n")
+                $log.AppendText((T "Gekopieerd en gecontroleerd: $($file.Name)`r`n"))
             } else {
-                throw "Bestandsgrootte wijkt af na kopiëren; het onvolledige bestand wordt verwijderd."
+                throw (T "Bestandsgrootte wijkt af na kopiëren; het onvolledige bestand wordt verwijderd.")
             }
         } catch {
             $copyFailed++
-            $log.AppendText("FOUT bij $($file.Name): $($_.Exception.Message)`r`n")
+            $log.AppendText((T "FOUT bij $($file.Name): $($_.Exception.Message)`r`n"))
             if (Test-Path -LiteralPath $temporaryCopy) {
                 Remove-Item -LiteralPath $temporaryCopy -Force -ErrorAction SilentlyContinue
             }
             if (-not (Test-Path -LiteralPath $selected.VideoFolder -PathType Container)) {
-                $log.AppendText("Apparaat niet meer bereikbaar; overige kopieeracties worden gestopt.`r`n")
+                $log.AppendText((T "Apparaat niet meer bereikbaar; overige kopieeracties worden gestopt.`r`n"))
                 break
             }
         }
@@ -833,28 +1005,28 @@ $copyButton.Add_Click({
     $addButton.Enabled = $true
     $removeButton.Enabled = $true
     $outButton.Enabled = $true
-    $status.Text = "Kopiëren klaar. Gelukt: $copied | Mislukt: $copyFailed"
-    [System.Windows.Forms.MessageBox]::Show("Kopiëren afgerond.`r`nGelukt: $copied`r`nMislukt: $copyFailed`r`n`r`nBestaande video's zijn niet overschreven.", "Klaar", "OK", "Information") | Out-Null
+    $status.Text = (T "Kopiëren klaar. Gelukt: $copied | Mislukt: $copyFailed")
+    [System.Windows.Forms.MessageBox]::Show((T "Kopiëren afgerond.`r`nGelukt: $copied`r`nMislukt: $copyFailed`r`n`r`nBestaande video's zijn niet overschreven."), (T "Klaar"), "OK", "Information") | Out-Null
 })
 
 $updateButton.Add_Click({
     $updateButton.Enabled = $false
-    $status.Text = "Controleren op updates..."
+    $status.Text = (T "Controleren op updates...")
     $form.Refresh()
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$GitHubRepository/releases/latest" -Headers @{ "User-Agent" = "CrystalBallVideoConverter" } -TimeoutSec 20
         $latestVersion = ([string]$release.tag_name).TrimStart("v")
         if ([version]$latestVersion -le [version]$AppVersion) {
-            $status.Text = "Je gebruikt de nieuwste versie ($AppVersion)."
-            [System.Windows.Forms.MessageBox]::Show("Je gebruikt al de nieuwste versie ($AppVersion).", "Geen update beschikbaar", "OK", "Information") | Out-Null
+            $status.Text = (T "Je gebruikt de nieuwste versie ($AppVersion).")
+            [System.Windows.Forms.MessageBox]::Show((T "Je gebruikt al de nieuwste versie ($AppVersion)."), (T "Geen update beschikbaar"), "OK", "Information") | Out-Null
         } else {
             $asset = $release.assets | Where-Object { $_.name -match "^CrystalBall-Video-Converter-Setup-.*\.exe$" } | Select-Object -First 1
-            if (-not $asset) { throw "De nieuwste GitHub-release bevat geen installerbestand." }
-            $answer = [System.Windows.Forms.MessageBox]::Show("Versie $latestVersion is beschikbaar. Je huidige versie is $AppVersion. Wilt u de update downloaden en installeren? De app wordt hiervoor afgesloten.", "Update beschikbaar", [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
+            if (-not $asset) { throw (T "De nieuwste GitHub-release bevat geen installerbestand.") }
+            $answer = [System.Windows.Forms.MessageBox]::Show((T "Versie $latestVersion is beschikbaar. Je huidige versie is $AppVersion. Wilt u de update downloaden en installeren? De app wordt hiervoor afgesloten."), (T "Update beschikbaar"), [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
             if ($answer -eq [System.Windows.Forms.DialogResult]::Yes) {
                 $installerPath = Join-Path $TempFolder ("CrystalBall-Setup-" + $latestVersion + ".exe")
-                $status.Text = "Update downloaden..."
+                $status.Text = (T "Update downloaden...")
                 $form.Refresh()
                 # Deze app draait zonder console. Schakel PowerShell-voortgang uit om Win32-fout 0x6 te voorkomen.
                 $previousProgressPreference = $ProgressPreference
@@ -864,7 +1036,7 @@ $updateButton.Add_Click({
                 } finally {
                     $ProgressPreference = $previousProgressPreference
                 }
-                if (-not (Test-Path -LiteralPath $installerPath) -or (Get-Item -LiteralPath $installerPath).Length -lt 1MB) { throw "De installerdownload lijkt onvolledig." }
+                if (-not (Test-Path -LiteralPath $installerPath) -or (Get-Item -LiteralPath $installerPath).Length -lt 1MB) { throw (T "De installerdownload lijkt onvolledig.") }
                 # Start de installer via de Windows Shell, onafhankelijk van de verborgen console.
                 $installerStartInfo = New-Object System.Diagnostics.ProcessStartInfo
                 $installerStartInfo.FileName = $installerPath
@@ -876,8 +1048,8 @@ $updateButton.Add_Click({
             }
         }
     } catch {
-        $status.Text = "Updatecontrole mislukt."
-        [System.Windows.Forms.MessageBox]::Show("Updatecontrole mislukt: " + $_.Exception.Message + ". Download eventueel handmatig via GitHub Releases.", "Update mislukt", "OK", "Warning") | Out-Null
+        $status.Text = (T "Updatecontrole mislukt.")
+        [System.Windows.Forms.MessageBox]::Show((T "Updatecontrole mislukt: ") + $_.Exception.Message + (T ". Download eventueel handmatig via GitHub Releases."), (T "Update mislukt"), "OK", "Warning") | Out-Null
     } finally {
         if (-not $form.IsDisposed) { $updateButton.Enabled = $true }
     }
