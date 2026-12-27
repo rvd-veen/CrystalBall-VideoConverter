@@ -8,7 +8,7 @@ A Windows desktop utility that converts videos into a format compatible with the
 - Add multiple videos, arrange playback order, and combine them.
 - Choose an output folder and copy completed videos to a USB drive.
 - Original source videos are never deleted.
-- Temporary segments are stored privately under `%LOCALAPPDATA%\CrystalBallVideoConverter\Temp` and removed after processing.
+- Temporary segments are stored privately under `%LOCALAPPDATA%\\CrystalBallVideoConverter\\Temp` and removed after processing.
 - Stop an active conversion safely; completed output files are kept and incomplete temporary files are removed.
 - FFmpeg is bundled with the Windows installer.
 
@@ -18,15 +18,23 @@ Download the setup file from [GitHub Releases](https://github.com/rvd-veen/Cryst
 The application uses Windows PowerShell 5.1 and Windows Forms. The setup installs the application; it is not a native standalone EXE.
 
 ## Build
-A Git tag such as `v1.0.5` triggers the Windows GitHub Actions workflow. It downloads FFmpeg, compiles the Inno Setup installer, and attaches it to a GitHub Release. You can also run the workflow manually from the Actions tab.
+A Git tag such as `v1.0.6` triggers the Windows GitHub Actions workflow. It downloads FFmpeg, compiles the Inno Setup installer, and attaches it to a GitHub Release. You can also run the workflow manually from the Actions tab.
 
-## FFmpeg licensing
-The workflow downloads the FFmpeg Essentials build from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/). The exact license obligations depend on the downloaded build configuration. The installer includes the GPL-3.0 license text and a build notice; review the provider's current build configuration and corresponding-source availability before public distribution.
+## Open source license
+The original Crystal Ball Video Converter source code is licensed under the [MIT License](LICENSE). Contributions to the original project source are covered by the same license unless explicitly stated otherwise.
+
+Third-party components are not relicensed by this project. In particular, FFmpeg is downloaded separately during the build from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/); its own license terms and notices continue to apply. See the installer\'s `LICENSES` folder and the upstream build information.
+
+## Code signing policy
+See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md). The project is preparing an application to the SignPath Foundation open-source signing program. **The project has not yet been approved and no trusted signing certificate is currently configured.** Until that changes, Windows SmartScreen may show an unknown-publisher warning. Only download installers from the official GitHub Releases page.
+
+## Contributions and security
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution, review, and release-security guidelines.
 
 ## Data locations
-- Application: `%ProgramFiles%\CrystalBallVideoConverter`
-- Temporary work files: `%LOCALAPPDATA%\CrystalBallVideoConverter\Temp`
-- Converted videos: `%USERPROFILE%\Videos\CrystalBallVideoConverter`
+- Application: `%ProgramFiles%\\CrystalBallVideoConverter`
+- Temporary work files: `%LOCALAPPDATA%\\CrystalBallVideoConverter\\Temp`
+- Converted videos: `%USERPROFILE%\\Videos\\CrystalBallVideoConverter`
 
 ## Current limitations
 - The application interface is currently Dutch.
