@@ -28,6 +28,9 @@ Third-party components are not relicensed by this project. In particular, FFmpeg
 ## Code signing policy
 See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md). The project applied to the SignPath Foundation open-source signing program but was not accepted. No trusted signing certificate is currently configured, so Windows SmartScreen may show an unknown-publisher warning. Only download installers from the official GitHub Releases page.
 
+## Development and AI-agent instructions
+See [AGENTS.md](AGENTS.md) before changing the code. It contains the project architecture, important behavior and safety invariants, build/release process, validation steps, and practical instructions for AI coding agents.
+
 ## Contributions and security
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution, review, and release-security guidelines.
 
