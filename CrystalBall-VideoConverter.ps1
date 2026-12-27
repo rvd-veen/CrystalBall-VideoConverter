@@ -1,4 +1,4 @@
-# Video Kristallen Bol - Windows GUI
+﻿# Video Kristallen Bol - Windows GUI
 $AppVersion = "1.0.0"
 $GitHubRepository = "rvd-veen/CrystalBall-VideoConverter"
 # Vereist: FFmpeg geïnstalleerd via winget (Gyan.FFmpeg.Shared)
@@ -345,7 +345,7 @@ $shortcutButton.Add_Click({
 # de systeeminstelling van Windows wordt hierdoor niet gewijzigd.
 try {
     $desktopFolder = [Environment]::GetFolderPath([Environment+SpecialFolder]::DesktopDirectory)
-    $desktopShortcut = Join-Path $desktopFolder "Kristallen Bol Video Omzetter.lnk"
+    $desktopShortcut = Join-Path $desktopFolder "Crystal Ball Video Converter.lnk"
     if (-not (Test-Path -LiteralPath $desktopShortcut -PathType Leaf)) {
         $null = New-KristallenBolShortcut
         $status.Text = "Snelkoppeling is automatisch op je bureaublad aangemaakt."
