@@ -1,0 +1,5 @@
+output/
+publish/
+ffmpeg.zip
+ffmpeg-unpacked/
+*.user
