@@ -1,5 +1,5 @@
 #define MyAppName "Crystal Ball Video Converter"
-#define MyAppVersion "1.0.5"
+#define MyAppVersion "1.0.6"
 #define MyAppPublisher "Crystal Ball Video Converter"
 #define MyAppExeName "CrystalBall-VideoConverter.ps1"
 
