@@ -8,6 +8,8 @@ A Windows desktop utility that converts videos into a format compatible with the
 - Add multiple videos, arrange playback order, and combine them.
 - Choose an output folder and copy completed videos to a USB drive.
 - Original source videos are never deleted.
+- Temporary segments are stored privately under `%LOCALAPPDATA%\CrystalBallVideoConverter\Temp` and removed after processing.
+- Stop an active conversion safely; completed output files are kept and incomplete temporary files are removed.
 - FFmpeg is bundled with the Windows installer.
 
 ## Install
@@ -23,8 +25,8 @@ The workflow downloads the FFmpeg Essentials build from [gyan.dev](https://www.g
 
 ## Data locations
 - Application: `%ProgramFiles%\CrystalBallVideoConverter`
-- Settings/logs: `%LOCALAPPDATA%\KristallenBol`
-- Converted videos: `%USERPROFILE%\Videos\KristallenBol`
+- Temporary work files: `%LOCALAPPDATA%\CrystalBallVideoConverter\Temp`
+- Converted videos: `%USERPROFILE%\Videos\CrystalBallVideoConverter`
 
 ## Current limitations
 - The application interface is currently Dutch.

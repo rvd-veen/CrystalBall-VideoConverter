@@ -1,5 +1,5 @@
 ﻿# Video Kristallen Bol - Windows GUI
-$AppVersion = "1.0.0"
+$AppVersion = "1.0.1"
 $GitHubRepository = "rvd-veen/CrystalBall-VideoConverter"
 # Vereist: FFmpeg geïnstalleerd via winget (Gyan.FFmpeg.Shared)
 
@@ -25,13 +25,14 @@ $form = New-Object System.Windows.Forms.Form
 $form.Text = "Crystal Ball Video Converter v$AppVersion"
 # Programma staat onder Program Files; gebruikersdata en uitvoer staan in schrijfbare mappen.
 $InstallFolder = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $PSCommandPath }
-$BaseFolder = Join-Path $env:LOCALAPPDATA "KristallenBol"
-$OutputFolder = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::MyVideos)) "KristallenBol"
+$BaseFolder = Join-Path $env:LOCALAPPDATA "CrystalBallVideoConverter"
+$TempFolder = Join-Path $BaseFolder "Temp"
+$OutputFolder = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::MyVideos)) "CrystalBallVideoConverter"
 $BundledFfmpeg = Join-Path $InstallFolder "ffmpeg\bin\ffmpeg.exe"
 $BundledFfprobe = Join-Path $InstallFolder "ffmpeg\bin\ffprobe.exe"
 
 try {
-    foreach ($folder in @($BaseFolder, $OutputFolder)) {
+    foreach ($folder in @($BaseFolder, $TempFolder, $OutputFolder)) {
         if (-not (Test-Path -LiteralPath $folder -PathType Container)) {
             New-Item -ItemType Directory -Path $folder -Force -ErrorAction Stop | Out-Null
         }
@@ -44,6 +45,16 @@ try {
     return
 }
  
+# Ruim tijdelijke resten van eerdere afgebroken sessies op (ouder dan 48 uur).
+try {
+    Get-ChildItem -LiteralPath $TempFolder -File -Recurse -ErrorAction SilentlyContinue |
+        Where-Object { $_.LastWriteTime -lt (Get-Date).AddHours(-48) } |
+        Remove-Item -Force -ErrorAction SilentlyContinue
+    Get-ChildItem -LiteralPath $TempFolder -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.LastWriteTime -lt (Get-Date).AddHours(-48) } |
+        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+} catch { }
+
 # Maak bij het starten alvast het eigen applicatie-icoon aan.
 # Daardoor is het icoon ook beschikbaar wanneer de gebruiker later handmatig
 # een snelkoppeling maakt.
@@ -89,24 +100,24 @@ try {
         "Icoon niet beschikbaar", "OK", "Warning"
     ) | Out-Null
 }
-$form.Size = New-Object System.Drawing.Size(700, 760)
+$form.Size = New-Object System.Drawing.Size(790, 800)
 $form.StartPosition = "CenterScreen"
-$form.MinimumSize = New-Object System.Drawing.Size(700, 760)
+$form.MinimumSize = New-Object System.Drawing.Size(790, 800)
 
 $font = New-Object System.Drawing.Font("Segoe UI", 9)
 $form.Font = $font
 
 $title = New-Object System.Windows.Forms.Label
-$title.Text = "Video's geschikt maken voor de kristallen bol"
+$title.Text = "Video's klaarmaken voor je Crystal Ball"
 $title.Font = New-Object System.Drawing.Font("Segoe UI", 14, [System.Drawing.FontStyle]::Bold)
 $title.Location = New-Object System.Drawing.Point(20, 15)
-$title.Size = New-Object System.Drawing.Size(640, 32)
+$title.Size = New-Object System.Drawing.Size(700, 32)
 $form.Controls.Add($title)
 
 $intro = New-Object System.Windows.Forms.Label
-$intro.Text = "Kies video's uit elke gewenste map of sleep ze hierheen. Het programma maakt vierkante MP4-bestanden van 480 x 480 pixels. Originelen blijven altijd behouden."
+$intro.Text = "Voeg één of meer video's toe. De app maakt compatibele MP4-video's van 480 × 480 pixels. Je originelen blijven altijd behouden."
 $intro.Location = New-Object System.Drawing.Point(22, 52)
-$intro.Size = New-Object System.Drawing.Size(640, 42)
+$intro.Size = New-Object System.Drawing.Size(700, 42)
 $form.Controls.Add($intro)
 
 $listLabel = New-Object System.Windows.Forms.Label
@@ -117,7 +128,7 @@ $form.Controls.Add($listLabel)
 
 $list = New-Object System.Windows.Forms.ListBox
 $list.Location = New-Object System.Drawing.Point(22, 130)
-$list.Size = New-Object System.Drawing.Size(525, 115)
+$list.Size = New-Object System.Drawing.Size(585, 115)
 $list.HorizontalScrollbar = $true
 $list.AllowDrop = $true
 $form.Controls.Add($list)
@@ -125,44 +136,44 @@ $form.Controls.Add($list)
 $dropHint = New-Object System.Windows.Forms.Label
 $dropHint.Text = "Tip: sleep video's vanuit Verkenner hierheen om ze toe te voegen."
 $dropHint.Location = New-Object System.Drawing.Point(22, 247)
-$dropHint.Size = New-Object System.Drawing.Size(525, 18)
+$dropHint.Size = New-Object System.Drawing.Size(585, 18)
 $dropHint.ForeColor = [System.Drawing.Color]::DimGray
 $form.Controls.Add($dropHint)
 
 $addButton = New-Object System.Windows.Forms.Button
 $addButton.Text = "Video's toevoegen..."
-$addButton.Location = New-Object System.Drawing.Point(560, 130)
+$addButton.Location = New-Object System.Drawing.Point(620, 130)
 $addButton.Size = New-Object System.Drawing.Size(110, 34)
 $form.Controls.Add($addButton)
 
 $removeButton = New-Object System.Windows.Forms.Button
 $removeButton.Text = "Selectie wissen"
-$removeButton.Location = New-Object System.Drawing.Point(560, 172)
+$removeButton.Location = New-Object System.Drawing.Point(620, 172)
 $removeButton.Size = New-Object System.Drawing.Size(110, 34)
 $form.Controls.Add($removeButton)
 
 $outLabel = New-Object System.Windows.Forms.Label
-$outLabel.Text = "Opslaan in:"
+$outLabel.Text = "Eindresultaten opslaan in:"
 $outLabel.Location = New-Object System.Drawing.Point(22, 270)
 $outLabel.Size = New-Object System.Drawing.Size(100, 22)
 $form.Controls.Add($outLabel)
 
 $outBox = New-Object System.Windows.Forms.TextBox
 $outBox.Location = New-Object System.Drawing.Point(22, 295)
-$outBox.Size = New-Object System.Drawing.Size(525, 25)
+$outBox.Size = New-Object System.Drawing.Size(585, 25)
 $outBox.Text = $OutputFolder
 $form.Controls.Add($outBox)
 
 $outButton = New-Object System.Windows.Forms.Button
 $outButton.Text = "Bladeren..."
-$outButton.Location = New-Object System.Drawing.Point(560, 291)
+$outButton.Location = New-Object System.Drawing.Point(620, 291)
 $outButton.Size = New-Object System.Drawing.Size(110, 32)
 $form.Controls.Add($outButton)
 
 $modeLabel = New-Object System.Windows.Forms.Label
 $modeLabel.Text = "Hoe moet het beeld passend worden gemaakt?"
 $modeLabel.Location = New-Object System.Drawing.Point(22, 335)
-$modeLabel.Size = New-Object System.Drawing.Size(400, 22)
+$modeLabel.Size = New-Object System.Drawing.Size(500, 22)
 $form.Controls.Add($modeLabel)
 
 $fitRadio = New-Object System.Windows.Forms.RadioButton
@@ -175,68 +186,89 @@ $form.Controls.Add($fitRadio)
 $cropRadio = New-Object System.Windows.Forms.RadioButton
 $cropRadio.Text = "Beeld vullen (randen van video kunnen wegvallen)"
 $cropRadio.Location = New-Object System.Drawing.Point(25, 386)
-$cropRadio.Size = New-Object System.Drawing.Size(400, 24)
+$cropRadio.Size = New-Object System.Drawing.Size(500, 24)
 $form.Controls.Add($cropRadio)
 
 $combineCheck = New-Object System.Windows.Forms.CheckBox
 $combineCheck.Text = "Geselecteerde video's samenvoegen tot één filmpje"
 $combineCheck.Location = New-Object System.Drawing.Point(22, 415)
-$combineCheck.Size = New-Object System.Drawing.Size(430, 24)
+$combineCheck.Size = New-Object System.Drawing.Size(500, 24)
 $form.Controls.Add($combineCheck)
 
 $orderHint = New-Object System.Windows.Forms.Label
 $orderHint.Text = "Standaard: oudste eerst op basis van datum gewijzigd. Pas volgorde zelf aan met Omhoog/Omlaag."
 $orderHint.Location = New-Object System.Drawing.Point(22, 438)
-$orderHint.Size = New-Object System.Drawing.Size(630, 18)
+$orderHint.Size = New-Object System.Drawing.Size(700, 18)
 $orderHint.ForeColor = [System.Drawing.Color]::DimGray
 $form.Controls.Add($orderHint)
 
 $upButton = New-Object System.Windows.Forms.Button
 $upButton.Text = "Omhoog"
-$upButton.Location = New-Object System.Drawing.Point(560, 210)
+$upButton.Location = New-Object System.Drawing.Point(620, 210)
 $upButton.Size = New-Object System.Drawing.Size(110, 28)
 $form.Controls.Add($upButton)
 
 $downButton = New-Object System.Windows.Forms.Button
 $downButton.Text = "Omlaag"
-$downButton.Location = New-Object System.Drawing.Point(560, 244)
+$downButton.Location = New-Object System.Drawing.Point(620, 244)
 $downButton.Size = New-Object System.Drawing.Size(110, 28)
 $form.Controls.Add($downButton)
 
 $shortcutCheck = New-Object System.Windows.Forms.CheckBox
 $shortcutCheck.Text = "Maak ook een snelkoppeling op mijn bureaublad"
 $shortcutCheck.Location = New-Object System.Drawing.Point(22, 455)
-$shortcutCheck.Size = New-Object System.Drawing.Size(340, 24)
+$shortcutCheck.Size = New-Object System.Drawing.Size(400, 24)
 $shortcutCheck.Checked = $false
 $form.Controls.Add($shortcutCheck)
 
 $shortcutButton = New-Object System.Windows.Forms.Button
 $shortcutButton.Text = "Snelkoppeling maken"
-$shortcutButton.Location = New-Object System.Drawing.Point(440, 450)
+$shortcutButton.Location = New-Object System.Drawing.Point(500, 450)
 $shortcutButton.Size = New-Object System.Drawing.Size(180, 30)
 $form.Controls.Add($shortcutButton)
 $shortcutButton.Enabled = $false
 $shortcutCheck.Add_CheckedChanged({ $shortcutButton.Enabled = $shortcutCheck.Checked })
 
 $startButton = New-Object System.Windows.Forms.Button
-$startButton.Text = "Start omzetten"
+$startButton.Text = "Start conversie"
 $startButton.Font = New-Object System.Drawing.Font("Segoe UI", 10, [System.Drawing.FontStyle]::Bold)
 $startButton.Location = New-Object System.Drawing.Point(22, 490)
-$startButton.Size = New-Object System.Drawing.Size(150, 40)
+$startButton.Size = New-Object System.Drawing.Size(170, 40)
 $startButton.BackColor = [System.Drawing.Color]::FromArgb(220, 240, 220)
 $form.Controls.Add($startButton)
 
 $copyButton = New-Object System.Windows.Forms.Button
-$copyButton.Text = "Kopieer naar kristallen bol"
+$copyButton.Text = "Kopieer naar Crystal Ball"
 $copyButton.Font = New-Object System.Drawing.Font("Segoe UI", 9, [System.Drawing.FontStyle]::Bold)
-$copyButton.Location = New-Object System.Drawing.Point(185, 490)
-$copyButton.Size = New-Object System.Drawing.Size(205, 40)
+$copyButton.Location = New-Object System.Drawing.Point(205, 490)
+$copyButton.Size = New-Object System.Drawing.Size(230, 40)
 $copyButton.BackColor = [System.Drawing.Color]::FromArgb(220, 232, 250)
 $form.Controls.Add($copyButton)
 
+$stopButton = New-Object System.Windows.Forms.Button
+$stopButton.Text = "Stoppen"
+$stopButton.Font = New-Object System.Drawing.Font("Segoe UI", 9, [System.Drawing.FontStyle]::Bold)
+$stopButton.Location = New-Object System.Drawing.Point(455, 490)
+$stopButton.Size = New-Object System.Drawing.Size(120, 40)
+$stopButton.BackColor = [System.Drawing.Color]::FromArgb(250, 225, 225)
+$stopButton.Enabled = $false
+$form.Controls.Add($stopButton)
+$script:cancelRequested = $false
+$script:currentProcess = $null
+$stopButton.Add_Click({
+    if ($script:currentProcess -and -not $script:currentProcess.HasExited) {
+        $script:cancelRequested = $true
+        $status.Text = "Stoppen aangevraagd... huidige bewerking wordt veilig afgebroken."
+        try { $script:currentProcess.Kill() } catch { }
+    } else {
+        $script:cancelRequested = $true
+    }
+    $stopButton.Enabled = $false
+})
+
 $progress = New-Object System.Windows.Forms.ProgressBar
 $progress.Location = New-Object System.Drawing.Point(22, 535)
-$progress.Size = New-Object System.Drawing.Size(648, 22)
+$progress.Size = New-Object System.Drawing.Size(708, 22)
 $progress.Minimum = 0
 $progress.Value = 0
 $form.Controls.Add($progress)
@@ -244,12 +276,12 @@ $form.Controls.Add($progress)
 $status = New-Object System.Windows.Forms.Label
 $status.Text = "Klaar om video's toe te voegen."
 $status.Location = New-Object System.Drawing.Point(22, 565)
-$status.Size = New-Object System.Drawing.Size(650, 22)
+$status.Size = New-Object System.Drawing.Size(700, 22)
 $form.Controls.Add($status)
 
 $log = New-Object System.Windows.Forms.TextBox
 $log.Location = New-Object System.Drawing.Point(22, 590)
-$log.Size = New-Object System.Drawing.Size(648, 110)
+$log.Size = New-Object System.Drawing.Size(708, 130)
 $log.Multiline = $true
 $log.ReadOnly = $true
 $log.ScrollBars = "Vertical"
@@ -518,17 +550,50 @@ function New-UniqueVideoPath {
     return $candidate
 }
 
+function Invoke-FfmpegProcess {
+    param([Parameter(Mandatory=$true)][string]$Executable, [Parameter(Mandatory=$true)][string[]]$Arguments)
+    if ($script:cancelRequested) { throw "CONVERSION_CANCELLED" }
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $Executable
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.Arguments = (($Arguments | ForEach-Object {
+        $v = [string]$_
+        if ($v -match '[\s"]') { '"' + $v.Replace('"','\"') + '"' } else { $v }
+    }) -join ' ')
+    $proc = New-Object System.Diagnostics.Process
+    $proc.StartInfo = $psi
+    if (-not $proc.Start()) { throw "FFmpeg kon niet worden gestart." }
+    $script:currentProcess = $proc
+    try {
+        while (-not $proc.WaitForExit(150)) {
+            [System.Windows.Forms.Application]::DoEvents()
+            if ($script:cancelRequested -and -not $proc.HasExited) {
+                try { $proc.Kill() } catch { }
+            }
+        }
+        $proc.WaitForExit()
+        if ($script:cancelRequested) { throw "CONVERSION_CANCELLED" }
+        return $proc.ExitCode
+    } finally {
+        $script:currentProcess = $null
+        $proc.Dispose()
+    }
+}
+
 function Invoke-CombinedVideoConversion {
     param([string[]]$Sources, [string]$Destination, [string]$FfmpegPath)
 
     $segments = New-Object System.Collections.ArrayList
-    $concatFile = Join-Path $Destination (".bolconcat_" + [guid]::NewGuid().ToString("N") + ".txt")
+    $workFolder = Join-Path $TempFolder ([guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $workFolder -Force | Out-Null
+    $concatFile = Join-Path $workFolder (".bolconcat_" + [guid]::NewGuid().ToString("N") + ".txt")
     $tempOutput = $null
     try {
         $segmentIndex = 0
         foreach ($source in $Sources) {
             $segmentIndex++
-            $segment = Join-Path $Destination (".bolsegment_" + [guid]::NewGuid().ToString("N") + ".mp4")
+            $segment = Join-Path $workFolder ("segment_" + [guid]::NewGuid().ToString("N") + ".mp4")
             $status.Text = "Video voorbereiden $segmentIndex van $($Sources.Count): $([IO.Path]::GetFileName($source))"
             $form.Refresh()
             if ($fitRadio.Checked) {
@@ -550,8 +615,8 @@ function Invoke-CombinedVideoConversion {
                 $segmentArgs = @("-hide_banner","-loglevel","error","-y","-i",$source,"-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=44100","-vf",$vf,"-map","0:v:0","-map","1:a:0","-c:v","libx264","-profile:v","baseline","-level","3.0","-pix_fmt","yuv420p","-b:v","1200k","-r","30","-c:a","aac","-b:a","128k","-shortest","-movflags","+faststart",$segment)
             }
 
-            & $FfmpegPath @segmentArgs 2>&1 | ForEach-Object { $log.AppendText($_.ToString() + [Environment]::NewLine) }
-            if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $segment) -or (Get-Item -LiteralPath $segment).Length -le 0) {
+            $segmentExitCode = Invoke-FfmpegProcess -Executable $FfmpegPath -Arguments $segmentArgs
+            if ($segmentExitCode -ne 0 -or -not (Test-Path -LiteralPath $segment) -or (Get-Item -LiteralPath $segment).Length -le 0) {
                 throw "Omzetten van '$([IO.Path]::GetFileName($source))' is mislukt."
             }
             [void]$segments.Add($segment)
@@ -565,11 +630,11 @@ function Invoke-CombinedVideoConversion {
         [IO.File]::WriteAllLines($concatFile, [string[]]$concatLines, [Text.Encoding]::ASCII)
 
         $finalOutput = New-UniqueVideoPath -Folder $Destination -BaseName "Samengevoegde_video"
-        $tempOutput = Join-Path $Destination ([IO.Path]::GetFileNameWithoutExtension($finalOutput) + ".partial.mp4")
+        $tempOutput = Join-Path $workFolder "combined.partial.mp4"
         $status.Text = "Alle video's samenvoegen tot één filmpje..."
         $form.Refresh()
-        & $FfmpegPath -hide_banner -loglevel error -y -f concat -safe 0 -i $concatFile -c copy -movflags +faststart $tempOutput 2>&1 | ForEach-Object { $log.AppendText($_.ToString() + [Environment]::NewLine) }
-        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $tempOutput) -or (Get-Item -LiteralPath $tempOutput).Length -le 0) {
+        $mergeExitCode = Invoke-FfmpegProcess -Executable $FfmpegPath -Arguments @("-hide_banner","-loglevel","error","-y","-f","concat","-safe","0","-i",$concatFile,"-c","copy","-movflags","+faststart",$tempOutput)
+        if ($mergeExitCode -ne 0 -or -not (Test-Path -LiteralPath $tempOutput) -or (Get-Item -LiteralPath $tempOutput).Length -le 0) {
             throw "Het samenvoegen van de videodelen is mislukt."
         }
         Move-Item -LiteralPath $tempOutput -Destination $finalOutput -ErrorAction Stop
@@ -584,6 +649,7 @@ function Invoke-CombinedVideoConversion {
         }
         if (Test-Path -LiteralPath $concatFile) { Remove-Item -LiteralPath $concatFile -Force -ErrorAction SilentlyContinue }
         if ($tempOutput -and (Test-Path -LiteralPath $tempOutput)) { Remove-Item -LiteralPath $tempOutput -Force -ErrorAction SilentlyContinue }
+        if (Test-Path -LiteralPath $workFolder) { Remove-Item -LiteralPath $workFolder -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
 
@@ -634,6 +700,8 @@ $startButton.Add_Click({
         [void]$list.Items.Add($sourceFile)
     }
 
+    $script:cancelRequested = $false
+    $stopButton.Enabled = $true
     $startButton.Enabled = $false
     $addButton.Enabled = $false
     $removeButton.Enabled = $false
@@ -654,15 +722,14 @@ $startButton.Add_Click({
             $combinedOk = Invoke-CombinedVideoConversion -Sources @($script:files) -Destination $destination -FfmpegPath $ffmpegPath
             if ($combinedOk) { $success = 1 } else { $failed = 1 }
         } catch {
-            $failed = 1
-            $log.AppendText("FOUT bij samenvoegen: $($_.Exception.Message)`r`n")
+            if (-not $script:cancelRequested) { $failed = 1; $log.AppendText("FOUT bij samenvoegen: $($_.Exception.Message)`r`n") }
         }
     } else {
         foreach ($source in @($script:files)) {
             $index++
             $base = [System.IO.Path]::GetFileNameWithoutExtension($source)
             $target = New-UniqueVideoPath -Folder $destination -BaseName $base
-            $tempTarget = Join-Path $destination ([System.IO.Path]::GetFileNameWithoutExtension($target) + ".partial.mp4")
+            $tempTarget = Join-Path $TempFolder ([guid]::NewGuid().ToString("N") + ".partial.mp4")
             if (Test-Path -LiteralPath $tempTarget) { Remove-Item -LiteralPath $tempTarget -Force -ErrorAction SilentlyContinue }
             $status.Text = "Bezig met $index van $($script:files.Count): $([System.IO.Path]::GetFileName($source))"
             $form.Refresh()
@@ -684,8 +751,15 @@ $startButton.Add_Click({
                 $tempTarget
             )
     
-            & $ffmpegPath @args 2>&1 | ForEach-Object { $log.AppendText($_.ToString() + [Environment]::NewLine) }
-            $ffmpegExitCode = $LASTEXITCODE
+            try {
+                $ffmpegExitCode = Invoke-FfmpegProcess -Executable $ffmpegPath -Arguments $args
+            } catch {
+                if (Test-Path -LiteralPath $tempTarget) { Remove-Item -LiteralPath $tempTarget -Force -ErrorAction SilentlyContinue }
+                if ($script:cancelRequested) { break }
+                $failed++
+                $log.AppendText("FOUT: $([System.IO.Path]::GetFileName($source)) - $($_.Exception.Message)`r`n")
+                continue
+            }
             if ($ffmpegExitCode -eq 0 -and (Test-Path -LiteralPath $tempTarget) -and (Get-Item -LiteralPath $tempTarget).Length -gt 0) {
                 try {
                     Move-Item -LiteralPath $tempTarget -Destination $target -ErrorAction Stop
@@ -698,6 +772,10 @@ $startButton.Add_Click({
                     if (Test-Path -LiteralPath $tempTarget) { Remove-Item -LiteralPath $tempTarget -Force -ErrorAction SilentlyContinue }
                 }
             } else {
+                if ($script:cancelRequested) {
+                    if (Test-Path -LiteralPath $tempTarget) { Remove-Item -LiteralPath $tempTarget -Force -ErrorAction SilentlyContinue }
+                    break
+                }
                 $failed++
                 $log.AppendText("FOUT: $([System.IO.Path]::GetFileName($source)) - origineel behouden`r`n")
                 if (Test-Path -LiteralPath $tempTarget) { Remove-Item -LiteralPath $tempTarget -Force -ErrorAction SilentlyContinue }
@@ -714,13 +792,13 @@ $startButton.Add_Click({
         }
     }
 
+    $stopButton.Enabled = $false
     $startButton.Enabled = $true
     $addButton.Enabled = $true
     $removeButton.Enabled = $true
     $outButton.Enabled = $true
     $copyButton.Enabled = $true
-    $status.Text = "Klaar. Gelukt: $success | Mislukt: $failed"
-    [System.Windows.Forms.MessageBox]::Show("Verwerking afgerond.`r`nGelukt: $success`r`nMislukt: $failed`r`n`r`nAlle originele videobestanden zijn behouden.", "Klaar", "OK", "Information") | Out-Null
+    if ($script:cancelRequested) { $status.Text = "Geannuleerd. Gelukt: $success | Mislukt: $failed"; [System.Windows.Forms.MessageBox]::Show("De verwerking is gestopt. Voltooide resultaten zijn bewaard; tijdelijke bestanden zijn opgeruimd. Originelen zijn behouden.", "Verwerking gestopt", "OK", "Information") | Out-Null } else { $status.Text = "Klaar. Gelukt: $success | Mislukt: $failed"; [System.Windows.Forms.MessageBox]::Show("Verwerking afgerond.`r`nGelukt: $success`r`nMislukt: $failed`r`n`r`nAlle originele videobestanden zijn behouden.", "Klaar", "OK", "Information") | Out-Null }
 })
 
 
