@@ -37,5 +37,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution, review, and release-sec
 - Converted videos: `%USERPROFILE%\\Videos\\CrystalBallVideoConverter`
 
 ## Current limitations
-- The application interface is currently Dutch.
+- The application interface is available in Dutch and English.
 - The app can check GitHub Releases for updates and launch the new installer. Running the installer over an existing installation updates the application in the same Program Files folder; user videos and settings are kept.
