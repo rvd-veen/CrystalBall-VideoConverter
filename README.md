@@ -18,7 +18,7 @@ Download the setup file from [GitHub Releases](https://github.com/rvd-veen/Cryst
 The application uses Windows PowerShell 5.1 and Windows Forms. The setup installs the application; it is not a native standalone EXE.
 
 ## Build
-A Git tag such as `v1.0.7` triggers the Windows GitHub Actions workflow. It downloads FFmpeg, compiles the Inno Setup installer, and attaches it to a GitHub Release. You can also run the workflow manually from the Actions tab.
+A Git tag such as `vX.Y.Z` triggers the Windows GitHub Actions workflow. It downloads FFmpeg, compiles the Inno Setup installer, and attaches it to a GitHub Release. You can also run the workflow manually from the Actions tab.
 
 ## Open source license
 The original Crystal Ball Video Converter source code is licensed under the [MIT License](LICENSE). Contributions to the original project source are covered by the same license unless explicitly stated otherwise.
@@ -38,5 +38,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution, review, and release-sec
 
 ## Current limitations
 - The installer offers Dutch and English setup languages, although some custom installer labels remain Dutch.
-- The application interface itself is currently Dutch.
+- The application interface is currently Dutch. A Dutch/English language selector and full English translation of the application interface and messages are in development; they are not available in the current release yet.
 - The app can check GitHub Releases for updates and launch the new installer. Running the installer over an existing installation updates the application in the same Program Files folder; user videos and settings are kept.
