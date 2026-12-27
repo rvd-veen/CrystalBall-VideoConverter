@@ -5,10 +5,9 @@ this public GitHub repository.
 
 ## Current status
 
-The project is preparing an application to the SignPath Foundation open-source
-code-signing program. No SignPath certificate or approval is currently claimed.
-Until the project is accepted and signing is configured, release installers
-may remain unsigned and Windows SmartScreen warnings may appear.
+The project applied to the SignPath Foundation open-source code-signing
+program but was not accepted. No SignPath certificate is configured. Release
+installers are unsigned and Windows SmartScreen warnings may appear.
 
 If accepted and enabled, the release pages will state:
 "Free code signing provided by SignPath.io, certificate by SignPath Foundation".
