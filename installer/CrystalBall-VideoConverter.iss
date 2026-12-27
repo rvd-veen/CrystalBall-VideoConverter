@@ -1,5 +1,5 @@
 #define MyAppName "Crystal Ball Video Converter"
-#define MyAppVersion "1.0.2"
+#define MyAppVersion "1.0.3"
 #define MyAppPublisher "Crystal Ball Video Converter"
 #define MyAppExeName "CrystalBall-VideoConverter.ps1"
 
@@ -39,7 +39,7 @@ Source: "..\publish\LICENSES\*"; DestDir: "{app}\LICENSES"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\CrystalBall-Launcher.vbs"""; WorkingDir: "{app}"; IconFilename: "{localappdata}\CrystalBallVideoConverter\KristallenBol.ico"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -STA -File ""{app}\{#MyAppExeName}"""; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\CrystalBall-Launcher.vbs"""; WorkingDir: "{app}"; IconFilename: "{localappdata}\CrystalBallVideoConverter\KristallenBol.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -STA -File ""{app}\{#MyAppExeName}"""; Description: "Crystal Ball Video Converter starten"; Flags: postinstall nowait skipifsilent
+Filename: "{sys}\wscript.exe"; Parameters: """{app}\CrystalBall-Launcher.vbs"""; WorkingDir: "{app}"; Description: "Crystal Ball Video Converter starten"; Flags: postinstall nowait skipifsilent
