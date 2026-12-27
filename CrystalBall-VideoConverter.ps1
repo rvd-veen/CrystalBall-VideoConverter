@@ -1,5 +1,5 @@
 ﻿# Video Kristallen Bol - Windows GUI
-$AppVersion = "1.0.1"
+$AppVersion = "1.0.3"
 $GitHubRepository = "rvd-veen/CrystalBall-VideoConverter"
 # Vereist: FFmpeg geïnstalleerd via winget (Gyan.FFmpeg.Shared)
 
@@ -989,4 +989,9 @@ $copyButton.Add_Click({
     [System.Windows.Forms.MessageBox]::Show("Kopiëren afgerond.`r`nGelukt: $copied`r`nMislukt: $copyFailed`r`n`r`nBestaande video's zijn niet overschreven.", "Klaar", "OK", "Information") | Out-Null
 })
 
-[void]$form.ShowDialog()
+# Gebruik de standaard WinForms-berichtlus voor correcte taakbalkactivering
+# en betrouwbaar herstel van het venster na minimaliseren.
+$form.ShowInTaskbar = $true
+$form.MinimizeBox = $true
+$form.ShowIcon = $true
+[System.Windows.Forms.Application]::Run($form)
