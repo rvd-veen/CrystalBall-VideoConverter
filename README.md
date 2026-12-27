@@ -18,7 +18,7 @@ Download the setup file from [GitHub Releases](https://github.com/rvd-veen/Cryst
 The application uses Windows PowerShell 5.1 and Windows Forms. The setup installs the application; it is not a native standalone EXE.
 
 ## Build
-A Git tag such as `v1.0.1` triggers the Windows GitHub Actions workflow. It downloads FFmpeg, compiles the Inno Setup installer, and attaches it to a GitHub Release. You can also run the workflow manually from the Actions tab.
+A Git tag such as `v1.0.5` triggers the Windows GitHub Actions workflow. It downloads FFmpeg, compiles the Inno Setup installer, and attaches it to a GitHub Release. You can also run the workflow manually from the Actions tab.
 
 ## FFmpeg licensing
 The workflow downloads the FFmpeg Essentials build from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/). The exact license obligations depend on the downloaded build configuration. The installer includes the GPL-3.0 license text and a build notice; review the provider's current build configuration and corresponding-source availability before public distribution.

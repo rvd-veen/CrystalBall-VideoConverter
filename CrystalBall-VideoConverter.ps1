@@ -1,5 +1,5 @@
 ﻿# Video Kristallen Bol - Windows GUI
-$AppVersion = "1.0.4"
+$AppVersion = "1.0.5"
 $GitHubRepository = "rvd-veen/CrystalBall-VideoConverter"
 # Vereist: FFmpeg geïnstalleerd via winget (Gyan.FFmpeg.Shared)
 
@@ -60,51 +60,9 @@ try {
         Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 } catch { }
 
-# Maak bij het starten alvast het eigen applicatie-icoon aan.
-# Daardoor is het icoon ook beschikbaar wanneer de gebruiker later handmatig
-# een snelkoppeling maakt.
-try {
-    $startupIconPath = Join-Path $BaseFolder "KristallenBol.ico"
-    $bitmap = New-Object System.Drawing.Bitmap(64, 64)
-    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-    $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-    $graphics.Clear([System.Drawing.Color]::Transparent)
-    $iconRect = New-Object System.Drawing.Rectangle(4, 4, 56, 56)
-    $iconBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
-        $iconRect,
-        [System.Drawing.Color]::FromArgb(35, 105, 220),
-        [System.Drawing.Color]::FromArgb(20, 35, 95),
-        [System.Drawing.Drawing2D.LinearGradientMode]::ForwardDiagonal
-    )
-    $graphics.FillEllipse($iconBrush, 4, 4, 56, 56)
-    $iconPen = New-Object System.Drawing.Pen([System.Drawing.Color]::White, 3)
-    $graphics.DrawEllipse($iconPen, 5, 5, 54, 54)
-    $iconPoints = [System.Drawing.Point[]]@(
-        (New-Object System.Drawing.Point(26, 18)),
-        (New-Object System.Drawing.Point(47, 32)),
-        (New-Object System.Drawing.Point(26, 46))
-    )
-    $graphics.FillPolygon([System.Drawing.Brushes]::White, $iconPoints)
-    $graphics.Dispose()
-    $iconBrush.Dispose()
-    $iconPen.Dispose()
-
-    $nativeIconHandle = $bitmap.GetHicon()
-    $startupIcon = [System.Drawing.Icon]::FromHandle($nativeIconHandle)
-    $iconStream = [System.IO.File]::Open($startupIconPath, [System.IO.FileMode]::Create)
-    try {
-        $startupIcon.Save($iconStream)
-    } finally {
-        $iconStream.Dispose()
-        $startupIcon.Dispose()
-        $bitmap.Dispose()
-    }
-} catch {
-    [System.Windows.Forms.MessageBox]::Show(
-        "Het applicatie-icoon kon niet worden aangemaakt. De video-omzetter blijft beschikbaar.`r`n$($_.Exception.Message)",
-        "Icoon niet beschikbaar", "OK", "Warning"
-    ) | Out-Null
-}
+# Gebruik het officiële Crystal Ball-icoon in titelbalk en taakbalk.
+$appIconPath = Join-Path $InstallFolder "CrystalBall.ico"
+if (Test-Path -LiteralPath $appIconPath) { try { $form.Icon = New-Object System.Drawing.Icon($appIconPath) } catch { } }
 $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::Dpi
 $form.AutoScaleDimensions = New-Object System.Drawing.SizeF(96, 96)
 $form.Size = New-Object System.Drawing.Size(900, 850)

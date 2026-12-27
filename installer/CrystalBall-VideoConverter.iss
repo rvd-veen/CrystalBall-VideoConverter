@@ -39,7 +39,7 @@ Source: "..\publish\ffmpeg\*"; DestDir: "{app}\ffmpeg"; Flags: ignoreversion rec
 Source: "..\publish\LICENSES\*"; DestDir: "{app}\LICENSES"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\CrystalBall-Launcher.vbs"""; WorkingDir: "{app}"; IconFilename: "{localappdata}\CrystalBallVideoConverter\KristallenBol.ico"
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\CrystalBall-Launcher.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\CrystalBall.ico"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\CrystalBall-Launcher.vbs"""; WorkingDir: "{app}"; IconFilename: "{localappdata}\CrystalBallVideoConverter\KristallenBol.ico"; Tasks: desktopicon
 
 [Run]

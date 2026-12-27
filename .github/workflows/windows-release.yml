@@ -18,7 +18,7 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          if ("${{ github.ref_type }}" -eq "tag") { $version = "${{ github.ref_name }}".TrimStart("v") } else { $version = "1.0.4" }
+          if ("${{ github.ref_type }}" -eq "tag") { $version = "${{ github.ref_name }}".TrimStart("v") } else { $version = "1.0.5" }
           "version=$version" >> $env:GITHUB_OUTPUT
           (Get-Content installer/CrystalBall-VideoConverter.iss -Raw) -replace '(?m)^#define MyAppVersion "[^"]+"', "#define MyAppVersion `"$version`"" | Set-Content installer/CrystalBall-VideoConverter.iss -Encoding UTF8
       - name: Prepare app and bundled FFmpeg
@@ -26,6 +26,9 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force publish/ffmpeg/bin, publish/LICENSES | Out-Null
           Copy-Item CrystalBall-VideoConverter.ps1 publish/
+          $appVersion = "${{ steps.version.outputs.version }}"
+          (Get-Content publish/CrystalBall-VideoConverter.ps1 -Raw) -replace '(?m)^\$AppVersion = "[^"]+"', ('$AppVersion = "' + $appVersion + '"') | Set-Content publish/CrystalBall-VideoConverter.ps1 -Encoding UTF8
+          Copy-Item assets/CrystalBall.ico publish/CrystalBall.ico
           Copy-Item installer/CrystalBall-Launcher.vbs publish/
           if (-not (Test-Path publish/CrystalBall-Launcher.vbs)) { throw "Launcher missing from publish folder." }
           Invoke-WebRequest "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile ffmpeg.zip
