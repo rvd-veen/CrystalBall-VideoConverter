@@ -18,7 +18,7 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          if ("${{ github.ref_type }}" -eq "tag") { $version = "${{ github.ref_name }}".TrimStart("v") } else { $version = "1.0.6" }
+          if ("${{ github.ref_type }}" -eq "tag") { $version = "${{ github.ref_name }}".TrimStart("v") } else { $version = "1.0.7" }
           "version=$version" >> $env:GITHUB_OUTPUT
           (Get-Content installer/CrystalBall-VideoConverter.iss -Raw) -replace '(?m)^#define MyAppVersion "[^"]+"', "#define MyAppVersion `"$version`"" | Set-Content installer/CrystalBall-VideoConverter.iss -Encoding UTF8
       - name: Prepare app and bundled FFmpeg
