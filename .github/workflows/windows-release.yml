@@ -13,14 +13,14 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Determine version
         id: version
         shell: pwsh
         run: |
-          if ("${{ github.ref_type }}" -eq "tag") { $version = "${{ github.ref_name }}".TrimStart("v") } else { $version = "1.0.0" }
+          if ("${{ github.ref_type }}" -eq "tag") { $version = "${{ github.ref_name }}".TrimStart("v") } else { $version = "1.0.1" }
           "version=$version" >> $env:GITHUB_OUTPUT
-          (Get-Content installer/CrystalBall-VideoConverter.iss -Raw).Replace('#define MyAppVersion "1.0.0"', "#define MyAppVersion `"$version`"") | Set-Content installer/CrystalBall-VideoConverter.iss -Encoding UTF8
+          (Get-Content installer/CrystalBall-VideoConverter.iss -Raw).Replace('#define MyAppVersion "1.0.1"', "#define MyAppVersion `"$version`"") | Set-Content installer/CrystalBall-VideoConverter.iss -Encoding UTF8
       - name: Prepare app and bundled FFmpeg
         shell: pwsh
         run: |
@@ -48,7 +48,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
           if (-not (Test-Path "output/CrystalBall-Video-Converter-Setup-${{ steps.version.outputs.version }}.exe")) { throw "Installer output was not created." }
       - name: Upload installer artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: CrystalBall-Video-Converter-Setup-${{ steps.version.outputs.version }}
           path: output/CrystalBall-Video-Converter-Setup-${{ steps.version.outputs.version }}.exe
