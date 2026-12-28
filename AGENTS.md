@@ -10,7 +10,7 @@ This file is the project handoff for maintainers, coding assistants, and other A
 - Installer: `installer/CrystalBall-VideoConverter.iss` (Inno Setup).
 - CI/release workflow: `.github/workflows/windows-release.yml`.
 - Version: `Cargo.toml` is the single source.
-- `CrystalBall-VideoConverter.ps1` and the `.vbs` launchers are the 1.x PowerShell version. They are no longer built; they stay until the owner confirms the Rust version is complete.
+- The 1.x PowerShell version was removed after 2.2.2; it remains in the git history. The installer still removes its files when upgrading.
 
 ## 2. Read before editing
 
