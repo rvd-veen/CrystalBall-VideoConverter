@@ -42,7 +42,8 @@ pub enum Msg {
     ConfirmCopyTitle, ConfirmCopy { n: usize, folder: String, other: usize },
     Subtitle, Format, Adjust, SizeLabel, QualityLabel, SizeName(u32, u32), QualityNormal, QualityHigh, QualityBest,
     FormatBall, FormatOther, BackToBall,
-    MoreSettings, DropNow, DropNowHint, MusicDrop, Made(usize),
+    CannotRead(String), NothingLeft, AskSkipTitle, AskSkip { name: String, reason: Box<Msg> }, Skip, SkipAll,
+    DoneSkipped { ok: usize, skipped: Vec<Msg> }, MoreSettings, DropNow, DropNowHint, MusicDrop, Made(usize),
     CopyingTo(String), Copying { i: usize, n: usize, name: String },
     Disconnected, AlreadyExists, Copied(String), SizeMismatch,
     CopyError { name: String, error: Box<Msg> }, CopyCancelled, CopyAborted,
@@ -91,6 +92,23 @@ impl Msg {
             DetailsEmpty => t!("Nog niets te melden.", "Nothing to report yet."),
             Skipped(n) => t!("{n} bestand(en) overgeslagen. Kan: video's en JPG, PNG, BMP of WEBP (nog geen HEIC).", "{n} file(s) skipped. Supported: videos and JPG, PNG, BMP or WEBP (no HEIC yet)."),
             Missing(name) => t!("Niet gevonden en overgeslagen: {name}", "Not found and skipped: {name}"),
+            CannotRead(detail) => t!("Kan niet worden gelezen of omgezet.\nTechnische melding: {detail}", "Cannot be read or converted.\nTechnical message: {detail}"),
+            NothingLeft => t!("Geen enkel bestand kon worden omgezet, dus er is geen video gemaakt.", "No file could be converted, so no video was made."),
+            AskSkipTitle => t!("Bestand overslaan?", "Skip this file?"),
+            AskSkip { name, reason } => {
+                let reason = reason.text(lang);
+                t!("'{name}' kan niet worden omgezet.\n\nReden: {reason}\n\nWil je dit bestand overslaan en doorgaan?", "'{name}' cannot be converted.\n\nReason: {reason}\n\nSkip this file and continue?")
+            }
+            Skip => t!("Overslaan", "Skip"),
+            SkipAll => t!("Alle fouten overslaan", "Skip all failures"),
+            DoneSkipped { ok, skipped } => {
+                let mut list = skipped.iter().take(5).map(|m| m.text(lang)).collect::<Vec<_>>().join("\n");
+                if skipped.len() > 5 {
+                    list.push_str("\n…");
+                }
+                let n = skipped.len();
+                t!("Gemaakt: {ok}. Niet meegenomen: {n}.\n\n{list}", "Made: {ok}. Left out: {n}.\n\n{list}")
+            }
             DiskFull => t!("De schijf is vol. Maak ruimte vrij en probeer het opnieuw.", "The disk is full. Free up some space and try again."),
             Damaged => t!("Dit bestand is beschadigd of geen echte video of foto.", "This file is damaged or not really a video or photo."),
             NoAccess => t!("Geen toegang tot het bestand of de map.", "No access to the file or folder."),

@@ -50,7 +50,7 @@ Preserve these unless the project owner explicitly asks to change them:
 
 - Installed application: `%ProgramFiles%\\CrystalBallVideoConverter`
 - User temporary files: `%LOCALAPPDATA%\\CrystalBallVideoConverter\\Temp`
-- Converted videos default folder: the user's Videos folder, `CrystalBallVideoConverter` subfolder
+- Converted videos default folder: the user's Videos folder, `Memory Ball Video Maker` subfolder (the old `CrystalBallVideoConverter` subfolder is still listed and copied from, never moved)
 - USB destination: `VIDEO` directly under the selected drive root.
 
 The app must write user data only to user-writable locations, not into Program Files.

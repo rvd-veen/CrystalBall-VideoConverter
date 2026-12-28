@@ -320,3 +320,38 @@ fn cancelling_leaves_nothing_behind() {
         assert!(files(&job.temp).is_empty());
     }
 }
+
+#[test]
+fn a_broken_file_can_be_skipped_or_stops_the_combined_video() {
+    let dir = temp();
+    let good = dir.join("good.mp4");
+    sample(&good, "640x360", 1, true);
+    let broken = dir.join("MOV_broken.mp4");
+    std::fs::write(&broken, "not a video").unwrap();
+    for (answer, videos) in [(convert::Answer::Skip, 1), (convert::Answer::Stop, 0)] {
+        let out = dir.join(format!("out_{videos}"));
+        std::fs::create_dir_all(&out).unwrap();
+        let job = convert::Job {
+            sources: vec![broken.clone(), good.clone()],
+            destination: out.clone(),
+            temp: dir.join("temp"),
+            fill: false,
+            combine: true,
+            seconds: vec![4, 4],
+            music: None,
+            output: convert::Output::BALL,
+        };
+        let mut asked = Vec::new();
+        let events = Mutex::new(Vec::new());
+        convert::process(&job, &tools(), &AtomicBool::new(false), &|e| {
+            if let convert::Event::Ask { name, reply, .. } = &e {
+                reply.send(answer).unwrap();
+                events.lock().unwrap().push(name.clone());
+            }
+        });
+        asked.append(&mut events.lock().unwrap());
+        assert_eq!(asked, ["MOV_broken.mp4"]);
+        assert_eq!(std::fs::read_dir(&out).unwrap().count(), videos);
+    }
+    assert!(broken.is_file() && good.is_file());
+}

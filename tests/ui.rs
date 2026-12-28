@@ -7,7 +7,7 @@ use egui_kittest::Harness;
 
 fn app(lang: Lang) -> (App, std::path::PathBuf) {
     let dir = std::env::temp_dir().join(format!("cbvc-ui-{}", uuid::Uuid::new_v4().simple()));
-    let folders = Folders { temp: dir.join("temp"), output: dir.join("out"), videos: None, install: dir.clone() };
+    let folders = Folders { temp: dir.join("temp"), output: dir.join("out"), old_output: None, videos: None, install: dir.clone() };
     (App::new(lang, folders), dir)
 }
 

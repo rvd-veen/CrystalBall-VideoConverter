@@ -7,6 +7,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::time::{Duration, SystemTime};
 
 pub const EXTENSIONS: [&str; 8] = ["mp4", "mov", "avi", "mkv", "wmv", "webm", "m4v", "3gp"];
@@ -101,8 +102,18 @@ pub struct Job {
     pub output: Output,
 }
 
+/// What to do with a file that cannot be converted while making one video.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Answer {
+    Skip,
+    SkipAll,
+    Stop,
+}
+
 #[derive(Debug)]
 pub enum Event {
+    /// Waits until the answer arrives; no answer possible means stop.
+    Ask { name: String, reason: Msg, reply: Sender<Answer> },
     Status(Msg),
     Log(Msg),
     Progress(usize),
@@ -435,10 +446,36 @@ pub fn segment_args(source: &Path, target: &Path, fill: bool, audio: bool, outpu
     args
 }
 
-fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dyn Fn(Event)) -> Result<PathBuf, Failure> {
+/// Why a file failed, in words for the user.
+fn reason(message: Msg) -> Msg {
+    match explain(message) {
+        Msg::Raw(detail) => Msg::CannotRead(detail),
+        other => other,
+    }
+}
+
+fn ask(name: String, reason: Msg, cancel: &AtomicBool, send: &dyn Fn(Event)) -> Result<Answer, Failure> {
+    let (reply, answer) = channel();
+    send(Event::Ask { name, reason, reply });
+    loop {
+        if cancel.load(Ordering::SeqCst) {
+            return Err(Failure::Cancelled);
+        }
+        match answer.recv_timeout(Duration::from_millis(50)) {
+            Ok(answer) => return Ok(answer),
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return Ok(Answer::Stop),
+        }
+    }
+}
+
+/// Returns the video and the sources that are in it.
+fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dyn Fn(Event)) -> Result<(PathBuf, Vec<String>), Failure> {
     let fail = |e: std::io::Error| raw(e);
     std::fs::create_dir_all(work).map_err(fail)?;
     let mut list = String::new();
+    let mut used = Vec::new();
+    let mut skip_all = false;
     for (i, source) in job.sources.iter().enumerate() {
         send(Event::Status(Msg::Preparing { i: i + 1, n: job.sources.len(), name: file_name(source) }));
         let segment = work.join(format!("segment_{}.mp4", random_id()));
@@ -447,14 +484,32 @@ fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dy
         } else {
             segment_args(source, &segment, job.fill, has_audio(tools, source), &job.output)
         };
-        match run(&tools.ffmpeg, &args, cancel) {
+        let problem = match run(&tools.ffmpeg, &args, cancel) {
             Err(Failure::Cancelled) => return Err(Failure::Cancelled),
-            Ok(()) if has_content(&segment) => {}
-            _ => return Err(Failure::Message(Msg::ConvertFailed(file_name(source)))),
+            Ok(()) if has_content(&segment) => None,
+            Err(Failure::Message(e)) => Some(reason(e)),
+            Ok(()) => Some(Msg::Damaged),
+        };
+        if let Some(problem) = problem {
+            let name = file_name(source);
+            if !skip_all {
+                match ask(name.clone(), problem.clone(), cancel, send)? {
+                    Answer::Skip => {}
+                    Answer::SkipAll => skip_all = true,
+                    Answer::Stop => return Err(Failure::Message(Msg::ConvertFailed(name))),
+                }
+            }
+            send(Event::Log(Msg::ItemError { name, error: Box::new(problem) }));
+            send(Event::Progress(i + 1));
+            continue;
         }
+        used.push(file_name(source));
         let escaped = segment.to_string_lossy().replace('\\', "/").replace('\'', "'\\''");
         list.push_str(&format!("file '{escaped}'\n"));
         send(Event::Progress(i + 1));
+    }
+    if used.is_empty() {
+        return Err(Failure::Message(Msg::NothingLeft));
     }
     let concat = work.join("concat.txt");
     std::fs::write(&concat, list).map_err(fail)?;
@@ -474,7 +529,7 @@ fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dy
     }
     let target = unique_video_path(&job.destination, &format!("Samengevoegde_video{}", job.output.suffix()));
     platform::move_no_replace(&partial, &target).map_err(fail)?;
-    Ok(target)
+    Ok((target, used))
 }
 
 /// Replaces the common technical messages of FFmpeg and Windows by a readable one.
@@ -502,13 +557,14 @@ pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Even
         let result = combine(job, tools, &work, cancel, send);
         let _ = std::fs::remove_dir_all(&work);
         match result {
-            Ok(target) => {
+            Ok((target, used)) => {
                 ok = 1;
+                failed = job.sources.len() - used.len();
                 send(Event::Progress(job.sources.len() + 1));
                 send(Event::Log(Msg::CombinedFile(target.display().to_string())));
                 send(Event::Log(Msg::OrderUsed));
-                for source in &job.sources {
-                    send(Event::Log(Msg::Item(file_name(source))));
+                for name in used {
+                    send(Event::Log(Msg::Item(name)));
                 }
             }
             Err(Failure::Message(e)) => {
@@ -555,7 +611,7 @@ pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Even
                 other => {
                     failed += 1;
                     let error = match other {
-                        Err(Failure::Message(e)) => explain(e),
+                        Err(Failure::Message(e)) => reason(e),
                         _ => Msg::Damaged,
                     };
                     send(Event::Log(Msg::ItemError { name, error: Box::new(error) }));

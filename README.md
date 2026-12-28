@@ -45,6 +45,7 @@ Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte
 - Standaard het formaat van de Crystal Ball (480 × 480). Voor andere apparaten of apps kun je onder **Aanpassen** een ander formaat (tot 1920 × 1080 of staand 1080 × 1920) en een hogere kwaliteit kiezen.
 - Optioneel achtergrondmuziek toevoegen (MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA) en het volume van de muziek en van je video's apart instellen. Beveiligde muziek van streamingdiensten werkt niet.
 - Zelf een uitvoermap kiezen en de video's naar de map `VIDEO` op het apparaat kopiëren. Bestaande bestanden worden nooit overschreven.
+- Kan een bestand niet worden omgezet tijdens het samenvoegen, dan zie je de reden en kies je overslaan of stoppen.
 - Een conversie veilig stoppen. Voltooide video's blijven bewaard en tijdelijke bestanden worden opgeruimd.
 - Onder **Eerder gemaakt** de video's terugzien die nog in je bewaarmap staan, en afspelen.
 - Handmatig controleren op updates.
@@ -69,7 +70,7 @@ De installer is niet digitaal ondertekend. Windows kan daarom waarschuwen voor e
 ### Waar staan de bestanden?
 - Programma: `%ProgramFiles%\CrystalBallVideoConverter`
 - Tijdelijke bestanden: `%LOCALAPPDATA%\CrystalBallVideoConverter\Temp`
-- Omgezette video's: standaard `CrystalBallVideoConverter` in je map Video's
+- Omgezette video's: standaard `Memory Ball Video Maker` in je map Video's (video's uit `CrystalBallVideoConverter` van eerdere versies blijven daar staan en worden nog getoond)
 
 ### Licentie en ondertekening
 De broncode valt onder de [MIT-licentie](LICENSE). Onderdelen van derden, zoals FFmpeg (van [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)), houden hun eigen licentie. De teksten staan in de map `LICENSES` van de installatie.
@@ -114,6 +115,7 @@ Not every model has been tested and sellers may differ. Try one short video firs
 - Uses the Crystal Ball format (480 × 480) by default. For other devices or apps, **Adjust** offers other sizes (up to 1920 × 1080 or portrait 1080 × 1920) and higher quality.
 - Optionally adds background music (MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA), with separate volumes for the music and for your videos. Protected music from streaming services does not work.
 - Lets you choose an output folder and copy the videos to the `VIDEO` folder on the device. Existing files are never overwritten.
+- If a file cannot be converted while combining, you see the reason and choose to skip it or stop.
 - Stops a conversion safely. Completed videos are kept and temporary files are removed.
 - Lists the videos still in your save folder under **Made earlier**, ready to play.
 - Checks for updates when you ask it to.
@@ -138,7 +140,7 @@ The installer is not digitally signed, so Windows may warn about an unknown publ
 ### Where are the files?
 - Program: `%ProgramFiles%\CrystalBallVideoConverter`
 - Temporary files: `%LOCALAPPDATA%\CrystalBallVideoConverter\Temp`
-- Converted videos: by default `CrystalBallVideoConverter` in your Videos folder
+- Converted videos: by default `Memory Ball Video Maker` in your Videos folder (videos in `CrystalBallVideoConverter` from earlier versions stay there and are still listed)
 
 ### License and signing
 The source code is under the [MIT License](LICENSE). Third-party components, such as FFmpeg (from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)), keep their own licenses. The texts are in the `LICENSES` folder of the installation.

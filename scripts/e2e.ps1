@@ -7,7 +7,7 @@ $shots = New-Item -ItemType Directory -Force screenshots
 $work = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP "e2e Jos$([char]0xE9)")
 $app = Join-Path $env:ProgramFiles 'CrystalBallVideoConverter'
 $exe = Join-Path $app 'CrystalBall-VideoConverter.exe'
-$output = Join-Path ([Environment]::GetFolderPath('MyVideos')) 'CrystalBallVideoConverter'
+$output = Join-Path ([Environment]::GetFolderPath('MyVideos')) 'Memory Ball Video Maker'
 $temp = Join-Path $env:LOCALAPPDATA 'CrystalBallVideoConverter\Temp'
 
 function Assert($condition, $message) { if (-not $condition) { throw "FAILED: $message" } else { Write-Host "ok   $message" } }

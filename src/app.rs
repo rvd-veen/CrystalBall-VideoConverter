@@ -59,6 +59,8 @@ pub fn setup_style(ctx: &egui::Context) {
 pub struct Folders {
     pub temp: PathBuf,
     pub output: PathBuf,
+    /// Default save folder of earlier versions. Its videos stay there and are still listed.
+    pub old_output: Option<PathBuf>,
     pub videos: Option<PathBuf>,
     pub install: PathBuf,
 }
@@ -70,7 +72,8 @@ impl Folders {
         let videos = videos_folder();
         Folders {
             temp: local.join("CrystalBallVideoConverter").join("Temp"),
-            output: videos.clone().unwrap_or_else(std::env::temp_dir).join("CrystalBallVideoConverter"),
+            output: videos.clone().unwrap_or_else(std::env::temp_dir).join("Memory Ball Video Maker"),
+            old_output: videos.as_ref().map(|v| v.join("CrystalBallVideoConverter")),
             videos,
             install: std::env::current_exe().ok().and_then(|p| p.parent().map(Into::into)).unwrap_or_default(),
         }
@@ -136,6 +139,7 @@ pub enum Dialog {
     ConfirmCopy { folder: PathBuf, files: Vec<PathBuf> },
     ConfirmUpdate { version: String, url: String, size: u64 },
     ConfirmClose,
+    AskSkip { name: String, reason: Msg, reply: Sender<convert::Answer> },
 }
 
 pub struct App {
@@ -222,10 +226,20 @@ impl App {
         app
     }
 
+    /// MP4s in the save folder; with the default folder also those of earlier versions.
+    fn saved_videos(&self) -> Vec<PathBuf> {
+        let folder = std::path::Path::new(self.output.trim());
+        let mut files = usb::mp4_files(folder);
+        if let Some(old) = self.folders.old_output.as_ref().filter(|_| folder == self.folders.output) {
+            files.extend(usb::mp4_files(old));
+        }
+        files
+    }
+
     /// The videos that are still in the save folder, newest first.
     pub fn refresh_history(&mut self) {
         self.history_folder = self.output.clone();
-        self.history = usb::mp4_files(std::path::Path::new(self.output.trim())).into_iter()
+        self.history = self.saved_videos().into_iter()
             .filter_map(|p| Some((p.clone(), std::fs::metadata(&p).ok()?.modified().ok()?)))
             .collect();
         self.history.sort_by_key(|(_, date)| std::cmp::Reverse(*date));
@@ -455,7 +469,7 @@ impl App {
         if self.output.trim().is_empty() || !source.is_dir() {
             return self.info(Msg::NoOutputTitle, Msg::OutputMissing);
         }
-        let files = usb::mp4_files(&source);
+        let files = self.saved_videos();
         if files.is_empty() {
             return self.info(Msg::NoMp4Title, Msg::NoMp4(source.display().to_string()));
         }
@@ -536,6 +550,9 @@ impl App {
                     self.info(Msg::StoppedTitle, Msg::Unexpected);
                     self.finish_close(ctx);
                 }
+                Worker::Convert(convert::Event::Ask { name, reason, reply }) => {
+                    self.dialog = Some(Dialog::AskSkip { name, reason, reply });
+                }
                 Worker::Convert(convert::Event::Status(m)) | Worker::Copy(usb::Event::Status(m)) => {
                     if !self.cancel.load(Ordering::SeqCst) {
                         self.status = m;
@@ -552,7 +569,14 @@ impl App {
                         self.info(Msg::StoppedTitle, Msg::Stopped);
                     } else {
                         self.status = Msg::DoneStatus { ok, failed };
-                        let body = if failed > 0 { Msg::DoneWithErrors { ok, failed } } else { Msg::Done { ok } };
+                        let skipped: Vec<Msg> = self.log.iter().filter(|m| matches!(m, Msg::ItemError { .. })).cloned().collect();
+                        let body = if !skipped.is_empty() && ok > 0 {
+                            Msg::DoneSkipped { ok, skipped }
+                        } else if failed > 0 {
+                            Msg::DoneWithErrors { ok, failed }
+                        } else {
+                            Msg::Done { ok }
+                        };
                         self.info(Msg::DoneTitle, body);
                     }
                     self.finish_close(ctx);
@@ -613,7 +637,8 @@ impl App {
             && matches!(self.busy, Busy::Converting | Busy::Copying)
         {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            if !self.close_after {
+            // An open question about a file has its own stop button.
+            if !self.close_after && !matches!(self.dialog, Some(Dialog::AskSkip { .. })) {
                 self.dialog = Some(Dialog::ConfirmClose);
             }
         }
@@ -1117,9 +1142,11 @@ impl App {
             Dialog::PickDevice { .. } => (Msg::PickTitle, Msg::Pick),
             Dialog::ConfirmCopy { folder, files } => (Msg::ConfirmCopyTitle, Msg::ConfirmCopy { n: files.len(), folder: folder.display().to_string(), other: files.iter().filter(|f| convert::other_size(f)).count() }),
             Dialog::ConfirmUpdate { version, .. } => (Msg::UpdateAvailableTitle, Msg::UpdateAvailable { latest: version.clone(), current: VERSION.into() }),
+            Dialog::AskSkip { name, reason, .. } => (Msg::AskSkipTitle, Msg::AskSkip { name: name.clone(), reason: Box::new(reason.clone()) }),
             Dialog::ConfirmClose => (Msg::BusyTitle, if self.busy == Busy::Copying { Msg::BusyCopy } else { Msg::BusyConvert }),
         };
         let mut answer = None;
+        let mut skip = None;
         egui::Modal::new(egui::Id::unique("dialog")).show(ctx, |ui| {
             ui.set_width((ctx.content_rect().width() - 60.0).min(440.0));
             ui.heading(title.text(lang));
@@ -1139,6 +1166,13 @@ impl App {
                 };
                 match &dialog {
                     Dialog::Info(..) => button(ui, Msg::Close, false),
+                    Dialog::AskSkip { .. } => {
+                        for (text, value) in [(Msg::Skip, convert::Answer::Skip), (Msg::SkipAll, convert::Answer::SkipAll), (Msg::Stop, convert::Answer::Stop)] {
+                            if ui.add(egui::Button::new(text.text(lang)).min_size(egui::vec2(90.0, 28.0))).clicked() {
+                                skip = Some(value);
+                            }
+                        }
+                    }
                     Dialog::PickDevice { .. } => {
                         button(ui, Msg::Continue, true);
                         button(ui, Msg::Cancel, false);
@@ -1150,11 +1184,15 @@ impl App {
                 }
             });
         });
+        if let (Some(value), Dialog::AskSkip { reply, .. }) = (skip, &dialog) {
+            let _ = reply.send(value);
+            return;
+        }
         match answer {
             None => self.dialog = Some(dialog),
             Some(false) => {}
             Some(true) => match dialog {
-                Dialog::Info(..) => {}
+                Dialog::Info(..) | Dialog::AskSkip { .. } => {}
                 Dialog::ConfirmDevice { target, files } => self.check_target(target.video_folder, files),
                 Dialog::PickDevice { mut targets, choice, files } => self.check_target(targets.swap_remove(choice).video_folder, files),
                 Dialog::ConfirmCopy { folder, files } => self.start_copy(ctx, folder, files),
