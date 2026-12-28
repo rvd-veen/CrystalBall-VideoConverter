@@ -65,6 +65,7 @@ The app must write user data only to user-writable locations, not into Program F
 ## 7. Code map and process notes
 
 - `convert.rs`: FFmpeg arguments, temporary files, cancellation. Keep the output settings unless the owner asks for a change.
+- `thumbs.rs`: preview pictures, made with FFmpeg on a background thread. `photo.rs`: EXIF orientation and date of JPEGs.
 - `usb.rs`: device detection and copying. `platform.rs`: all Windows API calls. `update.rs`: GitHub Releases.
 - `app.rs`: the window. Long work runs on threads and reports through a channel; never block the UI thread.
 - FFmpeg runs inside a job object, so Windows ends it when the application ends.
@@ -86,6 +87,7 @@ Not covered by automation, so test by hand: playback on the Crystal Ball device,
 
 - Change the version in `Cargo.toml` (and commit the updated `Cargo.lock`).
 - Use semantic versioning; the tag is `vX.Y.Z`.
+- Keep the `v1.0.6` release and its installer: the workflow downloads it for the upgrade test.
 - Do not create or push a release tag unless explicitly authorized by the owner.
 - The updater expects an asset named `CrystalBall-Video-Converter-Setup-X.Y.Z.exe`.
 
