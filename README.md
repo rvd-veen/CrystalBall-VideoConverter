@@ -22,6 +22,9 @@ Je hebt geen memory ball nodig. Je kunt de app ook gebruiken om gewoon video's o
 - Liggend, staand of vierkant, tot Full HD, in drie kwaliteiten (onder **Aanpassen**).
 - De video's in een eigen map bewaren en daar afspelen. Kopiëren naar een bol hoeft niet.
 
+### Ook voor gewone video's
+Je hebt geen memory ball nodig om video's om te zetten naar MP4 en samen te voegen. In versie 2.0.1 is de uitvoer altijd 480 × 480. Vanaf 2.1.1 kies je ook liggend, staand of vierkant tot Full HD, en kun je foto's en achtergrondmuziek toevoegen.
+
 ### Voor welke bol?
 Voor kleine videobollen die je met een USB-kabel aan de computer aansluit. Ze worden onder verschillende namen en merken verkocht, zoals *Crystal Ball*, *Memory Sphere* of *videobol*.
 
@@ -89,6 +92,9 @@ You do not need a memory ball. You can also use the app just to convert videos t
 - Add background music and set the volume.
 - Landscape, portrait or square, up to Full HD, in three qualities (under **Adjust**).
 - Keep the videos in your own folder and play them there. Copying to a ball is optional.
+
+### Also for ordinary videos
+You do not need a memory ball to convert videos to MP4 and join them. In version 2.0.1 the output is always 480 × 480. From 2.1.1 you can also choose landscape, portrait or square up to Full HD, and add photos and background music.
 
 ### Which ball?
 For small video globes that connect to the computer with a USB cable. They are sold under various names and brands, such as *Crystal Ball*, *Memory Sphere* or *video orb*.
