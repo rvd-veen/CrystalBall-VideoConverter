@@ -28,7 +28,7 @@ The application:
 - Lets the user choose an output folder.
 - Copies MP4 files to a connected device's root-level `VIDEO` folder after detecting/selecting the target drive.
 - Checks copy results and does not overwrite existing files.
-- Offers a manual GitHub Releases update check and, after explicit user confirmation, downloads and starts the newer installer.
+- Offers a manual GitHub Releases update check and, after explicit user confirmation, downloads the newer installer and starts it only when its size and SHA-256 match the GitHub release asset.
 - Provides Dutch and English UI text through an in-app language selector.
 
 ## 4. Non-negotiable behavior and safety invariants
@@ -71,6 +71,7 @@ The app must write user data only to user-writable locations, not into Program F
 - FFmpeg runs inside a job object, so Windows ends it when the application ends.
 - Moves use `MoveFileExW` without the replace flag. Do not use `std::fs::rename`, which overwrites.
 - Videos given as command-line arguments are added to the list.
+- FFmpeg is pinned by version and SHA-256 in the workflow; update both together, and the build notice with them.
 - The installer must keep its `AppId` and file name, or the updater of installed versions breaks.
 
 ## 8. Build and validation

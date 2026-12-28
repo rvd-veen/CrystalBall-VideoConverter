@@ -1,16 +1,17 @@
 [package]
 name = "crystalball-videoconverter"
-version = "2.2.1"
+version = "2.2.2"
 edition = "2021"
 license = "MIT"
-description = "Video converter for the 4GB Crystal Ball device"
-repository = "https://github.com/rvd-veen/CrystalBall-VideoConverter"
+description = "Videos, photos and music in one movie, for memory balls (Crystal Ball) and other screens"
+repository = "https://github.com/rvd-veen/MemoryBall-VideoMaker"
 
 [dependencies]
 eframe = { version = "0.38", default-features = false, features = ["default_fonts", "wgpu", "accesskit", "wayland", "x11"] }
 rfd = "0.18"
 ureq = { version = "3", default-features = false, features = ["native-tls"] }
 serde_json = "1"
+sha2 = "0.10"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 uuid = { version = "1", features = ["v4"] }
 

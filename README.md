@@ -48,7 +48,7 @@ Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte
 - Kan een bestand niet worden omgezet tijdens het samenvoegen, dan zie je de reden en kies je overslaan of stoppen.
 - Een conversie veilig stoppen. Voltooide video's blijven bewaard en tijdelijke bestanden worden opgeruimd.
 - Onder **Eerder gemaakt** de video's terugzien die nog in je bewaarmap staan, en afspelen.
-- Handmatig controleren op updates.
+- Handmatig controleren op updates. Een gedownloade installer wordt alleen gestart als de SHA-256 klopt met die op GitHub.
 - Nederlands en Engels, in de app en in de installer.
 
 Je originele video's worden nooit gewijzigd of verwijderd.
@@ -118,7 +118,7 @@ Not every model has been tested and sellers may differ. Try one short video firs
 - If a file cannot be converted while combining, you see the reason and choose to skip it or stop.
 - Stops a conversion safely. Completed videos are kept and temporary files are removed.
 - Lists the videos still in your save folder under **Made earlier**, ready to play.
-- Checks for updates when you ask it to.
+- Checks for updates when you ask it to. A downloaded installer is only started when its SHA-256 matches the one on GitHub.
 - Dutch and English, in the application and in the installer.
 
 Your original videos are never changed or deleted.

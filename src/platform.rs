@@ -4,6 +4,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
+use std::sync::atomic::AtomicBool;
 
 #[derive(Clone, Debug)]
 pub struct Drive {
@@ -11,13 +12,27 @@ pub struct Drive {
     pub label: String,
 }
 
+/// Set when a running child could not be put in the job.
+static UNGUARDED: AtomicBool = AtomicBool::new(false);
+
+/// Whether that happened since the previous call.
+pub fn take_unguarded() -> bool {
+    UNGUARDED.swap(false, std::sync::atomic::Ordering::Relaxed)
+}
+
 #[cfg(windows)]
 mod imp {
-    use super::*;
+    use super::{Drive, UNGUARDED};
+    use std::io;
+    use std::path::{Path, PathBuf};
+    use std::process::{Child, Command};
     use std::os::windows::ffi::OsStrExt;
     use std::os::windows::io::AsRawHandle;
     use std::os::windows::process::CommandExt;
+    use std::sync::atomic::Ordering;
     use std::sync::OnceLock;
+    use windows_sys::Win32::Foundation::WAIT_TIMEOUT;
+    use windows_sys::Win32::System::Threading::WaitForSingleObject;
     use windows_sys::Win32::Storage::FileSystem::*;
     use windows_sys::Win32::System::JobObjects::*;
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
@@ -103,17 +118,23 @@ mod imp {
 
     /// Puts a child in a job that Windows kills when this application ends for any reason.
     pub fn kill_with_parent(child: &Child) {
-        static JOB: OnceLock<usize> = OnceLock::new();
+        static JOB: OnceLock<Option<usize>> = OnceLock::new();
         let job = *JOB.get_or_init(|| unsafe {
             let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            if job.is_null() {
+                return None;
+            }
             let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
             info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-            SetInformationJobObject(job, JobObjectExtendedLimitInformation,
+            let set = SetInformationJobObject(job, JobObjectExtendedLimitInformation,
                 &info as *const _ as *const _, std::mem::size_of_val(&info) as u32);
-            job as usize
+            (set != 0).then_some(job as usize)
         });
-        unsafe {
-            AssignProcessToJobObject(job as _, child.as_raw_handle() as _);
+        let process = child.as_raw_handle() as _;
+        let tied = job.is_some_and(|job| unsafe { AssignProcessToJobObject(job as _, process) } != 0);
+        // A process that already ended cannot be assigned and needs no guard.
+        if !tied && unsafe { WaitForSingleObject(process, 0) } == WAIT_TIMEOUT {
+            UNGUARDED.store(true, Ordering::Relaxed);
         }
     }
 }

@@ -56,18 +56,18 @@ fn versions() {
 #[test]
 fn release_json() {
     let r = update::parse(r#"{"tag_name":"v2.1.0","assets":[{"name":"notes.txt","size":1,"browser_download_url":"https://x/n"},
-        {"name":"CrystalBall-Video-Converter-Setup-2.1.0.exe","size":5,"browser_download_url":"https://x/s.exe"}]}"#).unwrap();
+        {"name":"CrystalBall-Video-Converter-Setup-2.1.0.exe","size":5,"browser_download_url":"https://x/s.exe","digest":"sha256:ABCD"}]}"#).unwrap();
     assert_eq!(r.version, "2.1.0");
-    assert_eq!(r.installer, Some(("https://x/s.exe".into(), 5)));
+    assert_eq!(r.installer, Some(update::Installer { url: "https://x/s.exe".into(), size: 5, sha256: Some("abcd".into()) }));
 }
 
 #[test]
 #[ignore = "uses the network"]
 fn live_release_and_download() {
     let release = update::latest().unwrap();
-    let (url, size) = release.installer.expect("installer asset");
+    let update::Installer { url, size, sha256 } = release.installer.expect("installer asset");
     let file = temp("dl").join("setup.exe");
-    assert!(update::download(&url, size, &file).unwrap());
+    assert_eq!(update::download(&url, size, &sha256.expect("digest"), &file).unwrap(), None);
     assert_eq!(std::fs::metadata(&file).unwrap().len(), size);
 }
 
@@ -124,4 +124,21 @@ fn placeholders_are_filled_in_both_languages() {
         let space = Msg::NoSpace { need: 3 << 20, free: 1 << 19 }.text(lang);
         assert!(space.contains("3.0") && space.contains("0.5"), "{space}");
     }
+}
+
+#[test]
+fn a_download_with_the_wrong_size_or_checksum_is_removed() {
+    let file = std::env::temp_dir().join(format!("cbvc-sum-{}", uuid::Uuid::new_v4().simple()));
+    let size = 1 << 20;
+    let write = || std::fs::write(&file, vec![0u8; size]).unwrap();
+    write();
+    // SHA-256 of one MiB of zeros.
+    let good = "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58";
+    assert_eq!(update::verify(&file, size as u64, &good.to_uppercase()).unwrap(), None);
+    assert!(file.is_file());
+    assert_eq!(update::verify(&file, size as u64, &"0".repeat(64)).unwrap(), Some(update::Rejected::Checksum));
+    assert!(!file.exists());
+    write();
+    assert_eq!(update::verify(&file, size as u64 + 1, good).unwrap(), Some(update::Rejected::Incomplete));
+    assert!(!file.exists());
 }

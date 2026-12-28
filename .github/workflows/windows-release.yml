@@ -24,7 +24,12 @@ jobs:
       - name: Download FFmpeg
         shell: pwsh
         run: |
-          Invoke-WebRequest "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile ffmpeg.zip
+          # A fixed version with a fixed checksum, so that a build can be repeated. Update both together.
+          $ffmpeg = "9.1"
+          $sha256 = "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
+          Invoke-WebRequest "https://github.com/GyanD/codexffmpeg/releases/download/$ffmpeg/ffmpeg-$ffmpeg-essentials_build.zip" -OutFile ffmpeg.zip
+          $actual = (Get-FileHash ffmpeg.zip -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $sha256) { throw "FFmpeg checksum is $actual, expected $sha256." }
           Expand-Archive ffmpeg.zip ffmpeg-unpacked
           $bin = Get-ChildItem ffmpeg-unpacked -Directory | Select-Object -First 1
           New-Item -ItemType Directory -Force publish/ffmpeg/bin, publish/LICENSES | Out-Null
@@ -46,7 +51,7 @@ jobs:
           python scripts/notices.py publish/LICENSES/Rust-components.txt
           if ($LASTEXITCODE -ne 0) { throw "License collection failed." }
           @"
-          FFmpeg Windows essentials build. Provider: https://www.gyan.dev/ffmpeg/builds/
+          FFmpeg 9.1 Windows essentials build. Provider: https://www.gyan.dev/ffmpeg/builds/
           The exact license obligations depend on the downloaded build configuration.
           Consult the provider's build page for the build configuration and corresponding source.
           GPL-3.0 license text is included in this installer.

@@ -138,7 +138,7 @@ pub enum Dialog {
     ConfirmDevice { target: usb::Target, files: Vec<PathBuf> },
     PickDevice { targets: Vec<usb::Target>, choice: usize, files: Vec<PathBuf> },
     ConfirmCopy { folder: PathBuf, files: Vec<PathBuf> },
-    ConfirmUpdate { version: String, url: String, size: u64 },
+    ConfirmUpdate { version: String, url: String, size: u64, sha256: String },
     ConfirmClose,
     Photo { path: PathBuf, picture: Option<egui::TextureHandle>, failed: bool },
     AskSkip { name: String, reason: Msg, reply: Sender<convert::Answer> },
@@ -544,14 +544,15 @@ impl App {
         self.spawn(ctx, |send, _| send(Worker::Checked(update::latest())));
     }
 
-    fn start_download(&mut self, ctx: &egui::Context, version: String, url: String, size: u64) {
+    fn start_download(&mut self, ctx: &egui::Context, version: String, url: String, size: u64, sha256: String) {
         self.busy = Busy::Updating;
         self.status = Msg::Downloading;
         let path = self.folders.temp.join(format!("CrystalBall-Setup-{version}.exe"));
         self.spawn(ctx, move |send, _| {
-            let result = match update::download(&url, size, &path) {
-                Ok(true) => Ok(path),
-                Ok(false) => Err(Msg::DownloadIncomplete),
+            let result = match update::download(&url, size, &sha256, &path) {
+                Ok(None) => Ok(path),
+                Ok(Some(update::Rejected::Incomplete)) => Err(Msg::DownloadIncomplete),
+                Ok(Some(update::Rejected::Checksum)) => Err(Msg::ChecksumWrong),
                 Err(e) => Err(Msg::UpdateFailed(e)),
             };
             send(Worker::Downloaded(result));
@@ -632,8 +633,10 @@ impl App {
                             }
                             Some(true) => match release.installer {
                                 None => self.update_failed(Msg::NoInstaller),
-                                Some((url, size)) => {
-                                    self.dialog = Some(Dialog::ConfirmUpdate { version: release.version, url, size });
+                                // Without a checksum nothing is installed.
+                                Some(update::Installer { sha256: None, .. }) => self.update_failed(Msg::NoChecksum),
+                                Some(update::Installer { url, size, sha256: Some(sha256) }) => {
+                                    self.dialog = Some(Dialog::ConfirmUpdate { version: release.version, url, size, sha256 });
                                 }
                             },
                         },
@@ -1271,7 +1274,7 @@ impl App {
                 Dialog::ConfirmDevice { target, files } => self.check_target(target.video_folder, files),
                 Dialog::PickDevice { mut targets, choice, files } => self.check_target(targets.swap_remove(choice).video_folder, files),
                 Dialog::ConfirmCopy { folder, files } => self.start_copy(ctx, folder, files),
-                Dialog::ConfirmUpdate { version, url, size } => self.start_download(ctx, version, url, size),
+                Dialog::ConfirmUpdate { version, url, size, sha256 } => self.start_download(ctx, version, url, size, sha256),
                 Dialog::ConfirmClose => {
                     self.close_after = true;
                     self.cancel.store(true, Ordering::SeqCst);

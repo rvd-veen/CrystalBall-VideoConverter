@@ -621,5 +621,8 @@ pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Even
             send(Event::Progress(i + 1));
         }
     }
+    if platform::take_unguarded() {
+        send(Event::Log(Msg::NoProcessGuard));
+    }
     send(Event::Finished { ok, failed, cancelled: cancel.load(Ordering::SeqCst) });
 }

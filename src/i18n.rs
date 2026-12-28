@@ -50,7 +50,7 @@ pub enum Msg {
     CopyStatus { ok: usize, failed: usize }, CopyDone { ok: usize, failed: usize },
     CheckingUpdates, LatestStatus(String), Latest(String), NoUpdateTitle, NoInstaller,
     UpdateAvailableTitle, UpdateAvailable { latest: String, current: String }, Downloading,
-    DownloadIncomplete, UpdateFailedStatus, UpdateFailed(String), UpdateFailedTitle,
+    DownloadIncomplete, ChecksumWrong, NoChecksum, NoProcessGuard, UpdateFailedStatus, UpdateFailed(String), UpdateFailedTitle,
     BusyTitle, BusyConvert, BusyCopy, FolderError(String),
 }
 
@@ -272,6 +272,9 @@ impl Msg {
             UpdateAvailableTitle => t!("Update beschikbaar", "Update available"),
             UpdateAvailable { latest, current } => t!("Versie {latest} is beschikbaar. Je huidige versie is {current}. Wil je nu bijwerken? De app sluit even.", "Version {latest} is available. Your current version is {current}. Update now? The app will close."),
             Downloading => t!("Update downloaden...", "Downloading update..."),
+            ChecksumWrong => t!("De controle van de download is mislukt: het bestand is niet hetzelfde als op GitHub. Er is niets geïnstalleerd.", "The download check failed: the file differs from the one on GitHub. Nothing was installed."),
+            NoChecksum => t!("GitHub geeft geen controlegetal voor de installer, dus er is niets geïnstalleerd. Download hem zelf van de releasepagina.", "GitHub lists no checksum for the installer, so nothing was installed. Download it from the releases page."),
+            NoProcessGuard => t!("Let op: Windows kon FFmpeg niet aan de app koppelen. Sluit je de app tijdens het omzetten, dan kan FFmpeg doorlopen.", "Note: Windows could not tie FFmpeg to the app. If you close the app while converting, FFmpeg may keep running."),
             DownloadIncomplete => t!("De installerdownload lijkt onvolledig.", "The installer download appears to be incomplete."),
             UpdateFailedStatus => t!("Bijwerken niet gelukt.", "Update not successful."),
             UpdateFailed(e) => t!("Controleer je internetverbinding en probeer het later opnieuw. Downloaden kan ook via GitHub Releases.\\n\\nTechnische informatie: {e}", "Check your internet connection and try again later. You can also download from GitHub Releases.\\n\\nTechnical details: {e}"),
