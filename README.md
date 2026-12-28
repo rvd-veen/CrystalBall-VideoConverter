@@ -13,6 +13,15 @@
 
 Een Windows-programma dat video's en foto's geschikt maakt voor het Crystal Ball-apparaat met 4 GB opslag.
 
+### Ook voor gewone video's en andere doeleinden
+Je hebt geen memory ball nodig. Je kunt de app ook gebruiken om gewoon video's om te zetten naar MP4 of samen te voegen, bijvoorbeeld voor een tv, telefoon, fotolijst, presentatie of sociale media. Alle functies werken dan ook:
+
+- Video's omzetten naar MP4 (MP4, MOV, AVI, MKV, WMV, WEBM, M4V en 3GP als invoer), elk apart of samengevoegd tot één film.
+- Foto's ertussen zetten en zelf de volgorde en de tijd per foto bepalen.
+- Achtergrondmuziek toevoegen en het volume instellen.
+- Liggend, staand of vierkant, tot Full HD, in drie kwaliteiten (onder **Aanpassen**).
+- De video's in een eigen map bewaren en daar afspelen. Kopiëren naar een bol hoeft niet.
+
 ### Voor welke bol?
 Voor kleine videobollen die je met een USB-kabel aan de computer aansluit. Ze worden onder verschillende namen en merken verkocht, zoals *Crystal Ball*, *Memory Sphere* of *videobol*.
 
@@ -71,6 +80,15 @@ De aanvraag bij het open-sourceprogramma van SignPath Foundation is niet geaccep
 ## English
 
 A Windows program that prepares videos and photos for the 4GB Crystal Ball device.
+
+### Also for ordinary videos and other uses
+You do not need a memory ball. You can also use the app just to convert videos to MP4 or join them, for example for a TV, phone, photo frame, presentation or social media. All features work then too:
+
+- Convert videos to MP4 (MP4, MOV, AVI, MKV, WMV, WEBM, M4V and 3GP as input), one by one or joined into one movie.
+- Put photos in between and choose the order and the time per photo.
+- Add background music and set the volume.
+- Landscape, portrait or square, up to Full HD, in three qualities (under **Adjust**).
+- Keep the videos in your own folder and play them there. Copying to a ball is optional.
 
 ### Which ball?
 For small video globes that connect to the computer with a USB cable. They are sold under various names and brands, such as *Crystal Ball*, *Memory Sphere* or *video orb*.
