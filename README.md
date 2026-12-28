@@ -1,4 +1,10 @@
-# Crystal Ball Video Converter
+# Memory Ball Video Maker
+
+*Voorheen / formerly: Crystal Ball Video Converter.*
+
+**NL:** video's voor je memory ball (Crystal Ball). Versie 2.1.1 is in voorbereiding, met foto's, achtergrondmuziek en een keuze voor andere formaten. De download is nu nog 2.0.1 en heet in de app nog Crystal Ball Video Converter.
+
+**EN:** videos for your memory ball (Crystal Ball). Version 2.1.1 is in preparation, with photos, background music and a choice of other formats. The current download is 2.0.1 and still shows the old name in the app.
 
 **[Nederlands](#nederlands)** · **[English](#english)**
 
