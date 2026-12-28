@@ -113,6 +113,8 @@ $script:Translations = @{
         'Updatecontrole mislukt: ' = 'Update check failed: '
         '. Download eventueel handmatig via GitHub Releases.' = '. You can also download it manually from GitHub Releases.'
         'Update mislukt' = 'Update failed'
+        'Er is nog een conversie bezig. Wil je die stoppen en de app afsluiten? Voltooide video''s blijven bewaard.' = 'A conversion is still running. Do you want to stop it and close the app? Completed videos are kept.'
+        'Conversie bezig' = 'Conversion in progress'
     }
 }
 function T([string]$Text) {
@@ -347,6 +349,23 @@ $stopButton.Enabled = $false
 $form.Controls.Add($stopButton)
 $script:cancelRequested = $false
 $script:currentProcess = $null
+$script:closeAfterStop = $false
+# Sluiten tijdens een conversie: eerst FFmpeg stoppen en opruimen, daarna pas het venster sluiten.
+$form.Add_FormClosing({
+    param($formSender, $closeArgs)
+    if (-not $script:currentProcess) { return }
+    $forced = $closeArgs.CloseReason -eq [System.Windows.Forms.CloseReason]::WindowsShutDown -or
+        $closeArgs.CloseReason -eq [System.Windows.Forms.CloseReason]::TaskManagerClosing
+    if (-not $forced) {
+        $closeArgs.Cancel = $true
+        if ($script:closeAfterStop) { return }
+        $answer = [System.Windows.Forms.MessageBox]::Show((T 'Er is nog een conversie bezig. Wil je die stoppen en de app afsluiten? Voltooide video''s blijven bewaard.'), (T 'Conversie bezig'), [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question, [System.Windows.Forms.MessageBoxDefaultButton]::Button2)
+        if ($answer -ne [System.Windows.Forms.DialogResult]::Yes) { return }
+        $script:closeAfterStop = $true
+    }
+    $script:cancelRequested = $true
+    try { if (-not $script:currentProcess.HasExited) { $script:currentProcess.Kill() } } catch { }
+})
 $stopButton.Add_Click({
     if ($script:currentProcess -and -not $script:currentProcess.HasExited) {
         $script:cancelRequested = $true
@@ -738,6 +757,7 @@ $startButton.Add_Click({
     $removeButton.Enabled = $false
     $outButton.Enabled = $false
     $copyButton.Enabled = $false
+    $updateButton.Enabled = $false
     $progress.Value = 0
     $progress.Maximum = $script:files.Count
     $log.Clear()
@@ -829,6 +849,8 @@ $startButton.Add_Click({
     $removeButton.Enabled = $true
     $outButton.Enabled = $true
     $copyButton.Enabled = $true
+    $updateButton.Enabled = $true
+    if ($script:closeAfterStop) { $form.Close(); return }
     if ($script:cancelRequested) { $status.Text = (T 'Geannuleerd. Gelukt: $success | Mislukt: $failed'); [System.Windows.Forms.MessageBox]::Show((T 'De verwerking is gestopt. Voltooide resultaten zijn bewaard; tijdelijke bestanden zijn opgeruimd. Originelen zijn behouden.'), (T 'Verwerking gestopt'), "OK", "Information") | Out-Null } else { $status.Text = (T 'Klaar. Gelukt: $success | Mislukt: $failed'); [System.Windows.Forms.MessageBox]::Show((T 'Verwerking afgerond.`r`nGelukt: $success`r`nMislukt: $failed`r`n`r`nAlle originele videobestanden zijn behouden.'), (T 'Klaar'), "OK", "Information") | Out-Null }
 })
 
