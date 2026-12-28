@@ -1,5 +1,5 @@
 //! Real conversions. Needs ffmpeg and ffprobe (on PATH or via FFMPEG_DIR).
-use crystalball_videoconverter::convert::{self, Event, Job, Music, Tools};
+use crystalball_videoconverter::convert::{self, Event, Job, Music, Output, Quality, Tools};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -51,7 +51,7 @@ fn files(dir: &Path) -> Vec<PathBuf> {
 fn job(dir: &Path, sources: Vec<PathBuf>, fill: bool, combine: bool) -> Job {
     let destination = dir.join("out");
     std::fs::create_dir_all(&destination).unwrap();
-    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None }
+    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None, output: Output::BALL }
 }
 
 /// `rate` is empty for combined files: at each joint one frame lasts a few milliseconds longer
@@ -242,6 +242,31 @@ fn unusable_music_is_reported_and_leaves_nothing_behind() {
     assert!(matches!(events.last(), Some(Event::Finished { ok: 0, failed: 1, .. })), "{events:?}");
     assert!(files(&job.destination).is_empty());
     assert!(files(&job.temp).is_empty());
+}
+
+#[test]
+fn another_size_and_quality_is_used_for_videos_and_photos() {
+    let dir = temp();
+    let (clip, still) = (dir.join("clip.mp4"), dir.join("still.jpg"));
+    sample(&clip, "320x240", 1, true);
+    photo(&still, 1);
+    for (output, combine) in [(Output { width: 1280, height: 720, quality: Quality::Best }, true),
+        (Output { width: 1080, height: 1920, quality: Quality::High }, false)] {
+        let mut job = job(&dir, vec![clip.clone(), still.clone()], false, combine);
+        job.destination = dir.join(format!("out-{}", output.width));
+        std::fs::create_dir_all(&job.destination).unwrap();
+        job.output = output;
+        let events = run(&job, &AtomicBool::new(false));
+        assert!(matches!(events.last(), Some(Event::Finished { failed: 0, .. })), "{events:?}");
+        for out in files(&job.destination) {
+            let info = probe(&out);
+            assert!(info.contains(&format!("width={}|height={}|pix_fmt=yuv420p", output.width, output.height)), "{info}");
+            assert!(convert::other_size(&out), "{}", out.display());
+        }
+    }
+    assert_eq!(Output::BALL.bitrate(), 1200);
+    assert!(!convert::other_size(Path::new("Video_20261228_193900_1A2B3C4D.mp4")));
+    assert!(!convert::other_size(Path::new("foto_1920x1080_20261228_193900_1A2B3C4D.mp4")));
 }
 
 #[test]

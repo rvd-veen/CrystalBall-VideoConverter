@@ -39,7 +39,9 @@ pub enum Msg {
     PickTitle, Pick, Continue, Cancel, Yes, No, Close,
     AllPresentTitle, AllPresent, UnavailableTitle, Unavailable,
     NoSpaceTitle, NoSpace { need: u64, free: u64 },
-    ConfirmCopyTitle, ConfirmCopy { n: usize, folder: String },
+    ConfirmCopyTitle, ConfirmCopy { n: usize, folder: String, other: usize },
+    TitleOther, Format, Adjust, SizeLabel, QualityLabel, SizeName(u32, u32), QualityNormal, QualityHigh, QualityBest,
+    FormatBall, FormatOther, BackToBall,
     CopyingTo(String), Copying { i: usize, n: usize, name: String },
     Disconnected, AlreadyExists, Copied(String), SizeMismatch,
     CopyError { name: String, error: Box<Msg> }, CopyCancelled, CopyAborted,
@@ -194,7 +196,34 @@ impl Msg {
                 t!("Waarschijnlijk onvoldoende vrije ruimte op de kristallen bol.\nNodig: {need} MB\nVrij: {free} MB\n\nMaak ruimte vrij of kies minder video's.", "Probably not enough free space on the Crystal Ball.\nRequired: {need} MB\nAvailable: {free} MB\n\nFree up space or select fewer videos.")
             }
             ConfirmCopyTitle => t!("Kopiëren bevestigen", "Confirm copy"),
-            ConfirmCopy { n, folder } => t!("{n} nieuwe video('s) worden gekopieerd naar:\n{folder}\n\nBestaande bestanden blijven staan. Doorgaan?", "{n} new video(s) will be copied to:\n{folder}\n\nExisting files will be kept. Continue?"),
+            ConfirmCopy { n, folder, other } => {
+                let warning = match (*other, lang) {
+                    (0, _) => String::new(),
+                    (k, Lang::Nl) => format!("Let op: {k} daarvan heeft een ander formaat dan de Crystal Ball en speelt misschien niet.\n\n"),
+                    (k, Lang::En) => format!("Note: {k} of these is not in the Crystal Ball format and may not play.\n\n"),
+                };
+                t!("{n} nieuwe video('s) worden gekopieerd naar:\n{folder}\n\n{warning}Bestaande bestanden blijven staan. Doorgaan?", "{n} new video(s) will be copied to:\n{folder}\n\n{warning}Existing files will be kept. Continue?")
+            }
+            TitleOther => t!("Maak een video van je video's en foto's", "Make a video from your videos and photos"),
+            Format => t!("Formaat en kwaliteit:", "Format and quality:"),
+            Adjust => t!("Aanpassen", "Adjust"),
+            SizeLabel => t!("Formaat", "Size"),
+            QualityLabel => t!("Kwaliteit", "Quality"),
+            SizeName(w, h) => match (*w, *h) {
+                (480, 480) => t!("Crystal Ball (480 × 480)", "Crystal Ball (480 × 480)"),
+                (720, 720) => t!("Vierkant (720 × 720)", "Square (720 × 720)"),
+                (1080, 1080) => t!("Vierkant (1080 × 1080)", "Square (1080 × 1080)"),
+                (1280, 720) => t!("Liggend HD (1280 × 720)", "Landscape HD (1280 × 720)"),
+                (1920, 1080) => t!("Liggend Full HD (1920 × 1080)", "Landscape Full HD (1920 × 1080)"),
+                (1080, 1920) => t!("Staand (1080 × 1920)", "Portrait (1080 × 1920)"),
+                _ => format!("{w} × {h}"),
+            },
+            QualityNormal => t!("Normaal", "Normal"),
+            QualityHigh => t!("Hoog (groter bestand)", "High (larger file)"),
+            QualityBest => t!("Hoogste (grootste bestand)", "Highest (largest file)"),
+            FormatBall => t!("Goed voor de Crystal Ball", "Right for the Crystal Ball"),
+            FormatOther => t!("Aangepast: dit speelt misschien niet op je Crystal Ball.", "Changed: this may not play on your Crystal Ball."),
+            BackToBall => t!("Terug naar Crystal Ball", "Back to Crystal Ball"),
             CopyingTo(f) => t!("Kopiëren naar {f}", "Copying to {f}"),
             Copying { i, n, name } => t!("Kopiëren {i} van {n}: {name}", "Copying {i} of {n}: {name}"),
             Disconnected => t!("De VIDEO-map is niet meer bereikbaar. Is de kristallen bol losgekoppeld?", "The VIDEO folder is no longer accessible. Has the Crystal Ball been disconnected?"),

@@ -143,6 +143,25 @@ fn photos_have_a_time_and_lines_can_be_dragged() {
 }
 
 #[test]
+fn the_ball_format_is_the_default_and_can_be_restored() {
+    use crystalball_videoconverter::convert::Output;
+    let mut h = harness(app(Lang::En).0);
+    assert_eq!(h.state().format, Output::BALL);
+    h.get_by_label("Adjust").click();
+    h.run();
+    assert!(h.get_all_by_label("Size").count() >= 2);
+    assert!(h.get_all_by_label("Quality").count() >= 2);
+    h.get_by_label("Right for the Crystal Ball");
+    h.state_mut().format.width = 1280;
+    h.state_mut().format.height = 720;
+    h.run();
+    h.get_by_label("Make a video from your videos and photos");
+    h.get_by_label("Back to Crystal Ball").click();
+    h.run();
+    assert_eq!(h.state().format, Output::BALL);
+}
+
+#[test]
 fn skipped_and_removed_files_are_handled() {
     let (mut a, dir) = app(Lang::En);
     let (video, text) = (dir.join("a.mp4"), dir.join("b.txt"));

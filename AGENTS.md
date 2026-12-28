@@ -22,7 +22,7 @@ This file is the project handoff for maintainers, coding assistants, and other A
 ## 3. Core product behavior
 
 The application:
-- Converts one or more videos to MP4, 480 × 480, H.264, yuv420p, 30 fps, AAC.
+- Converts videos and photos to MP4, H.264, yuv420p, 30 fps, AAC. The Crystal Ball format (480 × 480, normal quality) is the default at every start; other sizes and qualities are an explicit choice of the user.
 - Supports Fit (preserve the complete image with bars where needed) and Fill (crop to fill).
 - Supports adding multiple videos, arranging their order, and optionally combining them.
 - Lets the user choose an output folder.

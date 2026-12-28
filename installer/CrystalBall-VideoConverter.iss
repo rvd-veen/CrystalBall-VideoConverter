@@ -1,6 +1,6 @@
 #define MyAppName "Crystal Ball Video Converter"
 #ifndef MyAppVersion
-  #define MyAppVersion "2.0.2"
+  #define MyAppVersion "2.1.1"
 #endif
 #define MyAppPublisher "Crystal Ball Video Converter"
 #define MyAppExeName "CrystalBall-VideoConverter.exe"

@@ -156,6 +156,9 @@ pub struct App {
     manual_order: bool,
     pub output: String,
     pub fill: bool,
+    /// Always the Crystal Ball format at start.
+    pub format: convert::Output,
+    pub adjust_format: bool,
     pub combine: bool,
     pub busy: Busy,
     pub status: Msg,
@@ -193,6 +196,8 @@ impl App {
             details: false,
             manual_order: false,
             fill: false,
+            format: convert::Output::BALL,
+            adjust_format: false,
             combine: true,
             busy: Busy::Idle,
             status: Msg::Ready,
@@ -394,6 +399,7 @@ impl App {
             temp: self.folders.temp.clone(),
             fill: self.fill,
             combine: self.combine,
+            output: self.format,
             seconds: self.files.iter().map(|f| self.seconds(f)).collect(),
         };
         self.busy = Busy::Converting;
@@ -636,6 +642,63 @@ impl App {
         }
     }
 
+    fn format_options(&mut self, ui: &mut egui::Ui, idle: bool) {
+        let ball = self.format == convert::Output::BALL;
+        ui.separator();
+        ui.horizontal_wrapped(|ui| {
+            ui.label(self.t(Msg::Format));
+            ui.label(egui::RichText::new(self.t(Msg::SizeName(self.format.width, self.format.height))).strong());
+            let label = self.t(Msg::Adjust);
+            ui.toggle_value(&mut self.adjust_format, label);
+        });
+        if self.adjust_format {
+            let lang = self.lang;
+            let quality = |q| match q {
+                convert::Quality::Normal => Msg::QualityNormal,
+                convert::Quality::High => Msg::QualityHigh,
+                convert::Quality::Best => Msg::QualityBest,
+            };
+            ui.add_enabled_ui(idle, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(Msg::SizeLabel.text(lang));
+                    let combo = egui::ComboBox::from_id_salt("size")
+                        .selected_text(Msg::SizeName(self.format.width, self.format.height).text(lang))
+                        .width(240.0)
+                        .show_ui(ui, |ui| {
+                            for (w, h) in convert::SIZES {
+                                let chosen = (self.format.width, self.format.height) == (w, h);
+                                if ui.selectable_label(chosen, Msg::SizeName(w, h).text(lang)).clicked() {
+                                    (self.format.width, self.format.height) = (w, h);
+                                }
+                            }
+                        });
+                    combo.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, Msg::SizeLabel.text(lang)));
+                });
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(Msg::QualityLabel.text(lang));
+                    let combo = egui::ComboBox::from_id_salt("quality")
+                        .selected_text(quality(self.format.quality).text(lang))
+                        .width(240.0)
+                        .show_ui(ui, |ui| {
+                            for q in [convert::Quality::Normal, convert::Quality::High, convert::Quality::Best] {
+                                ui.selectable_value(&mut self.format.quality, q, quality(q).text(lang));
+                            }
+                        });
+                    combo.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, Msg::QualityLabel.text(lang)));
+                });
+            });
+        }
+        if ball {
+            ui.label(egui::RichText::new(self.t(Msg::FormatBall)).color(GREY));
+        } else {
+            let warning = egui::RichText::new(self.t(Msg::FormatOther)).color(egui::Color32::from_rgb(154, 82, 0));
+            ui.add(egui::Label::new(warning).wrap());
+            if ui.add_enabled(idle, egui::Button::new(self.t(Msg::BackToBall))).clicked() {
+                self.format = convert::Output::BALL;
+            }
+        }
+    }
+
     fn music_options(&mut self, ui: &mut egui::Ui, idle: bool) {
         ui.separator();
         ui.add(egui::Label::new(self.t(Msg::Music)).wrap());
@@ -715,7 +778,8 @@ impl App {
 
     fn header(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let narrow = ui.available_width() < 700.0;
-        let title = egui::Label::new(egui::RichText::new(self.t(Msg::Title)).size(22.0).strong()).wrap();
+        let heading = if self.format == convert::Output::BALL { Msg::Title } else { Msg::TitleOther };
+        let title = egui::Label::new(egui::RichText::new(self.t(heading)).size(22.0).strong()).wrap();
         let controls = |app: &mut App, ui: &mut egui::Ui| {
             let name = |l| if l == Lang::En { "English" } else { "Nederlands" };
             let label = app.t(Msg::Language);
@@ -871,6 +935,7 @@ impl App {
                 self.pick = Some(Pick::Output);
             }
         });
+        self.format_options(ui, idle);
         self.music_options(ui, idle);
     }
 
@@ -950,7 +1015,7 @@ impl App {
                 folder: target.video_folder.display().to_string(),
             }),
             Dialog::PickDevice { .. } => (Msg::PickTitle, Msg::Pick),
-            Dialog::ConfirmCopy { folder, files } => (Msg::ConfirmCopyTitle, Msg::ConfirmCopy { n: files.len(), folder: folder.display().to_string() }),
+            Dialog::ConfirmCopy { folder, files } => (Msg::ConfirmCopyTitle, Msg::ConfirmCopy { n: files.len(), folder: folder.display().to_string(), other: files.iter().filter(|f| convert::other_size(f)).count() }),
             Dialog::ConfirmUpdate { version, .. } => (Msg::UpdateAvailableTitle, Msg::UpdateAvailable { latest: version.clone(), current: VERSION.into() }),
             Dialog::ConfirmClose => (Msg::BusyTitle, if self.busy == Busy::Copying { Msg::BusyCopy } else { Msg::BusyConvert }),
         };

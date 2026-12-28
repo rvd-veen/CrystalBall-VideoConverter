@@ -21,6 +21,63 @@ pub struct Music {
     pub video_volume: u32,
 }
 
+/// Picture sizes on offer. The first is the Crystal Ball and the default.
+pub const SIZES: [(u32, u32); 6] = [(480, 480), (720, 720), (1080, 1080), (1280, 720), (1920, 1080), (1080, 1920)];
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Quality {
+    Normal,
+    High,
+    Best,
+}
+
+/// Size and quality of the videos that are made.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Output {
+    pub width: u32,
+    pub height: u32,
+    pub quality: Quality,
+}
+
+impl Output {
+    pub const BALL: Output = Output { width: SIZES[0].0, height: SIZES[0].1, quality: Quality::Normal };
+
+    /// Video bit rate in kbit/s; 1200 for the Crystal Ball.
+    pub fn bitrate(&self) -> u32 {
+        let pixels = f64::from(self.width * self.height) / f64::from(480 * 480);
+        let factor = match self.quality {
+            Quality::Normal => 1.0,
+            Quality::High => 2.0,
+            Quality::Best => 4.0,
+        };
+        (1200.0 * pixels.powf(0.75) * factor).round() as u32
+    }
+
+    /// Added to the file name when the size is not the Crystal Ball's.
+    fn suffix(&self) -> String {
+        if (self.width, self.height) == SIZES[0] { String::new() } else { format!("_formaat-{}x{}", self.width, self.height) }
+    }
+
+    /// Encoder settings. Small pictures keep the profile that the Crystal Ball needs.
+    fn video_codec(&self) -> Vec<OsString> {
+        let mut args = os(&["-c:v", "libx264"]);
+        if self.width * self.height <= 720 * 576 {
+            args.extend(os(&["-profile:v", "baseline", "-level", "3.0"]));
+        } else {
+            args.extend(os(&["-profile:v", "high"]));
+        }
+        args.extend(os(&["-pix_fmt", "yuv420p", "-b:v", &format!("{}k", self.bitrate())]));
+        args
+    }
+}
+
+/// Whether the file name says that this video was made in another size than the Crystal Ball's.
+pub fn other_size(video: &Path) -> bool {
+    let stem = video.file_stem().unwrap_or_default().to_string_lossy();
+    // name_formaat-WxH_date_time_id
+    stem.rsplit('_').nth(3).is_some_and(|part| SIZES[1..].iter().any(|(w, h)| part == format!("formaat-{w}x{h}")))
+}
+
 /// How long a photo is shown unless the user chooses otherwise.
 pub const PHOTO_SECONDS: u32 = 4;
 pub const PHOTO_SECONDS_RANGE: std::ops::RangeInclusive<u32> = 1..=60;
@@ -41,6 +98,7 @@ pub struct Job {
     /// Seconds per source, used for photos only.
     pub seconds: Vec<u32>,
     pub music: Option<Music>,
+    pub output: Output,
 }
 
 #[derive(Debug)]
@@ -190,11 +248,12 @@ pub fn clean_temp(temp: &Path, older_than: Duration) {
     }
 }
 
-fn video_filter(fill: bool) -> &'static str {
+fn video_filter(fill: bool, output: &Output) -> String {
+    let (w, h) = (output.width, output.height);
     if fill {
-        "scale=480:480:force_original_aspect_ratio=increase,crop=480:480,setsar=1,fps=30"
+        format!("scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,fps=30")
     } else {
-        "scale=480:480:force_original_aspect_ratio=decrease,pad=480:480:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30"
+        format!("scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30")
     }
 }
 
@@ -306,18 +365,18 @@ fn add_music(job: &Job, tools: &Tools, video: &Path, cancel: &AtomicBool) -> Res
     result
 }
 
-pub fn single_args(source: &Path, target: &Path, fill: bool) -> Vec<OsString> {
+pub fn single_args(source: &Path, target: &Path, fill: bool, output: &Output) -> Vec<OsString> {
     let mut args = os(&["-hide_banner", "-loglevel", "error", "-y", "-i"]);
     args.push(source.into());
-    args.extend(os(&["-vf", video_filter(fill), "-c:v", "libx264", "-profile:v", "baseline",
-        "-level", "3.0", "-pix_fmt", "yuv420p", "-b:v", "1200k", "-c:a", "aac", "-b:a", "128k",
-        "-movflags", "+faststart"]));
+    args.extend(os(&["-vf", &video_filter(fill, output)]));
+    args.extend(output.video_codec());
+    args.extend(os(&["-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart"]));
     args.push(target.into());
     args
 }
 
 /// A still picture as a clip with silence, in the same format as the video segments.
-pub fn photo_args(source: &Path, target: &Path, fill: bool, seconds: u32) -> Vec<OsString> {
+pub fn photo_args(source: &Path, target: &Path, fill: bool, seconds: u32, output: &Output) -> Vec<OsString> {
     // Turned here from the EXIF data, so that every FFmpeg version gives the same result.
     let turn = match photo::exif(source).orientation {
         2 => "hflip,",
@@ -331,16 +390,16 @@ pub fn photo_args(source: &Path, target: &Path, fill: bool, seconds: u32) -> Vec
     };
     // The camera data is removed first: newer FFmpeg versions would otherwise pass the
     // orientation on to the MP4, and the turned picture would be turned a second time.
-    let filter = format!("sidedata=mode=delete,{turn}{},format=yuv420p", video_filter(fill).replace(":force_original", ":out_range=tv:force_original"));
+    let filter = format!("sidedata=mode=delete,{turn}{},format=yuv420p", video_filter(fill, output).replace(":force_original", ":out_range=tv:force_original"));
     // No file name patterns: a "%" in the name is just a character.
     let mut args = os(&["-hide_banner", "-loglevel", "error", "-y", "-noautorotate", "-f", "image2",
         "-pattern_type", "none", "-loop", "1", "-framerate", "30", "-i"]);
     args.push(source.into());
     args.extend(os(&["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100", "-vf"]));
     args.push(filter.into());
-    args.extend(os(&["-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264", "-profile:v", "baseline",
-        "-level", "3.0", "-pix_fmt", "yuv420p", "-color_range", "tv", "-b:v", "1200k", "-r", "30",
-        "-c:a", "aac", "-b:a", "128k", "-t"]));
+    args.extend(os(&["-map", "0:v:0", "-map", "1:a:0"]));
+    args.extend(output.video_codec());
+    args.extend(os(&["-color_range", "tv", "-r", "30", "-c:a", "aac", "-b:a", "128k", "-t"]));
     args.push(seconds.to_string().into());
     args.extend(os(&["-movflags", "+faststart"]));
     args.push(target.into());
@@ -352,16 +411,16 @@ fn seconds_for(job: &Job, i: usize) -> u32 {
     seconds.clamp(*PHOTO_SECONDS_RANGE.start(), *PHOTO_SECONDS_RANGE.end())
 }
 
-pub fn segment_args(source: &Path, target: &Path, fill: bool, audio: bool) -> Vec<OsString> {
+pub fn segment_args(source: &Path, target: &Path, fill: bool, audio: bool, output: &Output) -> Vec<OsString> {
     let mut args = os(&["-hide_banner", "-loglevel", "error", "-y", "-i"]);
     args.push(source.into());
     if !audio {
         args.extend(os(&["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"]));
     }
-    args.extend(os(&["-vf", video_filter(fill), "-map", "0:v:0", "-map",
-        if audio { "0:a:0" } else { "1:a:0" },
-        "-c:v", "libx264", "-profile:v", "baseline", "-level", "3.0", "-pix_fmt", "yuv420p",
-        "-b:v", "1200k", "-r", "30", "-c:a", "aac", "-b:a", "128k"]));
+    args.extend(os(&["-vf", &video_filter(fill, output), "-map", "0:v:0", "-map",
+        if audio { "0:a:0" } else { "1:a:0" }]));
+    args.extend(output.video_codec());
+    args.extend(os(&["-r", "30", "-c:a", "aac", "-b:a", "128k"]));
     if audio {
         args.extend(os(&["-ar", "44100", "-ac", "2"]));
     } else {
@@ -380,9 +439,9 @@ fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dy
         send(Event::Status(Msg::Preparing { i: i + 1, n: job.sources.len(), name: file_name(source) }));
         let segment = work.join(format!("segment_{}.mp4", random_id()));
         let args = if is_photo(source) {
-            photo_args(source, &segment, job.fill, seconds_for(job, i))
+            photo_args(source, &segment, job.fill, seconds_for(job, i), &job.output)
         } else {
-            segment_args(source, &segment, job.fill, has_audio(tools, source))
+            segment_args(source, &segment, job.fill, has_audio(tools, source), &job.output)
         };
         match run(&tools.ffmpeg, &args, cancel) {
             Err(Failure::Cancelled) => return Err(Failure::Cancelled),
@@ -409,7 +468,7 @@ fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dy
         send(Event::Status(Msg::AddingMusic));
         add_music(job, tools, &partial, cancel)?;
     }
-    let target = unique_video_path(&job.destination, "Samengevoegde_video");
+    let target = unique_video_path(&job.destination, &format!("Samengevoegde_video{}", job.output.suffix()));
     platform::move_no_replace(&partial, &target).map_err(fail)?;
     Ok(target)
 }
@@ -462,12 +521,12 @@ pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Even
             let name = file_name(source);
             send(Event::Status(Msg::Processing { i: i + 1, n: job.sources.len(), name: name.clone() }));
             let base = source.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-            let target = unique_video_path(&job.destination, &base);
+            let target = unique_video_path(&job.destination, &format!("{base}{}", job.output.suffix()));
             let partial = job.temp.join(format!("{}.partial.mp4", random_id()));
             let args = if is_photo(source) {
-                photo_args(source, &partial, job.fill, seconds_for(job, i))
+                photo_args(source, &partial, job.fill, seconds_for(job, i), &job.output)
             } else {
-                single_args(source, &partial, job.fill)
+                single_args(source, &partial, job.fill, &job.output)
             };
             let result = run(&tools.ffmpeg, &args, cancel).and_then(|()| {
                 if has_content(&partial) { add_music(job, tools, &partial, cancel) } else { Ok(()) }
