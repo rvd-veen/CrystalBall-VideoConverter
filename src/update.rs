@@ -61,8 +61,10 @@ pub fn download(url: &str, size: u64, path: &Path) -> Result<bool, String> {
     let response = agent(300).get(url).header("User-Agent", AGENT).call().map_err(|e| e.to_string())?;
     let mut reader = response.into_body().into_reader().take(size + 1);
     let mut file = std::fs::File::create(path).map_err(|e| e.to_string())?;
-    let written = std::io::copy(&mut reader, &mut file).map_err(|e| e.to_string())?;
-    file.sync_all().map_err(|e| e.to_string())?;
+    let written = std::io::copy(&mut reader, &mut file).and_then(|n| file.sync_all().map(|_| n)).map_err(|e| {
+        let _ = std::fs::remove_file(path);
+        e.to_string()
+    })?;
     let complete = written == size && size >= 1 << 20;
     if !complete {
         let _ = std::fs::remove_file(path);

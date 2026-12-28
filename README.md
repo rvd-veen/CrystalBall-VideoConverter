@@ -28,6 +28,7 @@ Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte
 - Meerdere video's toevoegen (ook door ze in het venster te slepen), de volgorde aanpassen. Ze worden standaard samengevoegd tot één filmpje, de oudste eerst (op opnamedatum, anders bestandsdatum). Dit kun je uitzetten.
 - Zelf een uitvoermap kiezen en de video's naar de map `VIDEO` op het apparaat kopiëren. Bestaande bestanden worden nooit overschreven.
 - Een conversie veilig stoppen. Voltooide video's blijven bewaard en tijdelijke bestanden worden opgeruimd.
+- Onder **Eerder gemaakt** de video's terugzien die nog in je bewaarmap staan, en afspelen.
 - Handmatig controleren op updates.
 - Nederlands en Engels, in de app en in de installer.
 
@@ -37,15 +38,15 @@ Je originele video's worden nooit gewijzigd of verwijderd.
 1. Download `CrystalBall-Video-Converter-Setup-X.Y.Z.exe` van de [releasepagina](https://github.com/rvd-veen/CrystalBall-VideoConverter/releases).
 2. Start het bestand en volg de stappen. FFmpeg zit erbij, je hoeft niets anders te installeren.
 
-Heb je versie 1.x? Installeer 2.x er gewoon overheen, of gebruik de knop **Controleren op updates**. Je video's blijven staan. Een snelkoppeling die je zelf naar de oude versie hebt gemaakt, moet je opnieuw maken.
+Heb je versie 1.x? Installeer 2.x er gewoon overheen, of gebruik de knop **Zoek naar updates**. Je video's blijven staan. Een snelkoppeling die je zelf naar de oude versie hebt gemaakt, moet je opnieuw maken.
 
 De installer is niet digitaal ondertekend. Windows kan daarom waarschuwen voor een onbekende uitgever. Zie [Ondertekening](#licentie-en-ondertekening).
 
 ### Gebruiken
 1. Voeg je video's toe.
 2. Kies hoe het beeld passend wordt gemaakt en of je wilt samenvoegen.
-3. Klik op **Start conversie**.
-4. Sluit de kristallen bol aan en klik op **Kopieer naar Crystal Ball**.
+3. Klik op **Maak video**.
+4. Sluit de kristallen bol aan en klik op **Zet op Crystal Ball**.
 
 ### Waar staan de bestanden?
 - Programma: `%ProgramFiles%\CrystalBallVideoConverter`
@@ -83,6 +84,7 @@ Not every model has been tested and sellers may differ. Try one short video firs
 - Adds multiple videos (drag and drop works too), and lets you change their order. By default they are combined into one movie, oldest first (by recording date, else file date). You can turn this off.
 - Lets you choose an output folder and copy the videos to the `VIDEO` folder on the device. Existing files are never overwritten.
 - Stops a conversion safely. Completed videos are kept and temporary files are removed.
+- Lists the videos still in your save folder under **Made earlier**, ready to play.
 - Checks for updates when you ask it to.
 - Dutch and English, in the application and in the installer.
 
@@ -99,8 +101,8 @@ The installer is not digitally signed, so Windows may warn about an unknown publ
 ### Use
 1. Add your videos.
 2. Choose how the image should fit and whether to combine them.
-3. Click **Start conversion**.
-4. Connect the Crystal Ball and click **Copy to Crystal Ball**.
+3. Click **Make video**.
+4. Connect the Crystal Ball and click **Put on Crystal Ball**.
 
 ### Where are the files?
 - Program: `%ProgramFiles%\CrystalBallVideoConverter`

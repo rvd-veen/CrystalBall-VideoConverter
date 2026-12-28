@@ -113,7 +113,7 @@ fn nested_errors_follow_the_chosen_language() {
     let copy = Msg::CopyError { name: "a.mp4".into(), error: Box::new(Msg::AlreadyExists) }.text(Lang::En);
     assert!(copy.contains("was not overwritten"), "{copy}");
     let combine = Msg::CombineError(Box::new(Msg::ConvertFailed("a.mp4".into()))).text(Lang::En);
-    assert!(combine.contains("Conversion failed"), "{combine}");
+    assert!(combine.contains("could not be converted"), "{combine}");
 }
 
 #[test]

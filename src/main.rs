@@ -5,6 +5,7 @@ use crystalball_videoconverter::{app, i18n::Lang};
 use eframe::egui;
 use eframe::egui_wgpu::WgpuSetup;
 use eframe::wgpu::Backends;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Direct3D 12 and OpenGL only. Vulkan is left out: Intel's Vulkan driver (igvk64.dll) crashed
 /// the application at start-up, and such a crash cannot be caught. `WGPU_BACKEND` still overrides.
@@ -17,6 +18,9 @@ fn graphics() -> eframe::egui_wgpu::WgpuConfiguration {
     }
     configuration
 }
+
+/// Set once the window exists; a later panic is not a start-up problem.
+static STARTED: AtomicBool = AtomicBool::new(false);
 
 /// The application has no console, so a failed start has to be shown in a window.
 fn report_start_failure(detail: &str) {
@@ -33,7 +37,14 @@ fn report_start_failure(detail: &str) {
 }
 
 fn main() -> eframe::Result {
-    std::panic::set_hook(Box::new(|info| report_start_failure(&info.to_string())));
+    std::panic::set_hook(Box::new(|info| {
+        if STARTED.load(Ordering::SeqCst) {
+            // Panics in worker threads are caught and shown in the window; keep the details.
+            let _ = std::fs::write(std::env::temp_dir().join("CrystalBallVideoConverter-error.txt"), info.to_string());
+        } else {
+            report_start_failure(&info.to_string());
+        }
+    }));
     let args: Vec<String> = std::env::args().collect();
     let lang = match args.iter().position(|a| a == "--lang").and_then(|i| args.get(i + 1)) {
         Some(v) if v == "en" => Lang::En,
@@ -42,7 +53,7 @@ fn main() -> eframe::Result {
     let mut viewport = egui::ViewportBuilder::default()
         .with_title(app::title())
         .with_inner_size([880.0, 700.0])
-        .with_min_inner_size([720.0, 560.0])
+        .with_min_inner_size([480.0, 400.0])
         .with_drag_and_drop(true);
     if let Some(icon) = app::window_icon() {
         viewport = viewport.with_icon(icon);
@@ -52,6 +63,7 @@ fn main() -> eframe::Result {
         "Crystal Ball Video Converter",
         options,
         Box::new(move |cc| {
+            STARTED.store(true, Ordering::SeqCst);
             app::setup_style(&cc.egui_ctx);
             let mut application = app::App::new(lang, app::Folders::from_system());
             // Videos passed on the command line (or dropped on the exe) start in the list.

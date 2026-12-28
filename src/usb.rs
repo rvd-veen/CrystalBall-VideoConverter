@@ -109,6 +109,11 @@ pub fn copy(files: &[PathBuf], folder: &Path, cancel: &AtomicBool, send: &dyn Fn
                 ok += 1;
                 send(Event::Log(Msg::Copied(file_name(file))));
             }
+            // Stopped by the user: not a failure.
+            Err(_) if cancel.load(Ordering::SeqCst) => {
+                send(Event::Log(Msg::CopyCancelled));
+                break;
+            }
             Err(message) => {
                 failed += 1;
                 send(Event::Log(message));

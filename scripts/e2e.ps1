@@ -84,17 +84,17 @@ $a = Sample "een $([char]0xE9).mp4" '640x360' 2
 $b = Sample 'twee.mp4' '360x640' 2
 $before = (Get-FileHash -LiteralPath $a).Hash
 $p = Launch @($a, $b)
-Find $p "Video's toevoegen..." | Out-Null
+Find $p "+ Video's toevoegen" | Out-Null
 Screenshot '1-nederlands'
 # Combining is on by default; turn it off for the first run.
-Click $p "Geselecteerde video's samenvoegen tot $([char]0xE9)$([char]0xE9)n filmpje"
-Click $p 'Start conversie'
+Click $p "Maak er $([char]0xE9)$([char]0xE9)n video van"
+Click $p 'Maak video'
 Find $p 'OK' 120 | Out-Null
 Screenshot '2-klaar'
 Click $p 'OK'
 Assert ((Outputs).Count -eq 2) 'two converted videos'
-Click $p "Geselecteerde video's samenvoegen tot $([char]0xE9)$([char]0xE9)n filmpje"
-Click $p 'Start conversie'
+Click $p "Maak er $([char]0xE9)$([char]0xE9)n video van"
+Click $p 'Maak video'
 Find $p 'OK' 120 | Out-Null
 Click $p 'OK'
 Assert ((Outputs).Count -eq 3) 'one combined video added'
@@ -106,7 +106,7 @@ Assert ((Get-FileHash -LiteralPath $a).Hash -eq $before) 'original unchanged'
 Assert ((TempFiles).Count -eq 0) 'temp folder empty'
 
 Write-Host '--- file dialogs'
-foreach ($pair in @(@("Video's toevoegen...", "Selecteer video's"), @('Bladeren...', "Kies de map waarin de omgezette video's worden opgeslagen"))) {
+foreach ($pair in @(@("+ Video's toevoegen", "Selecteer video's"), @('Wijzig', "Kies de map waarin de omgezette video's worden opgeslagen"))) {
     Click $p $pair[0]
     $dialog = Find $p $pair[1]
     Screenshot "dialog-$($pair[0].Substring(0,6))"
@@ -119,7 +119,7 @@ Write-Host '--- copy to a device (subst drive)'
 $device = New-Item -ItemType Directory -Force (Join-Path $work 'device\VIDEO')
 subst X: (Split-Path $device)
 try {
-    Click $p 'Kopieer naar Crystal Ball'
+    Click $p 'Zet op Crystal Ball'
     Click $p 'Ja'
     Find $p 'Ja' | Out-Null
     Screenshot '3-kopieren'
@@ -127,14 +127,14 @@ try {
     Find $p 'OK' 60 | Out-Null
     Click $p 'OK'
     Assert (@(Get-ChildItem -LiteralPath $device -Filter *.mp4).Count -eq 3) 'three videos on the device'
-    Click $p 'Kopieer naar Crystal Ball'
+    Click $p 'Zet op Crystal Ball'
     Click $p 'Ja'
     Find $p "Alle video's staan al op de kristallen bol. Er is niets gekopieerd." | Out-Null
     Click $p 'OK'
 } finally { subst X: /D }
 
 Write-Host '--- manual update check against GitHub'
-Click $p 'Controleren op updates'
+Click $p 'Zoek naar updates'
 $version = [regex]::Match((Split-Path $Installer -Leaf), '\d+\.\d+\.\d+').Value
 Find $p "Je gebruikt al de nieuwste versie ($version)." 40 | Out-Null
 Click $p 'OK'
@@ -143,7 +143,7 @@ Assert ($p.WaitForExit(10000)) 'closes normally when idle'
 
 Write-Host '--- English'
 $p = Launch @() @('--lang', 'en')
-Find $p 'Add videos...' | Out-Null
+Find $p '+ Add videos' | Out-Null
 Screenshot '4-english'
 $p.CloseMainWindow() | Out-Null
 $p.WaitForExit(10000) | Out-Null
@@ -152,7 +152,7 @@ Write-Host '--- close during a conversion'
 $long = Sample 'lang.mp4' '1920x1080' 180
 $count = (Outputs).Count
 $p = Launch @($long)
-Click $p 'Start conversie'
+Click $p 'Maak video'
 Start-Sleep -Seconds 2
 Assert (Get-Process ffmpeg -ErrorAction SilentlyContinue) 'ffmpeg is running'
 $p.CloseMainWindow() | Out-Null
@@ -171,7 +171,7 @@ Assert ((Outputs).Count -eq $count) 'no partial result in the output folder'
 
 Write-Host '--- application killed during a conversion'
 $p = Launch @($long)
-Click $p 'Start conversie'
+Click $p 'Maak video'
 Start-Sleep -Seconds 2
 Assert (Get-Process ffmpeg -ErrorAction SilentlyContinue) 'ffmpeg is running'
 Stop-Process -Id $p.Id -Force

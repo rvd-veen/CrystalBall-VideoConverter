@@ -8,7 +8,8 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
-use std::time::Duration;
+use chrono::Datelike;
+use std::time::{Duration, SystemTime};
 
 #[derive(Clone, Copy)]
 enum Pick {
@@ -118,6 +119,7 @@ pub enum Busy {
 }
 
 enum Worker {
+    Crashed,
     Convert(convert::Event),
     Copy(usb::Event),
     Checked(Result<update::Release, String>),
@@ -138,7 +140,11 @@ pub struct App {
     pub lang: Lang,
     folders: Folders,
     pub files: Vec<PathBuf>,
-    selected: Option<usize>,
+    dates: Vec<Option<SystemTime>>,
+    pub history: Vec<(PathBuf, SystemTime)>,
+    history_folder: String,
+    focused: bool,
+    pub details: bool,
     manual_order: bool,
     pub output: String,
     pub fill: bool,
@@ -162,12 +168,16 @@ impl App {
         let created = std::fs::create_dir_all(&folders.temp)
             .and_then(|_| std::fs::create_dir_all(&folders.output));
         convert::clean_temp(&folders.temp, Duration::from_secs(48 * 3600));
-        App {
+        let mut app = App {
             lang,
             output: folders.output.display().to_string(),
             folders,
             files: Vec::new(),
-            selected: None,
+            dates: Vec::new(),
+            history: Vec::new(),
+            history_folder: String::new(),
+            focused: true,
+            details: false,
             manual_order: false,
             fill: false,
             combine: true,
@@ -182,6 +192,31 @@ impl App {
             pick: None,
             sender,
             receiver,
+        };
+        app.refresh_history();
+        app
+    }
+
+    /// The videos that are still in the save folder, newest first.
+    pub fn refresh_history(&mut self) {
+        self.history_folder = self.output.clone();
+        self.history = usb::mp4_files(std::path::Path::new(self.output.trim())).into_iter()
+            .filter_map(|p| Some((p.clone(), std::fs::metadata(&p).ok()?.modified().ok()?)))
+            .collect();
+        self.history.sort_by_key(|(_, date)| std::cmp::Reverse(*date));
+    }
+
+    /// Keeps the dates shown next to the videos in step with the list.
+    fn list_changed(&mut self) {
+        self.dates = self.files.iter()
+            .map(|f| convert::recorded(f).or_else(|| std::fs::metadata(f).and_then(|m| m.modified()).ok()))
+            .collect();
+    }
+
+    fn open(&mut self, path: &std::path::Path) {
+        if let Err(e) = platform::shell_open(path) {
+            self.dialog = Some(Dialog::Info(Msg::History, Msg::OpenFailed(e.to_string())));
+            self.refresh_history();
         }
     }
 
@@ -195,9 +230,10 @@ impl App {
 
     pub fn add_files(&mut self, paths: impl IntoIterator<Item = PathBuf>) {
         let key = |p: &PathBuf| p.to_string_lossy().to_lowercase();
-        let mut added = 0;
+        let (mut added, mut skipped) = (0, 0);
         for path in paths {
             if !path.is_file() || !convert::is_video(&path) {
+                skipped += 1;
                 continue;
             }
             let path = std::path::absolute(&path).unwrap_or(path);
@@ -209,18 +245,25 @@ impl App {
         }
         if self.combine && !self.manual_order && added > 0 {
             convert::sort_oldest_first(&mut self.files);
-            self.selected = None;
         }
-        self.status = Msg::Added { total: self.files.len(), added };
+        self.list_changed();
+        self.status = if skipped > 0 { Msg::Skipped(skipped) } else { Msg::Added { total: self.files.len(), added } };
     }
 
-    pub fn move_selected(&mut self, down: bool) {
-        let Some(i) = self.selected else { return };
+    pub fn move_file(&mut self, i: usize, down: bool) {
         let j = if down { i + 1 } else { i.wrapping_sub(1) };
-        if j < self.files.len() {
+        if i < self.files.len() && j < self.files.len() {
             self.files.swap(i, j);
-            self.selected = Some(j);
             self.manual_order = true;
+            self.list_changed();
+        }
+    }
+
+    pub fn remove_file(&mut self, i: usize) {
+        if i < self.files.len() {
+            self.files.remove(i);
+            self.list_changed();
+            self.status = Msg::Added { total: self.files.len(), added: 0 };
         }
     }
 
@@ -228,7 +271,7 @@ impl App {
         if self.combine {
             self.manual_order = false;
             convert::sort_oldest_first(&mut self.files);
-            self.selected = None;
+            self.list_changed();
             self.status = Msg::CombineOn;
         }
     }
@@ -241,7 +284,9 @@ impl App {
                 let _ = sender.send(event);
                 ctx.request_repaint();
             };
-            work(&send, &cancel);
+            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&send, &cancel))).is_err() {
+                send(Worker::Crashed);
+            }
         });
     }
 
@@ -264,8 +309,10 @@ impl App {
         if std::fs::write(&probe, "test").and_then(|_| std::fs::remove_file(&probe)).is_err() {
             return self.info(Msg::NoWriteTitle, Msg::NoWrite(destination.display().to_string()));
         }
+        let missing: Vec<Msg> = self.files.iter().filter(|f| !f.is_file())
+            .map(|f| Msg::Missing(convert::file_name(f))).collect();
         self.files.retain(|f| f.is_file());
-        self.selected = None;
+        self.list_changed();
         if self.files.is_empty() {
             return self.info(Msg::NoSourcesTitle, Msg::NoSources);
         }
@@ -281,7 +328,8 @@ impl App {
         };
         self.busy = Busy::Converting;
         self.cancel.store(false, Ordering::SeqCst);
-        self.log.clear();
+        self.details = !missing.is_empty();
+        self.log = missing;
         self.progress = (0, job.sources.len() + usize::from(job.combine));
         self.spawn(ctx, move |send, cancel| {
             convert::process(&job, &tools, cancel, &|e| send(Worker::Convert(e)));
@@ -334,6 +382,7 @@ impl App {
     }
 
     fn start_copy(&mut self, ctx: &egui::Context, folder: PathBuf, files: Vec<PathBuf>) {
+        self.log.clear();
         self.busy = Busy::Copying;
         self.cancel.store(false, Ordering::SeqCst);
         self.progress = (0, files.len());
@@ -371,6 +420,12 @@ impl App {
     pub fn poll(&mut self, ctx: &egui::Context) {
         while let Ok(event) = self.receiver.try_recv() {
             match event {
+                Worker::Crashed => {
+                    self.busy = Busy::Idle;
+                    self.status = Msg::Unexpected;
+                    self.info(Msg::StoppedTitle, Msg::Unexpected);
+                    self.finish_close(ctx);
+                }
                 Worker::Convert(convert::Event::Status(m)) | Worker::Copy(usb::Event::Status(m)) => {
                     if !self.cancel.load(Ordering::SeqCst) {
                         self.status = m;
@@ -380,18 +435,22 @@ impl App {
                 Worker::Convert(convert::Event::Progress(p)) | Worker::Copy(usb::Event::Progress(p)) => self.progress.0 = p,
                 Worker::Convert(convert::Event::Finished { ok, failed, cancelled }) => {
                     self.busy = Busy::Idle;
+                    self.refresh_history();
+                    self.details |= failed > 0;
                     if cancelled {
                         self.status = Msg::CancelledStatus { ok, failed };
                         self.info(Msg::StoppedTitle, Msg::Stopped);
                     } else {
                         self.status = Msg::DoneStatus { ok, failed };
-                        self.info(Msg::DoneTitle, Msg::Done { ok, failed });
+                        let body = if failed > 0 { Msg::DoneWithErrors { ok, failed } } else { Msg::Done { ok } };
+                        self.info(Msg::DoneTitle, body);
                     }
                     self.finish_close(ctx);
                 }
                 Worker::Copy(usb::Event::Finished { ok, failed }) => {
                     self.busy = Busy::Idle;
                     self.status = Msg::CopyStatus { ok, failed };
+                    self.details |= failed > 0;
                     self.info(Msg::DoneTitle, Msg::CopyDone { ok, failed });
                     self.finish_close(ctx);
                 }
@@ -455,7 +514,28 @@ impl App {
     }
 
     fn button(&self, ui: &mut egui::Ui, enabled: bool, text: Msg) -> bool {
-        ui.add_enabled(enabled, egui::Button::new(self.t(text)).min_size(egui::vec2(130.0, 32.0))).clicked()
+        ui.add_enabled(enabled, egui::Button::new(self.t(text)).min_size(egui::vec2(120.0, 34.0))).clicked()
+    }
+
+    /// One of the two large buttons of step 3.
+    fn big_button(&self, ui: &mut egui::Ui, enabled: bool, text: Msg, primary: bool, width: f32) -> bool {
+        let mut label = egui::RichText::new(self.t(text)).size(17.0);
+        if primary {
+            label = label.color(egui::Color32::WHITE).strong();
+        }
+        let mut button = egui::Button::new(label).min_size(egui::vec2(width, 46.0));
+        if primary {
+            button = button.fill(BLUE);
+        }
+        ui.add_enabled(enabled, button).clicked()
+    }
+
+    fn date(&self, time: SystemTime) -> String {
+        const NL: [&str; 12] = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
+        const EN: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        let local: chrono::DateTime<chrono::Local> = time.into();
+        let months = if self.lang == Lang::Nl { NL } else { EN };
+        format!("{} {} {}", local.day(), months[local.month0() as usize], local.year())
     }
 
     fn pick_files(&mut self, frame: &eframe::Frame) {
@@ -478,115 +558,206 @@ impl App {
         dialog = dialog.set_directory(if current.is_dir() { current } else { self.folders.output.clone() });
         if let Some(folder) = dialog.pick_folder() {
             self.output = folder.display().to_string();
+            self.refresh_history();
         }
     }
 
     pub fn view(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        let idle = self.busy == Busy::Idle;
-        egui::CentralPanel::default().show(ui, |ui| {
+        // Files may have been removed or added outside the app.
+        let focused = ctx.input(|i| i.viewport().focused.unwrap_or(true));
+        if (focused && !self.focused) || self.history_folder != self.output {
+            self.refresh_history();
+        }
+        self.focused = focused;
+        let page = egui::Frame::NONE.fill(egui::Color32::from_rgb(244, 246, 250)).inner_margin(egui::Margin::same(16));
+        egui::CentralPanel::default().frame(page).show(ui, |ui| {
             egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                 if self.dialog.is_some() {
                     ui.disable();
                 }
-                ui.spacing_mut().item_spacing.y = 6.0;
+                ui.spacing_mut().item_spacing = egui::vec2(10.0, 8.0);
+                // Very wide windows keep the content readable in the middle.
+                let width = ui.available_width().min(960.0);
+                let margin = (ui.available_width() - width) / 2.0;
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new(self.t(Msg::Title)).size(20.0).strong());
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let name = |l| if l == Lang::En { "English" } else { "Nederlands" };
-                        let combo = egui::ComboBox::from_id_salt("language").selected_text(name(self.lang)).show_ui(ui, |ui| {
-                            for lang in [Lang::Nl, Lang::En] {
-                                ui.selectable_value(&mut self.lang, lang, name(lang));
-                            }
-                        });
-                        let label = ui.label(if self.lang == Lang::En { "Language" } else { "Taal" });
-                        combo.response.labelled_by(label.id);
-                    });
-                });
-                ui.label(self.t(Msg::Intro));
-                ui.add_space(4.0);
-                ui.label(self.t(Msg::Selected));
-                egui::Frame::group(ui.style()).show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    egui::ScrollArea::both().id_salt("files").min_scrolled_height(110.0).max_height(110.0).auto_shrink(false).show(ui, |ui| {
-                        for (i, file) in self.files.iter().enumerate() {
-                            let text = egui::Button::selectable(self.selected == Some(i), file.display().to_string())
-                                .wrap_mode(egui::TextWrapMode::Extend);
-                            if ui.add(text).clicked() {
-                                self.selected = Some(i);
-                            }
+                    ui.add_space(margin);
+                    ui.vertical(|ui| {
+                        ui.set_width(width);
+                        self.header(ui, &ctx);
+                        card(ui, |ui| self.step_videos(ui));
+                        card(ui, |ui| self.step_options(ui));
+                        card(ui, |ui| self.step_make(ui, &ctx));
+                        if !self.history.is_empty() {
+                            card(ui, |ui| self.history_list(ui));
                         }
-                    });
-                });
-                ui.label(egui::RichText::new(self.t(Msg::DropHint)).weak());
-                ui.horizontal(|ui| {
-                    if self.button(ui, idle, Msg::AddVideos) {
-                        self.pick = Some(Pick::Files);
-                    }
-                    if self.button(ui, idle, Msg::Clear) {
-                        self.files.clear();
-                        self.manual_order = false;
-                        self.selected = None;
-                        self.status = Msg::Cleared;
-                    }
-                    if self.button(ui, idle, Msg::Up) {
-                        self.move_selected(false);
-                    }
-                    if self.button(ui, idle, Msg::Down) {
-                        self.move_selected(true);
-                    }
-                });
-                ui.add_space(4.0);
-                let save_to = ui.label(self.t(Msg::SaveTo));
-                ui.horizontal(|ui| {
-                    let width = (ui.available_width() - 150.0).max(200.0);
-                    ui.add_enabled(idle, egui::TextEdit::singleline(&mut self.output).desired_width(width))
-                        .labelled_by(save_to.id);
-                    if self.button(ui, idle, Msg::Browse) {
-                        self.pick = Some(Pick::Output);
-                    }
-                });
-                ui.add_space(4.0);
-                ui.label(self.t(Msg::FitQuestion));
-                ui.add_enabled_ui(idle, |ui| {
-                    let (fit, fill, combine) = (self.t(Msg::Fit), self.t(Msg::Fill), self.t(Msg::Combine));
-                    ui.radio_value(&mut self.fill, false, fit);
-                    ui.radio_value(&mut self.fill, true, fill);
-                    if ui.checkbox(&mut self.combine, combine).changed() {
-                        self.set_combine();
-                    }
-                });
-                ui.label(egui::RichText::new(self.t(Msg::OrderHint)).weak());
-                ui.add_space(4.0);
-                ui.horizontal_wrapped(|ui| {
-                    if self.button(ui, idle, Msg::Start) {
-                        self.start(&ctx);
-                    }
-                    if self.button(ui, idle, Msg::Copy) {
-                        self.prepare_copy();
-                    }
-                    let stoppable = self.busy == Busy::Converting && !self.cancel.load(Ordering::SeqCst);
-                    if self.button(ui, stoppable, Msg::Stop) {
-                        self.stop();
-                    }
-                    if self.button(ui, idle, Msg::CheckUpdates) {
-                        self.check_updates(&ctx);
-                    }
-                });
-                let fraction = if self.progress.1 == 0 { 0.0 } else { self.progress.0 as f32 / self.progress.1 as f32 };
-                ui.add(egui::ProgressBar::new(fraction));
-                ui.label(self.t(self.status.clone()));
-                egui::Frame::group(ui.style()).show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    egui::ScrollArea::vertical().id_salt("log").min_scrolled_height(120.0).max_height(120.0).auto_shrink(false).stick_to_bottom(true).show(ui, |ui| {
-                        for line in &self.log {
-                            ui.label(line.text(self.lang));
-                        }
+                        self.details_list(ui);
                     });
                 });
             });
         });
         self.show_dialog(&ctx);
+    }
+
+    fn header(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let narrow = ui.available_width() < 700.0;
+        let title = egui::Label::new(egui::RichText::new(self.t(Msg::Title)).size(22.0).strong()).wrap();
+        let controls = |app: &mut App, ui: &mut egui::Ui| {
+            let name = |l| if l == Lang::En { "English" } else { "Nederlands" };
+            let label = app.t(Msg::Language);
+            let combo = egui::ComboBox::from_id_salt("language").selected_text(name(app.lang)).show_ui(ui, |ui| {
+                for lang in [Lang::Nl, Lang::En] {
+                    ui.selectable_value(&mut app.lang, lang, name(lang));
+                }
+            });
+            combo.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &label));
+            if ui.add_enabled(app.busy == Busy::Idle, egui::Button::new(app.t(Msg::CheckUpdates))).clicked() {
+                app.check_updates(ctx);
+            }
+        };
+        if narrow {
+            ui.add(title);
+            ui.horizontal_wrapped(|ui| controls(self, ui));
+        } else {
+            ui.horizontal(|ui| {
+                ui.add(title);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| controls(self, ui));
+            });
+        }
+    }
+
+    fn step_videos(&mut self, ui: &mut egui::Ui) {
+        let idle = self.busy == Busy::Idle;
+        let title = self.t(Msg::Step1);
+        section_header(ui, title, |ui| {
+            if self.button(ui, idle, Msg::AddVideos) {
+                self.pick = Some(Pick::Files);
+            }
+            if !self.files.is_empty() && self.button(ui, idle, Msg::Clear) {
+                self.files.clear();
+                self.list_changed();
+                self.manual_order = false;
+                self.status = Msg::Cleared;
+            }
+        });
+        let mut remove = None;
+        let mut swap = None;
+        let count = self.files.len();
+        egui::ScrollArea::vertical().id_salt("files").min_scrolled_height(210.0).max_height(210.0).show(ui, |ui| {
+            for (i, file) in self.files.iter().enumerate() {
+                row(ui, i, |ui| {
+                    if ui.add_enabled(idle, egui::Button::new("×")).on_hover_text(self.t(Msg::Remove)).clicked() {
+                        remove = Some(i);
+                    }
+                    if arrow(ui, idle && i + 1 < count, true, self.t(Msg::Later)) {
+                        swap = Some((i, true));
+                    }
+                    if arrow(ui, idle && i > 0, false, self.t(Msg::Earlier)) {
+                        swap = Some((i, false));
+                    }
+                    if let Some(Some(date)) = self.dates.get(i) {
+                        ui.label(egui::RichText::new(self.date(*date)).color(GREY));
+                    }
+                }, convert::file_name(file), file.display().to_string());
+            }
+        });
+        if let Some(i) = remove {
+            self.remove_file(i);
+        }
+        if let Some((i, down)) = swap {
+            self.move_file(i, down);
+        }
+        let hint = if self.combine { Msg::DropHintOrder } else { Msg::DropHint };
+        ui.add(egui::Label::new(egui::RichText::new(self.t(hint)).color(GREY)).wrap());
+    }
+
+    fn step_options(&mut self, ui: &mut egui::Ui) {
+        let idle = self.busy == Busy::Idle;
+        heading(ui, self.t(Msg::Step2));
+        ui.add_enabled_ui(idle, |ui| {
+            let (fit, fill, combine) = (self.t(Msg::Fit), self.t(Msg::Fill), self.t(Msg::Combine));
+            ui.horizontal_wrapped(|ui| {
+                ui.radio_value(&mut self.fill, false, fit);
+                ui.add_space(12.0);
+                ui.radio_value(&mut self.fill, true, fill);
+            });
+            if ui.checkbox(&mut self.combine, combine).changed() {
+                self.set_combine();
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label(egui::RichText::new(self.t(Msg::SaveTo)).color(GREY));
+            ui.add(egui::Label::new(egui::RichText::new(&self.output).color(GREY)).wrap());
+            if ui.add_enabled(idle, egui::Button::new(self.t(Msg::Change))).clicked() {
+                self.pick = Some(Pick::Output);
+            }
+        });
+    }
+
+    fn step_make(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let idle = self.busy == Busy::Idle;
+        heading(ui, self.t(Msg::Step3));
+        let available = ui.available_width();
+        let width = if available < 520.0 { available } else { (available - 10.0) / 2.0 };
+        ui.horizontal_wrapped(|ui| {
+            if self.big_button(ui, idle, Msg::Start, true, width) {
+                self.start(ctx);
+            }
+            if self.big_button(ui, idle, Msg::Copy, false, width) {
+                self.prepare_copy();
+            }
+        });
+        if matches!(self.busy, Busy::Converting | Busy::Copying) {
+            let fraction = if self.progress.1 == 0 { 0.0 } else { self.progress.0 as f32 / self.progress.1 as f32 };
+            ui.add(egui::ProgressBar::new(fraction));
+            if self.button(ui, !self.cancel.load(Ordering::SeqCst), Msg::Stop) {
+                self.stop();
+            }
+        }
+        ui.add(egui::Label::new(self.t(self.status.clone())).wrap());
+    }
+
+    fn history_list(&mut self, ui: &mut egui::Ui) {
+        let folder = PathBuf::from(self.output.trim());
+        let mut open = None;
+        let title = self.t(Msg::History);
+        section_header(ui, title, |ui| {
+            if self.button(ui, true, Msg::OpenFolder) {
+                open = Some(folder.clone());
+            }
+        });
+        ui.add(egui::Label::new(egui::RichText::new(self.t(Msg::HistoryHint)).color(GREY)).wrap());
+        egui::ScrollArea::vertical().id_salt("history").min_scrolled_height(180.0).max_height(180.0).show(ui, |ui| {
+            for (i, (file, date)) in self.history.iter().enumerate() {
+                row(ui, i, |ui| {
+                    if ui.button(self.t(Msg::Play)).clicked() {
+                        open = Some(file.clone());
+                    }
+                    ui.label(egui::RichText::new(self.date(*date)).color(GREY));
+                }, convert::file_name(file), file.display().to_string());
+            }
+        });
+        if let Some(path) = open {
+            self.open(&path);
+        }
+    }
+
+    fn details_list(&mut self, ui: &mut egui::Ui) {
+        let label = self.t(Msg::Details);
+        ui.toggle_value(&mut self.details, label);
+        if !self.details {
+            return;
+        }
+        card(ui, |ui| {
+            if self.log.is_empty() {
+                ui.label(self.t(Msg::DetailsEmpty));
+            }
+            egui::ScrollArea::vertical().id_salt("log").min_scrolled_height(160.0).max_height(160.0).stick_to_bottom(true).show(ui, |ui| {
+                for line in &self.log {
+                    ui.add(egui::Label::new(line.text(self.lang)).wrap());
+                }
+            });
+        });
     }
 
     fn show_dialog(&mut self, ctx: &egui::Context) {
@@ -605,7 +776,7 @@ impl App {
         };
         let mut answer = None;
         egui::Modal::new(egui::Id::unique("dialog")).show(ctx, |ui| {
-            ui.set_width(440.0);
+            ui.set_width((ctx.content_rect().width() - 60.0).min(440.0));
             ui.heading(title.text(lang));
             ui.add_space(6.0);
             ui.label(body.text(lang));
@@ -651,6 +822,58 @@ impl App {
             },
         }
     }
+}
+
+const BLUE: egui::Color32 = egui::Color32::from_rgb(36, 80, 184);
+const GREY: egui::Color32 = egui::Color32::from_rgb(82, 91, 107);
+
+fn card(ui: &mut egui::Ui, content: impl FnOnce(&mut egui::Ui)) {
+    egui::Frame::NONE.fill(egui::Color32::WHITE).corner_radius(12).inner_margin(egui::Margin::symmetric(16, 12)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        content(ui);
+    });
+}
+
+fn heading(ui: &mut egui::Ui, text: String) {
+    ui.label(egui::RichText::new(text).size(17.0).strong());
+}
+
+/// A section title with its buttons to the right, or below it in a narrow window.
+fn section_header(ui: &mut egui::Ui, title: String, buttons: impl FnOnce(&mut egui::Ui)) {
+    if ui.available_width() < 560.0 {
+        heading(ui, title);
+        ui.horizontal_wrapped(buttons);
+    } else {
+        ui.horizontal(|ui| {
+            heading(ui, title);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), buttons);
+        });
+    }
+}
+
+/// A button with a drawn arrow, so that it does not depend on the installed fonts.
+fn arrow(ui: &mut egui::Ui, enabled: bool, down: bool, name: String) -> bool {
+    let response = ui.add_enabled(enabled, egui::Button::new("").min_size(egui::vec2(24.0, 22.0)));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &name));
+    let color = if enabled { ui.visuals().text_color() } else { ui.visuals().weak_text_color() };
+    let (c, d) = (response.rect.center(), if down { 1.0 } else { -1.0 });
+    let points = vec![c + egui::vec2(-5.0, -3.0 * d), c + egui::vec2(5.0, -3.0 * d), c + egui::vec2(0.0, 4.0 * d)];
+    ui.painter().add(egui::Shape::convex_polygon(points, color, egui::Stroke::NONE));
+    response.on_hover_text(name).clicked()
+}
+
+/// A list line: the name on the left (shortened when needed), `right` added from the right edge.
+fn row(ui: &mut egui::Ui, index: usize, right: impl FnOnce(&mut egui::Ui), name: String, full: String) {
+    let fill = if index.is_multiple_of(2) { egui::Color32::from_rgb(238, 242, 251) } else { egui::Color32::WHITE };
+    egui::Frame::NONE.fill(fill).corner_radius(6).inner_margin(egui::Margin::symmetric(8, 3)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 26.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            right(ui);
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.add(egui::Label::new(name).truncate()).on_hover_text(full);
+            });
+        });
+    });
 }
 
 impl eframe::App for App {

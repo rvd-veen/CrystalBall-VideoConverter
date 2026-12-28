@@ -280,6 +280,22 @@ fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dy
     Ok(target)
 }
 
+/// Replaces the common technical messages of FFmpeg and Windows by a readable one.
+pub fn explain(message: Msg) -> Msg {
+    let Msg::Raw(text) = &message else { return message };
+    let text = text.to_lowercase();
+    let has = |needle: &str| text.contains(needle);
+    if has("no space left") || has("os error 112") {
+        Msg::DiskFull
+    } else if has("invalid data found") || has("moov atom not found") {
+        Msg::Damaged
+    } else if has("permission denied") || has("os error 5)") {
+        Msg::NoAccess
+    } else {
+        message
+    }
+}
+
 /// Converts all sources. Blocks; run it on a worker thread.
 pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Event)) {
     let (mut ok, mut failed) = (0, 0);
@@ -300,7 +316,7 @@ pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Even
             }
             Err(Failure::Message(e)) => {
                 failed = 1;
-                send(Event::Log(Msg::CombineError(Box::new(e))));
+                send(Event::Log(Msg::CombineError(Box::new(explain(e)))));
             }
             Err(Failure::Cancelled) => {}
         }
@@ -325,6 +341,7 @@ pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Even
                     Err(e) => {
                         failed += 1;
                         send(Event::Log(Msg::SaveError(e.to_string())));
+                        send(Event::Log(explain(Msg::Raw(e.to_string()))));
                     }
                 },
                 Err(Failure::Cancelled) => {
@@ -334,10 +351,10 @@ pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Even
                 other => {
                     failed += 1;
                     let error = match other {
-                        Err(Failure::Message(e)) => e.text(crate::i18n::Lang::En),
-                        _ => "FFmpeg".into(),
+                        Err(Failure::Message(e)) => explain(e),
+                        _ => Msg::Damaged,
                     };
-                    send(Event::Log(Msg::ItemError { name, error }));
+                    send(Event::Log(Msg::ItemError { name, error: Box::new(error) }));
                 }
             }
             let _ = std::fs::remove_file(&partial);

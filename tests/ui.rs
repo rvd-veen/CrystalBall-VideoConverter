@@ -26,8 +26,8 @@ fn harness(app: App) -> Harness<'static, App> {
 fn every_control_is_shown_in_both_languages() {
     for lang in [Lang::Nl, Lang::En] {
         let h = harness(app(lang).0);
-        for msg in [Msg::Title, Msg::Intro, Msg::Selected, Msg::AddVideos, Msg::Clear, Msg::Up, Msg::Down, Msg::Browse,
-            Msg::Fit, Msg::Fill, Msg::Combine, Msg::Start, Msg::Copy, Msg::Stop, Msg::CheckUpdates, Msg::Ready] {
+        for msg in [Msg::Title, Msg::Step1, Msg::Step2, Msg::Step3, Msg::AddVideos, Msg::Change,
+            Msg::Fit, Msg::Fill, Msg::Combine, Msg::Start, Msg::Copy, Msg::CheckUpdates, Msg::Details, Msg::Ready] {
             h.get_by_label(&msg.text(lang));
         }
     }
@@ -36,9 +36,9 @@ fn every_control_is_shown_in_both_languages() {
 #[test]
 fn start_without_videos_explains_why() {
     let mut h = harness(app(Lang::En).0);
-    h.get_by_label("Start conversion").click();
+    h.get_by_label("Make video").click();
     h.run();
-    h.get_by_label("Add one or more videos first.");
+    h.get_by_label("First add a video in step 1.");
     h.get_by_label("OK").click();
     h.run();
     assert!(h.state().dialog.is_none());
@@ -56,9 +56,8 @@ fn only_video_files_are_added_once_and_can_be_reordered() {
     a.add_files(names.clone());
     assert_eq!(a.files, vec![names[0].clone(), names[1].clone()]);
     let mut h = harness(a);
-    h.get_by_label(&names[1].display().to_string()).click();
-    h.run();
-    h.get_by_label("Omhoog").click();
+    // The second row's "earlier" button.
+    h.get_all_by_label("Eerder afspelen").nth(1).unwrap().click();
     h.run();
     assert_eq!(h.state().files, vec![names[1].clone(), names[0].clone()]);
 }
@@ -89,4 +88,35 @@ fn two_devices_require_a_choice_before_copying() {
     }
     assert!(dir.join("second/VIDEO/clip.mp4").is_file());
     assert!(!dir.join("first/VIDEO/clip.mp4").exists());
+}
+
+#[test]
+fn earlier_videos_are_listed_only_while_they_exist() {
+    let (mut a, dir) = app(Lang::En);
+    let video = dir.join("out").join("made.mp4");
+    std::fs::write(&video, "x").unwrap();
+    a.refresh_history();
+    assert_eq!(a.history.len(), 1);
+    let h = harness(a);
+    h.get_by_label("Made earlier");
+    h.get_by_label("Play");
+    drop(h);
+    let (mut b, dir) = app(Lang::En);
+    assert!(b.history.is_empty());
+    b.output = dir.join("nowhere").display().to_string();
+    b.refresh_history();
+    assert!(b.history.is_empty());
+}
+
+#[test]
+fn skipped_and_removed_files_are_handled() {
+    let (mut a, dir) = app(Lang::En);
+    let (video, text) = (dir.join("a.mp4"), dir.join("b.txt"));
+    std::fs::write(&video, "x").unwrap();
+    std::fs::write(&text, "x").unwrap();
+    a.add_files([video, text]);
+    assert_eq!(a.status, Msg::Skipped(1));
+    a.remove_file(0);
+    a.remove_file(5);
+    assert!(a.files.is_empty());
 }
