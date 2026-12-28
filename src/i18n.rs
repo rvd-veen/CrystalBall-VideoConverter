@@ -35,7 +35,7 @@ pub enum Msg {
     DoneStatus { ok: usize, failed: usize },
     DoneTitle, Done { ok: usize },
     OutputMissing, NoMp4Title, NoMp4(String), UsbTitle, UsbError(String),
-    NoDeviceTitle, NoDevice, ConnectHint, BusyHint, SavingHint, DeviceFoundTitle, DeviceFound { label: String, folder: String },
+    NoDeviceTitle, NoDevice, UseGpu, GpuHint, Stalled, GpuShort, GpuOff, GpuUnavailable(String), GpuFallback { name: String, reason: Box<Msg> }, ConnectHint, BusyHint, SavingHint, DeviceFoundTitle, DeviceFound { label: String, folder: String },
     PickTitle, Pick, Continue, Cancel, Yes, No, Close,
     AllPresentTitle, AllPresent, UnavailableTitle, Unavailable,
     NoSpaceTitle, NoSpace { need: u64, free: u64 },
@@ -222,6 +222,16 @@ impl Msg {
             NoMp4(d) => t!("Er staan nog geen MP4-video's in:\n{d}", "There are no MP4 videos in:\n{d}"),
             UsbTitle => t!("USB-detectie", "USB detection"),
             UsbError(e) => t!("De aangesloten apparaten konden niet worden gecontroleerd: {e}", "Connected devices could not be checked: {e}"),
+            UseGpu => t!("Videokaart gebruiken", "Use the graphics card"),
+            GpuHint => t!("Sneller inlezen van video's. Lukt dat niet, dan neemt de processor het over.", "Reads videos faster. If that fails, the processor takes over."),
+            Stalled => t!("geen voortgang meer", "no more progress"),
+            GpuShort => t!("de video was onvolledig", "the video was incomplete"),
+            GpuOff => t!("De videokaart lukte drie keer achter elkaar niet. De rest gaat via de processor.", "The graphics card failed three times in a row. The processor does the rest."),
+            GpuUnavailable(name) => t!("'{name}': de videokaart was niet te gebruiken, de processor heeft het gedaan.", "'{name}': the graphics card could not be used, the processor did it."),
+            GpuFallback { name, reason } => {
+                let reason = reason.text(lang);
+                t!("'{name}': de processor heeft het overgenomen van de videokaart ({reason}).", "'{name}': the processor took over from the graphics card ({reason}).")
+            }
             ConnectHint => t!("'Zet op apparaat' is grijs: er is geen apparaat met een map VIDEO gevonden. Sluit het aan met USB.", "'Put on device' is greyed out: no device with a VIDEO folder was found. Connect it by USB."),
             BusyHint => t!("Lijst, instellingen en andere knoppen zijn grijs zolang de app bezig is.", "The list, settings and other buttons are greyed out while the app is busy."),
             SavingHint => t!("Alle bestanden zijn al klaar; de video wordt nu opgeslagen.", "All files are done; the video is being saved now."),

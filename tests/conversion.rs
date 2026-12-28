@@ -51,7 +51,7 @@ fn files(dir: &Path) -> Vec<PathBuf> {
 fn job(dir: &Path, sources: Vec<PathBuf>, fill: bool, combine: bool) -> Job {
     let destination = dir.join("out");
     std::fs::create_dir_all(&destination).unwrap();
-    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None, output: Output::BALL, control: Default::default() }
+    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None, output: Output::BALL, control: Default::default(), gpu: true }
 }
 
 /// `rate` is empty for combined files: at each joint one frame lasts a few milliseconds longer
@@ -341,6 +341,7 @@ fn a_broken_file_can_be_skipped_or_stops_the_combined_video() {
             music: None,
             output: convert::Output::BALL,
             control: Default::default(),
+            gpu: true,
         };
         let mut asked = Vec::new();
         let events = Mutex::new(Vec::new());
@@ -413,4 +414,25 @@ fn a_running_ffmpeg_can_be_suspended_and_resumed() {
     assert!(child.try_wait().unwrap().is_none(), "a suspended process does not finish");
     assert!(crystalball_videoconverter::platform::set_paused(&child, false));
     assert!(child.wait().unwrap().success());
+}
+
+#[test]
+fn a_video_that_came_out_too_short_is_noticed() {
+    assert!(convert::complete(Some(100.0), Some(99.0)));
+    assert!(!convert::complete(Some(100.0), Some(90.0)));
+    assert!(!convert::complete(Some(3.0), Some(1.0)));
+    assert!(!convert::complete(Some(3.0), None));
+    assert!(convert::complete(None, Some(1.0)));
+}
+
+#[test]
+fn ffmpeg_without_progress_is_stopped() {
+    let os = |a: &[&str]| a.iter().map(std::ffi::OsString::from).collect::<Vec<_>>();
+    // One frame every twenty seconds: nothing happens for longer than the limit.
+    let slow = os(&["-loglevel", "error", "-re", "-f", "lavfi", "-i", "testsrc=rate=1/20:duration=60", "-f", "null", "-"]);
+    let started = Instant::now();
+    assert!(convert::run_with_limit(&exe("ffmpeg"), &slow, Duration::from_secs(3)).is_err());
+    assert!(started.elapsed() < Duration::from_secs(15));
+    let normal = os(&["-loglevel", "error", "-re", "-f", "lavfi", "-i", "testsrc=rate=10:duration=5", "-f", "null", "-"]);
+    assert!(convert::run_with_limit(&exe("ffmpeg"), &normal, Duration::from_secs(3)).is_ok());
 }

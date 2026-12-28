@@ -3,13 +3,13 @@
 use crate::i18n::Msg;
 use crate::{photo, platform};
 use std::ffi::OsString;
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 pub const EXTENSIONS: [&str; 8] = ["mp4", "mov", "avi", "mkv", "wmv", "webm", "m4v", "3gp"];
 pub const PHOTO_EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "png", "bmp", "webp"];
@@ -124,6 +124,8 @@ pub struct Job {
     pub music: Option<Music>,
     pub output: Output,
     pub control: Control,
+    /// Let the graphics card read the videos (Windows only).
+    pub gpu: bool,
 }
 
 /// What to do with a file that cannot be converted while making one video.
@@ -298,11 +300,21 @@ fn os(items: &[&str]) -> Vec<OsString> {
 
 /// Runs FFmpeg and kills it when cancellation is requested.
 fn run(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool, pause: &AtomicBool) -> Result<(), Failure> {
+    execute(ffmpeg, args, cancel, pause, None).map(|_| ())
+}
+
+/// Like `run`, and returns what FFmpeg reported. With `stall`, FFmpeg is stopped when it
+/// makes no progress for that long; pauses do not count.
+fn execute(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool, pause: &AtomicBool, stall: Option<Duration>) -> Result<String, Failure> {
     if cancel.load(Ordering::SeqCst) {
         return Err(Failure::Cancelled);
     }
     let mut command = Command::new(ffmpeg);
-    command.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
+    if stall.is_some() {
+        command.args(["-nostats", "-progress", "pipe:1"]);
+    }
+    command.args(args).stdin(Stdio::null()).stderr(Stdio::piped())
+        .stdout(if stall.is_some() { Stdio::piped() } else { Stdio::null() });
     platform::hide_console(&mut command);
     let mut child = command.spawn().map_err(|e| raw(format!("FFmpeg: {e}")))?;
     platform::kill_with_parent(&child);
@@ -312,6 +324,22 @@ fn run(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool, pause: &AtomicBool
         let _ = stderr.read_to_end(&mut buffer);
         String::from_utf8_lossy(&buffer).into_owned()
     });
+    // Each change of the number of frames or the position counts as progress.
+    let beats = Arc::new(AtomicU64::new(0));
+    if let Some(out) = child.stdout.take() {
+        let beats = beats.clone();
+        std::thread::spawn(move || {
+            let mut last = (String::new(), String::new());
+            for line in BufReader::new(out).lines().map_while(Result::ok) {
+                let slot = if line.starts_with("frame=") { &mut last.0 } else if line.starts_with("out_time_us=") { &mut last.1 } else { continue };
+                if *slot != line {
+                    *slot = line;
+                    beats.fetch_add(1, Ordering::Relaxed);
+                }
+            }
+        });
+    }
+    let (mut seen, mut since) = (0, Instant::now());
     let mut paused = false;
     let status = loop {
         let wanted = pause.load(Ordering::SeqCst);
@@ -325,7 +353,17 @@ fn run(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool, pause: &AtomicBool
         }
         match child.try_wait() {
             Ok(Some(status)) => break Some(status),
-            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+            Ok(None) => {
+                let now = beats.load(Ordering::Relaxed);
+                if now != seen || paused {
+                    (seen, since) = (now, Instant::now());
+                } else if stall.is_some_and(|limit| since.elapsed() > limit) {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(Failure::Message(Msg::Stalled));
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
             Err(e) => {
                 let _ = child.kill();
                 return Err(raw(e));
@@ -335,7 +373,7 @@ fn run(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool, pause: &AtomicBool
     let errors = reader.join().unwrap_or_default();
     match status {
         _ if cancel.load(Ordering::SeqCst) => Err(Failure::Cancelled),
-        Some(s) if s.success() => Ok(()),
+        Some(s) if s.success() => Ok(errors),
         _ => Err(raw(errors.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("FFmpeg error").trim())),
     }
 }
@@ -348,16 +386,67 @@ pub fn gpu_decode(args: &[OsString]) -> Vec<OsString> {
     args
 }
 
-/// Converts a video. On Windows the graphics card reads it when it can; otherwise,
-/// or when that fails, the processor does everything.
-fn run_video(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool, pause: &AtomicBool) -> Result<(), Failure> {
-    if cfg!(windows) {
-        match run(ffmpeg, &gpu_decode(args), cancel, pause) {
-            Err(Failure::Message(_)) => {}
-            done => return done,
-        }
+/// How long the graphics card may make no progress before the processor takes over.
+const STALL: Duration = Duration::from_secs(60);
+
+/// Whether a converted video is as long as its source. Without both lengths there is nothing to compare.
+pub fn complete(source: Option<f64>, made: Option<f64>) -> bool {
+    match (source, made) {
+        (Some(source), Some(made)) => made >= source - (source * 0.02).max(1.0),
+        (Some(_), None) => false,
+        _ => true,
     }
-    run(ffmpeg, args, cancel, pause)
+}
+
+/// Stops the process when it makes no progress; for the tests of the watchdog.
+pub fn run_with_limit(ffmpeg: &Path, args: &[OsString], limit: Duration) -> Result<(), Msg> {
+    let never = AtomicBool::new(false);
+    match execute(ffmpeg, args, &never, &never, Some(limit)) {
+        Ok(_) => Ok(()),
+        Err(Failure::Message(m)) => Err(m),
+        Err(Failure::Cancelled) => Ok(()),
+    }
+}
+
+/// Use of the graphics card during one job.
+struct Gpu {
+    on: bool,
+    failed_in_a_row: u32,
+}
+
+impl Gpu {
+    /// Reads the video with the graphics card when allowed; the processor takes over when that
+    /// fails, hangs or gives a video that is too short.
+    #[allow(clippy::too_many_arguments)]
+    fn convert(&mut self, tools: &Tools, args: &[OsString], source: &Path, target: &Path,
+        cancel: &AtomicBool, pause: &AtomicBool, send: &dyn Fn(Event)) -> Result<(), Failure> {
+        if !self.on {
+            return run(&tools.ffmpeg, args, cancel, pause);
+        }
+        let name = file_name(source);
+        let problem = match execute(&tools.ffmpeg, &gpu_decode(args), cancel, pause, Some(STALL)) {
+            Err(Failure::Cancelled) => return Err(Failure::Cancelled),
+            Err(Failure::Message(e)) => e,
+            Ok(report) if has_content(target) && complete(length(tools, source), length(tools, target)) => {
+                self.failed_in_a_row = 0;
+                // FFmpeg itself goes back to the processor when the card cannot start.
+                if report.contains("hwaccel") || report.contains("Device creation failed") {
+                    send(Event::Log(Msg::GpuUnavailable(name)));
+                }
+                return Ok(());
+            }
+            Ok(_) => Msg::GpuShort,
+        };
+        run(&tools.ffmpeg, args, cancel, pause)?;
+        // Only now it is clear that the card was the problem, not the file.
+        send(Event::Log(Msg::GpuFallback { name, reason: Box::new(problem) }));
+        self.failed_in_a_row += 1;
+        if self.failed_in_a_row == 3 {
+            self.on = false;
+            send(Event::Log(Msg::GpuOff));
+        }
+        Ok(())
+    }
 }
 
 fn has_content(path: &Path) -> bool {
@@ -519,7 +608,7 @@ fn ask(name: String, reason: Msg, cancel: &AtomicBool, send: &dyn Fn(Event)) -> 
 }
 
 /// Returns the video, the sources that are in it and how many were not reached.
-fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dyn Fn(Event)) -> Result<(PathBuf, Vec<String>, usize), Failure> {
+fn combine(job: &Job, tools: &Tools, work: &Path, gpu: &mut Gpu, cancel: &AtomicBool, send: &dyn Fn(Event)) -> Result<(PathBuf, Vec<String>, usize), Failure> {
     let fail = |e: std::io::Error| raw(e);
     std::fs::create_dir_all(work).map_err(fail)?;
     let mut list = String::new();
@@ -542,7 +631,7 @@ fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dy
         let result = if is_photo(source) {
             run(&tools.ffmpeg, &args, cancel, &job.control.pause)
         } else {
-            run_video(&tools.ffmpeg, &args, cancel, &job.control.pause)
+            gpu.convert(tools, &args, source, &segment, cancel, &job.control.pause, send)
         };
         let problem = match result {
             Err(Failure::Cancelled) => return Err(Failure::Cancelled),
@@ -611,10 +700,11 @@ pub fn explain(message: Msg) -> Msg {
 /// Converts all sources. Blocks; run it on a worker thread.
 pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Event)) {
     let (mut ok, mut failed) = (0, 0);
+    let mut gpu = Gpu { on: job.gpu && cfg!(windows), failed_in_a_row: 0 };
     let _ = std::fs::create_dir_all(&job.temp);
     if job.combine {
         let work = job.temp.join(random_id());
-        let result = combine(job, tools, &work, cancel, send);
+        let result = combine(job, tools, &work, &mut gpu, cancel, send);
         let _ = std::fs::remove_dir_all(&work);
         match result {
             Ok((target, used, left)) => {
@@ -659,7 +749,7 @@ pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Even
             let converted = if is_photo(source) {
                 run(&tools.ffmpeg, &args, cancel, &job.control.pause)
             } else {
-                run_video(&tools.ffmpeg, &args, cancel, &job.control.pause)
+                gpu.convert(tools, &args, source, &partial, cancel, &job.control.pause, send)
             };
             let result = converted.and_then(|()| {
                 if has_content(&partial) { add_music(job, tools, &partial, cancel) } else { Ok(()) }

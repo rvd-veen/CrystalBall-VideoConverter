@@ -179,6 +179,8 @@ pub struct App {
     progress: (usize, usize),
     control: convert::Control,
     device: bool,
+    /// Let the graphics card read the videos.
+    pub gpu: bool,
     watching: bool,
     clock: Clock,
     cancel: Arc<AtomicBool>,
@@ -226,6 +228,7 @@ impl App {
             control: Default::default(),
             clock: Clock::new(),
             device: false,
+            gpu: true,
             watching: false,
             cancel: Arc::new(AtomicBool::new(false)),
             close_after: false,
@@ -484,6 +487,7 @@ impl App {
             output: self.format,
             seconds: self.files.iter().map(|f| self.seconds(f)).collect(),
             control: Default::default(),
+            gpu: self.gpu,
         };
         self.control = job.control.clone();
         self.clock = Clock::new();
@@ -1191,6 +1195,9 @@ impl App {
                     self.pick = Some(Pick::Output);
                 }
             });
+            let (label, hint) = (self.t(Msg::UseGpu), self.t(Msg::GpuHint));
+            ui.add_enabled(idle, egui::Checkbox::new(&mut self.gpu, label)).on_hover_text(&hint);
+            ui.add(egui::Label::new(egui::RichText::new(hint).size(11.0).color(GREY)).wrap());
         }
         self.format_options(ui, idle);
     }
