@@ -133,7 +133,8 @@ try {
 
 Write-Host '--- manual update check against GitHub'
 Click $p 'Controleren op updates'
-Find $p 'Je gebruikt al de nieuwste versie (2.0.0).' 40 | Out-Null
+$version = [regex]::Match((Split-Path $Installer -Leaf), '\d+\.\d+\.\d+').Value
+Find $p "Je gebruikt al de nieuwste versie ($version)." 40 | Out-Null
 Click $p 'OK'
 $p.CloseMainWindow() | Out-Null
 Assert ($p.WaitForExit(10000)) 'closes normally when idle'
