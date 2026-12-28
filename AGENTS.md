@@ -6,14 +6,11 @@ This file is the project handoff for maintainers, coding assistants, and other A
 
 - Repository: https://github.com/rvd-veen/CrystalBall-VideoConverter
 - Product: Windows desktop utility for preparing videos for the 4GB Crystal Ball device.
-- Main implementation: `CrystalBall-VideoConverter.ps1` (Windows PowerShell 5.1 + Windows Forms).
-- Launcher: `installer/CrystalBall-Launcher.vbs` (starts PowerShell without leaving a console window visible).
+- Implementation (2.x): Rust with an egui/eframe window, in `src/`. A native `CrystalBall-VideoConverter.exe`.
 - Installer: `installer/CrystalBall-VideoConverter.iss` (Inno Setup).
 - CI/release workflow: `.github/workflows/windows-release.yml`.
-- Assets: `assets/CrystalBall.ico`.
-- Current source/installer version at the time this guide was written: **1.0.8**. Always verify the current version from the source and workflow before editing; do not assume this document stays current.
-
-This is a PowerShell application packaged by an installer. It is not a native standalone executable.
+- Version: `Cargo.toml` is the single source.
+- `CrystalBall-VideoConverter.ps1` and the `.vbs` launchers are the 1.x PowerShell version. They are no longer built; they stay until the owner confirms the Rust version is complete.
 
 ## 2. Read before editing
 
@@ -53,70 +50,44 @@ Preserve these unless the project owner explicitly asks to change them:
 
 - Installed application: `%ProgramFiles%\\CrystalBallVideoConverter`
 - User temporary files: `%LOCALAPPDATA%\\CrystalBallVideoConverter\\Temp`
-- Converted videos default folder: `%USERPROFILE%\\Videos\\CrystalBallVideoConverter`
+- Converted videos default folder: the user's Videos folder, `CrystalBallVideoConverter` subfolder
 - USB destination: `VIDEO` directly under the selected drive root.
 
 The app must write user data only to user-writable locations, not into Program Files.
 
 ## 6. Localization
 
-- Default language is currently Dutch; English is selected through the language dropdown.
-- Translation dictionary and helper `T` are near the top of `CrystalBall-VideoConverter.ps1`.
-- Keep the Dutch source phrase as the translation key and add/update its English equivalent in `$script:Translations.en`.
-- Dynamic PowerShell expressions in translation strings are intentionally expanded when `T` renders them. Preserve variable names, subexpressions, escape sequences such as ` `r`n`, and formatting placeholders exactly between the Dutch key and English value.
-- When adding a user-facing string, check every relevant UI path: initial controls, status text, log output, error dialogs, confirmation dialogs, update flow, and any secondary forms.
-- Static controls are refreshed by the language-switching function. If you add a new control, wire it into that function so changing language updates it immediately.
-- Installer language is configured separately in `installer/CrystalBall-VideoConverter.iss`; update both Dutch and English custom messages when changing installer-visible text.
-- Do not state that localization is complete without checking for newly introduced untranslated strings and verifying the UI on Windows.
+- All user-facing text is in `src/i18n.rs`. Each `Msg` variant has a Dutch and an English form; the compiler rejects a missing one.
+- Put messages inside other messages as `Msg`, not as already translated text.
+- Dutch is the default; `--lang en` starts in English.
+- Installer text is configured separately in the `.iss` file; update both languages.
 
-## 7. Conversion and process implementation notes
+## 7. Code map and process notes
 
-- FFmpeg and ffprobe are bundled into the installer by CI under `ffmpeg/bin`.
-- The build copies the root PowerShell script into `publish/`; do not assume the script lives under `publish/` in the repository.
-- Preserve the existing FFmpeg output compatibility settings unless the owner explicitly requests a format change.
-- Conversion writes to a unique temporary `.partial.mp4` under the app Temp directory, then moves a successful result to the final output path.
-- Be careful with PowerShell 5.1 syntax and Windows Forms event handlers. Avoid PowerShell 7-only syntax/APIs.
-- The app hides and detaches from its launching console. Hidden-console behavior matters: progress output and process launch methods can behave differently without an interactive console.
-- The updater currently suppresses PowerShell progress output around `Invoke-WebRequest` and starts the downloaded installer through `System.Diagnostics.ProcessStartInfo` with `UseShellExecute = $true`. Do not casually revert this; it was added to avoid a hidden-console Win32 error.
+- `convert.rs`: FFmpeg arguments, temporary files, cancellation. Keep the output settings unless the owner asks for a change.
+- `usb.rs`: device detection and copying. `platform.rs`: all Windows API calls. `update.rs`: GitHub Releases.
+- `app.rs`: the window. Long work runs on threads and reports through a channel; never block the UI thread.
+- FFmpeg runs inside a job object, so Windows ends it when the application ends.
+- Moves use `MoveFileExW` without the replace flag. Do not use `std::fs::rename`, which overwrites.
+- Videos given as command-line arguments are added to the list.
+- The installer must keep its `AppId` and file name, or the updater of installed versions breaks.
 
 ## 8. Build and validation
 
-The GitHub Actions workflow is `.github/workflows/windows-release.yml`.
+Local: `cargo test` (needs ffmpeg and ffprobe) and `cargo clippy --all-targets`.
 
-On pushes to `main`, the workflow:
-1. Determines the version (tag version for tag builds; fallback version for branch builds).
-2. Copies the root PowerShell source and launcher into `publish/`.
-3. Downloads FFmpeg from gyan.dev and includes license/notice files.
-4. Parses the staged PowerShell script to validate syntax.
-5. Installs Inno Setup and compiles the installer.
-6. Uploads the installer as a workflow artifact.
+The workflow runs on pushes to `main` and `rust`: tests on Windows, release build, license collection, installer, then `scripts/e2e.ps1` (upgrade from 1.0.6, convert, combine, copy to a `subst` drive, update check, close and kill during conversion, uninstall). The installer and screenshots are workflow artifacts. A `v*` tag matching the `Cargo.toml` version also publishes a release.
 
-On a pushed tag matching `v*`, the workflow also publishes a GitHub Release with the installer attached. A manual workflow dispatch is also supported.
+Before reporting completion, inspect the run for the exact commit and say what was and was not tested.
 
-Before reporting completion:
-- Inspect the workflow run for the exact commit being changed.
-- Confirm all relevant jobs/steps completed successfully.
-- If the workflow fails, inspect the failing step/log and distinguish code failures from transient network/dependency failures.
-- Confirm the artifact exists before linking or claiming it is available.
-- Remember: PowerShell parser validation is not a substitute for testing the actual WinForms UI and conversion on Windows.
-
-Suggested manual Windows smoke test:
-1. Install/update using the generated setup executable.
-2. Launch from Start Menu and desktop shortcut; verify no console window remains.
-3. Switch Dutch ↔ English and inspect every visible control.
-4. Convert a short sample in both Fit and Fill modes.
-5. Combine two sample videos and check playback/order.
-6. Cancel a longer conversion; confirm completed outputs remain and partial files are removed.
-7. Copy to a test USB drive with a root-level `VIDEO` folder; test one drive, multiple candidate drives, duplicate filenames, and disconnect/error handling.
-8. Test update check with no update and with a newer test release only when safe to do so.
+Not covered by automation, so test by hand: playback on the Crystal Ball device, a real USB device, drag and drop, the in-app download-and-install of a newer release, and the look on a high-DPI screen.
 
 ## 9. Versioning and releases
 
-- Keep the source `$AppVersion`, installer `MyAppVersion`, and workflow fallback version consistent where applicable. The workflow substitutes the version during packaging, but the committed defaults should still be intentional.
-- Use semantic versioning for releases and ensure the tag is `vX.Y.Z`.
+- Change the version in `Cargo.toml` (and commit the updated `Cargo.lock`).
+- Use semantic versioning; the tag is `vX.Y.Z`.
 - Do not create or push a release tag unless explicitly authorized by the owner.
-- Verify the release contains the expected installer asset. A GitHub Release without the setup EXE is not a usable release.
-- The app's updater reads the latest GitHub Release and expects an asset named like `CrystalBall-Video-Converter-Setup-X.Y.Z.exe`.
+- The updater expects an asset named `CrystalBall-Video-Converter-Setup-X.Y.Z.exe`.
 
 ## 10. AI-agent working protocol
 

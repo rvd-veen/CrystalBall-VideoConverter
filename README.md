@@ -15,10 +15,10 @@ A Windows desktop utility that converts videos into a format compatible with the
 ## Install
 Download the setup file from [GitHub Releases](https://github.com/rvd-veen/CrystalBall-VideoConverter/releases) and run it. The installer creates Start Menu and optional desktop shortcuts.
 
-The application uses Windows PowerShell 5.1 and Windows Forms. The setup installs the application; it is not a native standalone EXE.
+The application is a native Windows program written in Rust. Installing 2.x over 1.x upgrades the existing installation.
 
 ## Build
-A Git tag such as `vX.Y.Z` triggers the Windows GitHub Actions workflow. It downloads FFmpeg, compiles the Inno Setup installer, and attaches it to a GitHub Release. You can also run the workflow manually from the Actions tab.
+Run `cargo build --release` for the application (FFmpeg must be on `PATH` when running it outside the installer). The GitHub Actions workflow tests on Windows, builds the installer and runs an end-to-end test. A Git tag `vX.Y.Z` that matches `Cargo.toml` also publishes a GitHub Release.
 
 ## Open source license
 The original Crystal Ball Video Converter source code is licensed under the [MIT License](LICENSE). Contributions to the original project source are covered by the same license unless explicitly stated otherwise.

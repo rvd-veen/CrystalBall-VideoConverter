@@ -103,6 +103,16 @@ foreach ($file in Outputs) {
 Assert ((Get-FileHash -LiteralPath $a).Hash -eq $before) 'original unchanged'
 Assert ((TempFiles).Count -eq 0) 'temp folder empty'
 
+Write-Host '--- file dialogs'
+foreach ($pair in @(@("Video's toevoegen...", "Selecteer video's"), @('Bladeren...', "Kies de map waarin de omgezette video's worden opgeslagen"))) {
+    Click $p $pair[0]
+    $dialog = Find $p $pair[1]
+    Screenshot "dialog-$($pair[0].Substring(0,6))"
+    $dialog.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+    Start-Sleep -Seconds 1
+    Assert (-not $p.HasExited) "dialog opens and closes: $($pair[1])"
+}
+
 Write-Host '--- copy to a device (subst drive)'
 $device = New-Item -ItemType Directory -Force (Join-Path $work 'device\VIDEO')
 subst X: (Split-Path $device)

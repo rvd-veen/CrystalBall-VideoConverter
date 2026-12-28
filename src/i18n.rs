@@ -18,7 +18,9 @@ pub enum Msg {
     NoSelectionTitle, NoSelection, FfmpegMissingTitle, FfmpegMissing, NoOutputTitle, NoOutput,
     OutputUnavailableTitle, OutputUnavailable(String), NoWriteTitle, NoWrite(String),
     NoSourcesTitle, NoSources,
-    CombineError(String),
+    CombineError(Box<Msg>),
+    /// Text from Windows or FFmpeg, shown as it is.
+    Raw(String),
     Processing { i: usize, n: usize, name: String },
     ItemError { name: String, error: String },
     Ok(String), OriginalKept(String), SaveError(String),
@@ -34,7 +36,7 @@ pub enum Msg {
     ConfirmCopyTitle, ConfirmCopy { n: usize, folder: String },
     CopyingTo(String), Copying { i: usize, n: usize, name: String },
     Disconnected, AlreadyExists, Copied(String), SizeMismatch,
-    CopyError { name: String, error: String }, CopyAborted,
+    CopyError { name: String, error: Box<Msg> }, CopyCancelled, CopyAborted,
     CopyStatus { ok: usize, failed: usize }, CopyDone { ok: usize, failed: usize },
     CheckingUpdates, LatestStatus(String), Latest(String), NoUpdateTitle, NoInstaller,
     UpdateAvailableTitle, UpdateAvailable { latest: String, current: String }, Downloading,
@@ -105,7 +107,11 @@ impl Msg {
             NoWrite(d) => t!("Er kan niet naar deze map worden geschreven:\n{d}\n\nKies een andere map of controleer de toegangsrechten.", "Cannot write to this folder:\n{d}\n\nChoose another folder or check your permissions."),
             NoSourcesTitle => t!("Bronbestanden ontbreken", "Source files missing"),
             NoSources => t!("Geen van de geselecteerde videobestanden bestaat nog. Voeg de video's opnieuw toe.", "None of the selected video files can be found. Add the videos again."),
-            CombineError(e) => t!("FOUT bij samenvoegen: {e}", "ERROR while combining: {e}"),
+            CombineError(e) => {
+                let e = e.text(lang);
+                t!("FOUT bij samenvoegen: {e}", "ERROR while combining: {e}")
+            }
+            Raw(text) => text.clone(),
             Processing { i, n, name } => t!("Bezig met {i} van {n}: {name}", "Processing {i} of {n}: {name}"),
             ItemError { name, error } => t!("FOUT: {name} - {error} (origineel behouden)", "ERROR: {name} - {error} (original kept)"),
             Msg::Ok(name) => t!("OK: {name}", "OK: {name}"),
@@ -150,7 +156,11 @@ impl Msg {
             AlreadyExists => t!("Er bestaat inmiddels al een bestand met deze naam. Het bestaande bestand is niet overschreven.", "A file with this name already exists. The existing file was not overwritten."),
             Copied(name) => t!("Gekopieerd en gecontroleerd: {name}", "Copied and verified: {name}"),
             SizeMismatch => t!("Bestandsgrootte wijkt af na kopiëren; het onvolledige bestand wordt verwijderd.", "File size differs after copying; the incomplete file will be deleted."),
-            CopyError { name, error } => t!("FOUT bij {name}: {error}", "ERROR for {name}: {error}"),
+            CopyError { name, error } => {
+                let error = error.text(lang);
+                t!("FOUT bij {name}: {error}", "ERROR for {name}: {error}")
+            }
+            CopyCancelled => t!("Kopiëren gestopt.", "Copying stopped."),
             CopyAborted => t!("Apparaat niet meer bereikbaar; overige kopieeracties worden gestopt.", "Device is no longer accessible; remaining copy operations will be stopped."),
             CopyStatus { ok, failed } => t!("Kopiëren klaar. Gelukt: {ok} | Mislukt: {failed}", "Copy complete. Successful: {ok} | Failed: {failed}"),
             CopyDone { ok, failed } => t!("Kopiëren afgerond.\nGelukt: {ok}\nMislukt: {failed}\n\nBestaande video's zijn niet overschreven.", "Copy complete.\nSuccessful: {ok}\nFailed: {failed}\n\nExisting videos were not overwritten."),

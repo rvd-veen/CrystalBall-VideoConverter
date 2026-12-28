@@ -37,7 +37,11 @@ pub enum Event {
 #[derive(Debug)]
 enum Failure {
     Cancelled,
-    Message(String),
+    Message(Msg),
+}
+
+fn raw(e: impl ToString) -> Failure {
+    Failure::Message(Msg::Raw(e.to_string()))
 }
 
 pub fn is_video(path: &Path) -> bool {
@@ -125,7 +129,7 @@ fn run(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool) -> Result<(), Fail
     let mut command = Command::new(ffmpeg);
     command.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
     platform::hide_console(&mut command);
-    let mut child = command.spawn().map_err(|e| Failure::Message(format!("FFmpeg: {e}")))?;
+    let mut child = command.spawn().map_err(|e| raw(format!("FFmpeg: {e}")))?;
     platform::kill_with_parent(&child);
     let mut stderr = child.stderr.take().expect("piped stderr");
     let reader = std::thread::spawn(move || {
@@ -144,7 +148,7 @@ fn run(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool) -> Result<(), Fail
             Ok(None) => std::thread::sleep(Duration::from_millis(50)),
             Err(e) => {
                 let _ = child.kill();
-                return Err(Failure::Message(e.to_string()));
+                return Err(raw(e));
             }
         }
     };
@@ -152,9 +156,7 @@ fn run(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool) -> Result<(), Fail
     match status {
         _ if cancel.load(Ordering::SeqCst) => Err(Failure::Cancelled),
         Some(s) if s.success() => Ok(()),
-        _ => Err(Failure::Message(
-            errors.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("FFmpeg error").trim().to_string(),
-        )),
+        _ => Err(raw(errors.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("FFmpeg error").trim())),
     }
 }
 
@@ -201,7 +203,7 @@ pub fn segment_args(source: &Path, target: &Path, fill: bool, audio: bool) -> Ve
 }
 
 fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dyn Fn(Event)) -> Result<PathBuf, Failure> {
-    let fail = |e: std::io::Error| Failure::Message(e.to_string());
+    let fail = |e: std::io::Error| raw(e);
     std::fs::create_dir_all(work).map_err(fail)?;
     let mut list = String::new();
     for (i, source) in job.sources.iter().enumerate() {
@@ -211,7 +213,7 @@ fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dy
         match run(&tools.ffmpeg, &args, cancel) {
             Err(Failure::Cancelled) => return Err(Failure::Cancelled),
             Ok(()) if has_content(&segment) => {}
-            _ => return Err(Failure::Message(Msg::ConvertFailed(file_name(source)).text(crate::i18n::Lang::Nl))),
+            _ => return Err(Failure::Message(Msg::ConvertFailed(file_name(source)))),
         }
         let escaped = segment.to_string_lossy().replace('\\', "/").replace('\'', "'\\''");
         list.push_str(&format!("file '{escaped}'\n"));
@@ -227,7 +229,7 @@ fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dy
     args.push(partial.clone().into());
     run(&tools.ffmpeg, &args, cancel)?;
     if !has_content(&partial) {
-        return Err(Failure::Message("FFmpeg".into()));
+        return Err(raw("FFmpeg"));
     }
     let target = unique_video_path(&job.destination, "Samengevoegde_video");
     platform::move_no_replace(&partial, &target).map_err(fail)?;
@@ -254,7 +256,7 @@ pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Even
             }
             Err(Failure::Message(e)) => {
                 failed = 1;
-                send(Event::Log(Msg::CombineError(e)));
+                send(Event::Log(Msg::CombineError(Box::new(e))));
             }
             Err(Failure::Cancelled) => {}
         }
@@ -288,7 +290,7 @@ pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Even
                 other => {
                     failed += 1;
                     let error = match other {
-                        Err(Failure::Message(e)) => e,
+                        Err(Failure::Message(e)) => e.text(crate::i18n::Lang::En),
                         _ => "FFmpeg".into(),
                     };
                     send(Event::Log(Msg::ItemError { name, error }));

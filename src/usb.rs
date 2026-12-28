@@ -56,8 +56,8 @@ fn copy_one(source: &Path, folder: &Path, cancel: &AtomicBool) -> Result<(), Msg
     let name = file_name(source);
     let destination = folder.join(&name);
     let temporary = folder.join(format!(".{name}.copying"));
-    let io = |e: std::io::Error| Msg::CopyError { name: name.clone(), error: e.to_string() };
-    let fail = |m: Msg| Msg::CopyError { name: name.clone(), error: m.text(crate::i18n::Lang::Nl) };
+    let io = |e: std::io::Error| Msg::CopyError { name: name.clone(), error: Box::new(Msg::Raw(e.to_string())) };
+    let fail = |m: Msg| Msg::CopyError { name: name.clone(), error: Box::new(m) };
     if !folder.is_dir() {
         return Err(fail(Msg::Disconnected));
     }
@@ -74,7 +74,7 @@ fn copy_one(source: &Path, folder: &Path, cancel: &AtomicBool) -> Result<(), Msg
         let mut buffer = vec![0u8; 1 << 20];
         loop {
             if cancel.load(Ordering::SeqCst) {
-                return Err(fail(Msg::Cancel));
+                return Err(fail(Msg::CopyCancelled));
             }
             let n = input.read(&mut buffer).map_err(io)?;
             if n == 0 {

@@ -10,6 +10,12 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::Duration;
 
+#[derive(Clone, Copy)]
+enum Pick {
+    Files,
+    Output,
+}
+
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub fn title() -> String {
@@ -145,6 +151,7 @@ pub struct App {
     close_after: bool,
     allow_close: bool,
     pub dialog: Option<Dialog>,
+    pick: Option<Pick>,
     sender: Sender<Worker>,
     receiver: Receiver<Worker>,
 }
@@ -172,6 +179,7 @@ impl App {
             close_after: false,
             allow_close: false,
             dialog: created.err().map(|e| Dialog::Info(Msg::OutputUnavailableTitle, Msg::FolderError(e.to_string()))),
+            pick: None,
             sender,
             receiver,
         }
@@ -446,8 +454,9 @@ impl App {
         ui.add_enabled(enabled, egui::Button::new(self.t(text)).min_size(egui::vec2(130.0, 32.0))).clicked()
     }
 
-    fn pick_files(&mut self) {
+    fn pick_files(&mut self, frame: &eframe::Frame) {
         let mut dialog = rfd::FileDialog::new()
+            .set_parent(frame)
             .set_title(self.t(Msg::SelectVideos))
             .add_filter(self.t(Msg::VideoFiles), &convert::EXTENSIONS)
             .add_filter(self.t(Msg::AllFiles), &["*"]);
@@ -459,8 +468,8 @@ impl App {
         }
     }
 
-    fn pick_output(&mut self) {
-        let mut dialog = rfd::FileDialog::new().set_title(self.t(Msg::ChooseOutput));
+    fn pick_output(&mut self, frame: &eframe::Frame) {
+        let mut dialog = rfd::FileDialog::new().set_parent(frame).set_title(self.t(Msg::ChooseOutput));
         let current = PathBuf::from(self.output.trim());
         dialog = dialog.set_directory(if current.is_dir() { current } else { self.folders.output.clone() });
         if let Some(folder) = dialog.pick_folder() {
@@ -508,7 +517,7 @@ impl App {
                 ui.label(egui::RichText::new(self.t(Msg::DropHint)).weak());
                 ui.horizontal(|ui| {
                     if self.button(ui, idle, Msg::AddVideos) {
-                        self.pick_files();
+                        self.pick = Some(Pick::Files);
                     }
                     if self.button(ui, idle, Msg::Clear) {
                         self.files.clear();
@@ -529,7 +538,7 @@ impl App {
                     ui.add_enabled(idle, egui::TextEdit::singleline(&mut self.output).desired_width(width))
                         .labelled_by(save_to.id);
                     if self.button(ui, idle, Msg::Browse) {
-                        self.pick_output();
+                        self.pick = Some(Pick::Output);
                     }
                 });
                 ui.add_space(4.0);
@@ -640,7 +649,13 @@ impl App {
 }
 
 impl eframe::App for App {
-    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        // File dialogs are opened here, where the window is known, so that they stay on top of it.
+        match self.pick.take() {
+            Some(Pick::Files) => self.pick_files(frame),
+            Some(Pick::Output) => self.pick_output(frame),
+            None => {}
+        }
         self.handle_window(ctx);
         self.poll(ctx);
     }

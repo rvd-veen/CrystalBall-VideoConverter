@@ -87,6 +87,14 @@ fn usb_copy_keeps_existing_files() {
 }
 
 #[test]
+fn nested_errors_follow_the_chosen_language() {
+    let copy = Msg::CopyError { name: "a.mp4".into(), error: Box::new(Msg::AlreadyExists) }.text(Lang::En);
+    assert!(copy.contains("was not overwritten"), "{copy}");
+    let combine = Msg::CombineError(Box::new(Msg::ConvertFailed("a.mp4".into()))).text(Lang::En);
+    assert!(combine.contains("Conversion failed"), "{combine}");
+}
+
+#[test]
 fn placeholders_are_filled_in_both_languages() {
     for lang in [Lang::Nl, Lang::En] {
         let text = Msg::Copying { i: 2, n: 3, name: "x.mp4".into() }.text(lang);
