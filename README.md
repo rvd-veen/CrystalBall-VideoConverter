@@ -22,9 +22,6 @@ Je hebt geen memory ball nodig. Je kunt de app ook gebruiken om gewoon video's o
 - Liggend, staand of vierkant, tot Full HD, in drie kwaliteiten (onder **Aanpassen**).
 - De video's in een eigen map bewaren en daar afspelen. Kopiëren naar een bol hoeft niet.
 
-### Ook voor gewone video's
-Je hebt geen memory ball nodig om video's om te zetten naar MP4 en samen te voegen. In versie 2.0.1 is de uitvoer altijd 480 × 480. Vanaf 2.1.1 kies je ook liggend, staand of vierkant tot Full HD, en kun je foto's en achtergrondmuziek toevoegen.
-
 ### Voor welke bol?
 Voor kleine videobollen die je met een USB-kabel aan de computer aansluit. Ze worden onder verschillende namen en merken verkocht, zoals *Crystal Ball*, *Memory Sphere* of *videobol*.
 
@@ -55,7 +52,7 @@ Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte
 Je originele video's worden nooit gewijzigd of verwijderd.
 
 ### Installeren
-1. Download `CrystalBall-Video-Converter-Setup-X.Y.Z.exe` van de [releasepagina](https://github.com/rvd-veen/CrystalBall-VideoConverter/releases).
+1. Download `CrystalBall-Video-Converter-Setup-X.Y.Z.exe` van de [releasepagina](https://github.com/rvd-veen/MemoryBall-VideoMaker/releases).
 2. Start het bestand en volg de stappen. FFmpeg zit erbij, je hoeft niets anders te installeren.
 
 Heb je versie 1.x? Installeer 2.x er gewoon overheen, of gebruik de knop **Zoek naar updates**. Je video's blijven staan. Een snelkoppeling die je zelf naar de oude versie hebt gemaakt, moet je opnieuw maken.
@@ -93,9 +90,6 @@ You do not need a memory ball. You can also use the app just to convert videos t
 - Landscape, portrait or square, up to Full HD, in three qualities (under **Adjust**).
 - Keep the videos in your own folder and play them there. Copying to a ball is optional.
 
-### Also for ordinary videos
-You do not need a memory ball to convert videos to MP4 and join them. In version 2.0.1 the output is always 480 × 480. From 2.1.1 you can also choose landscape, portrait or square up to Full HD, and add photos and background music.
-
 ### Which ball?
 For small video globes that connect to the computer with a USB cable. They are sold under various names and brands, such as *Crystal Ball*, *Memory Sphere* or *video orb*.
 
@@ -126,7 +120,7 @@ Not every model has been tested and sellers may differ. Try one short video firs
 Your original videos are never changed or deleted.
 
 ### Install
-1. Download `CrystalBall-Video-Converter-Setup-X.Y.Z.exe` from the [releases page](https://github.com/rvd-veen/CrystalBall-VideoConverter/releases).
+1. Download `CrystalBall-Video-Converter-Setup-X.Y.Z.exe` from the [releases page](https://github.com/rvd-veen/MemoryBall-VideoMaker/releases).
 2. Run it and follow the steps. FFmpeg is included; nothing else is needed.
 
 Upgrading from 1.x? Install 2.x over it, or use **Check for updates**. Your videos are kept. A shortcut you made yourself to the old version has to be created again.

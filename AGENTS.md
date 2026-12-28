@@ -4,7 +4,7 @@ This file is the project handoff for maintainers, coding assistants, and other A
 
 ## 1. Project at a glance
 
-- Repository: https://github.com/rvd-veen/CrystalBall-VideoConverter
+- Repository: https://github.com/rvd-veen/MemoryBall-VideoMaker
 - Product: Windows desktop utility for preparing videos for the 4GB Crystal Ball device.
 - Implementation (2.x): Rust with an egui/eframe window, in `src/`. A native `CrystalBall-VideoConverter.exe`.
 - Installer: `installer/CrystalBall-VideoConverter.iss` (Inno Setup).

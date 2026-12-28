@@ -44,7 +44,7 @@ Third-party components and services have their own privacy policies and terms.
 ## Verification and release source
 
 Users should download installers only from the
-[official GitHub Releases page](https://github.com/rvd-veen/CrystalBall-VideoConverter/releases).
+[official GitHub Releases page](https://github.com/rvd-veen/MemoryBall-VideoMaker/releases).
 Once signing is enabled, this policy will identify the signing provider and
 explain how to verify the signature.
 

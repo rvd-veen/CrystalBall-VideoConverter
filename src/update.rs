@@ -5,7 +5,7 @@ use std::path::Path;
 use std::time::Duration;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
-pub const LATEST_URL: &str = "https://api.github.com/repos/rvd-veen/CrystalBall-VideoConverter/releases/latest";
+pub const LATEST_URL: &str = "https://api.github.com/repos/rvd-veen/MemoryBall-VideoMaker/releases/latest";
 const AGENT: &str = "CrystalBallVideoConverter";
 
 #[derive(Clone, Debug)]
