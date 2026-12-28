@@ -1,5 +1,5 @@
 //! Real conversions. Needs ffmpeg and ffprobe (on PATH or via FFMPEG_DIR).
-use crystalball_videoconverter::convert::{self, Event, Job, Tools};
+use crystalball_videoconverter::convert::{self, Event, Job, Music, Tools};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -51,7 +51,7 @@ fn files(dir: &Path) -> Vec<PathBuf> {
 fn job(dir: &Path, sources: Vec<PathBuf>, fill: bool, combine: bool) -> Job {
     let destination = dir.join("out");
     std::fs::create_dir_all(&destination).unwrap();
-    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new() }
+    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None }
 }
 
 /// `rate` is empty for combined files: at each joint one frame lasts a few milliseconds longer
@@ -167,6 +167,75 @@ fn photos_and_videos_become_one_video() {
     let out = &files(&job.destination)[0];
     assert_device_format(out, "");
     assert!((7.6..8.6).contains(&duration(out)), "{}", duration(out));
+    assert!(files(&job.temp).is_empty());
+}
+
+/// Loudness of the loudest sample in dB; silence is about -91.
+fn loudness(path: &Path) -> f64 {
+    let out = Command::new(exe("ffmpeg")).args(["-hide_banner", "-i"]).arg(path)
+        .args(["-vn", "-af", "volumedetect", "-f", "null", "-"]).output().unwrap();
+    let text = String::from_utf8_lossy(&out.stderr).into_owned();
+    text.split("max_volume: ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap()
+}
+
+fn song(path: &Path) {
+    assert!(Command::new(exe("ffmpeg"))
+        .args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=330:duration=1"])
+        .arg(path).status().unwrap().success(), "{}", path.display());
+}
+
+#[test]
+fn every_music_format_can_be_laid_under_a_silent_video() {
+    for extension in convert::MUSIC_EXTENSIONS {
+        let dir = temp();
+        let (clip, music) = (dir.join("silent.mp4"), dir.join(format!("mijn lied.{extension}")));
+        sample(&clip, "320x240", 3, false);
+        song(&music);
+        let mut job = job(&dir, vec![clip], false, true);
+        job.music = Some(Music { path: music, volume: 100, video_volume: 100 });
+        let events = run(&job, &AtomicBool::new(false));
+        assert!(matches!(events.last(), Some(Event::Finished { ok: 1, failed: 0, .. })), "{extension}: {events:?}");
+        let out = &files(&job.destination)[0];
+        // The one second song is repeated for the whole video.
+        assert!((2.8..3.3).contains(&duration(out)), "{extension}: {}", duration(out));
+        assert!(loudness(out) > -30.0, "{extension}: {}", loudness(out));
+        assert!(files(&job.temp).is_empty());
+    }
+}
+
+#[test]
+fn music_and_video_sound_have_their_own_volume() {
+    let dir = temp();
+    let (clip, music) = (dir.join("clip.mp4"), dir.join("song.wav"));
+    sample(&clip, "320x240", 2, true);
+    song(&music);
+    let level = |volume, video_volume, combine| {
+        let mut job = job(&dir, vec![clip.clone()], false, combine);
+        job.destination = dir.join(uuid::Uuid::new_v4().simple().to_string());
+        std::fs::create_dir_all(&job.destination).unwrap();
+        job.music = Some(Music { path: music.clone(), volume, video_volume });
+        run(&job, &AtomicBool::new(false));
+        loudness(&files(&job.destination)[0])
+    };
+    for combine in [false, true] {
+        assert!(level(0, 0, combine) < -60.0);
+        let both = level(100, 100, combine);
+        assert!(level(10, 0, combine) < both - 12.0, "{both}");
+        assert!(level(0, 10, combine) < both - 12.0, "{both}");
+    }
+}
+
+#[test]
+fn unusable_music_is_reported_and_leaves_nothing_behind() {
+    let dir = temp();
+    let (clip, music) = (dir.join("clip.mp4"), dir.join("broken.mp3"));
+    sample(&clip, "320x240", 1, true);
+    std::fs::write(&music, "not music").unwrap();
+    let mut job = job(&dir, vec![clip], false, true);
+    job.music = Some(Music { path: music, volume: 30, video_volume: 100 });
+    let events = run(&job, &AtomicBool::new(false));
+    assert!(matches!(events.last(), Some(Event::Finished { ok: 0, failed: 1, .. })), "{events:?}");
+    assert!(files(&job.destination).is_empty());
     assert!(files(&job.temp).is_empty());
 }
 

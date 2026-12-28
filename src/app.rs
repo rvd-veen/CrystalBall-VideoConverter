@@ -16,6 +16,7 @@ use std::time::{Duration, SystemTime};
 enum Pick {
     Files,
     Output,
+    Music,
 }
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -144,6 +145,9 @@ pub struct App {
     /// Seconds for a photo, unless it has a time of its own.
     pub photo_seconds: u32,
     pub own_seconds: HashMap<PathBuf, u32>,
+    pub music: Option<PathBuf>,
+    pub music_volume: u32,
+    pub video_volume: u32,
     dates: Vec<Option<SystemTime>>,
     pub history: Vec<(PathBuf, SystemTime)>,
     history_folder: String,
@@ -179,6 +183,9 @@ impl App {
             files: Vec::new(),
             photo_seconds: convert::PHOTO_SECONDS,
             own_seconds: HashMap::new(),
+            music: None,
+            music_volume: 30,
+            video_volume: 100,
             dates: Vec::new(),
             history: Vec::new(),
             history_folder: String::new(),
@@ -268,6 +275,11 @@ impl App {
         let key = |p: &PathBuf| p.to_string_lossy().to_lowercase();
         let (mut added, mut skipped) = (0, 0);
         for path in paths {
+            // A dropped song becomes the background music.
+            if path.is_file() && convert::is_music(&path) {
+                self.set_music(path);
+                continue;
+            }
             if !path.is_file() || !(convert::is_video(&path) || convert::is_photo(&path)) {
                 skipped += 1;
                 continue;
@@ -283,7 +295,21 @@ impl App {
             convert::sort_oldest_first(&mut self.files);
         }
         self.list_changed();
+        if added == 0 && skipped == 0 && self.music.is_some() && matches!(self.status, Msg::MusicSet(_)) {
+            return;
+        }
         self.status = if skipped > 0 { Msg::Skipped(skipped) } else { Msg::Added { total: self.files.len(), added } };
+    }
+
+    pub fn set_music(&mut self, path: PathBuf) {
+        let path = std::path::absolute(&path).unwrap_or(path);
+        let unreadable = self.folders.tools()
+            .is_some_and(|t| t.ffprobe.is_some() && !convert::has_audio(&t, &path));
+        if unreadable {
+            return self.info(Msg::MusicTitle, Msg::MusicFailed(convert::file_name(&path)));
+        }
+        self.status = Msg::MusicSet(convert::file_name(&path));
+        self.music = Some(path);
     }
 
     pub fn move_file(&mut self, i: usize, down: bool) {
@@ -356,7 +382,13 @@ impl App {
         if self.combine && !self.manual_order {
             convert::sort_oldest_first(&mut self.files);
         }
+        if let Some(music) = self.music.as_ref().filter(|m| !m.is_file()) {
+            let name = convert::file_name(music);
+            self.music = None;
+            return self.info(Msg::MusicTitle, Msg::MusicFailed(name));
+        }
         let job = convert::Job {
+            music: self.music.clone().map(|path| convert::Music { path, volume: self.music_volume, video_volume: self.video_volume }),
             sources: self.files.clone(),
             destination,
             temp: self.folders.temp.clone(),
@@ -590,6 +622,50 @@ impl App {
         }
     }
 
+    fn pick_music(&mut self, frame: &eframe::Frame) {
+        let mut dialog = rfd::FileDialog::new()
+            .set_parent(frame)
+            .set_title(self.t(Msg::ChooseMusic))
+            .add_filter(self.t(Msg::MusicFiles), &convert::MUSIC_EXTENSIONS)
+            .add_filter(self.t(Msg::AllFiles), &["*"]);
+        if let Some(music) = self.folders.videos.as_ref().and_then(|v| v.parent()).map(|home| home.join("Music")).filter(|m| m.is_dir()) {
+            dialog = dialog.set_directory(music);
+        }
+        if let Some(file) = dialog.pick_file() {
+            self.set_music(file);
+        }
+    }
+
+    fn music_options(&mut self, ui: &mut egui::Ui, idle: bool) {
+        ui.separator();
+        ui.add(egui::Label::new(self.t(Msg::Music)).wrap());
+        ui.horizontal_wrapped(|ui| {
+            if ui.add_enabled(idle, egui::Button::new(self.t(Msg::ChooseMusic))).clicked() {
+                self.pick = Some(Pick::Music);
+            }
+            match &self.music {
+                None => {
+                    ui.label(egui::RichText::new(self.t(Msg::NoMusic)).color(GREY));
+                }
+                Some(music) => {
+                    ui.add(egui::Label::new(convert::file_name(music)).wrap()).on_hover_text(music.display().to_string());
+                    if ui.add_enabled(idle, egui::Button::new("×")).on_hover_text(self.t(Msg::RemoveMusic)).clicked() {
+                        self.music = None;
+                    }
+                }
+            }
+        });
+        if self.music.is_none() {
+            return;
+        }
+        let (music, video) = (self.t(Msg::MusicVolume), self.t(Msg::VideoVolume));
+        ui.add_enabled_ui(idle, |ui| {
+            ui.add(egui::Slider::new(&mut self.music_volume, 0..=100).suffix("%").text(music));
+            ui.add(egui::Slider::new(&mut self.video_volume, 0..=100).suffix("%").text(video));
+        });
+        ui.add(egui::Label::new(egui::RichText::new(self.t(Msg::MusicHint)).color(GREY)).wrap());
+    }
+
     fn pick_output(&mut self, frame: &eframe::Frame) {
         let mut dialog = rfd::FileDialog::new().set_parent(frame).set_title(self.t(Msg::ChooseOutput));
         let current = PathBuf::from(self.output.trim());
@@ -795,6 +871,7 @@ impl App {
                 self.pick = Some(Pick::Output);
             }
         });
+        self.music_options(ui, idle);
     }
 
     fn step_make(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
@@ -1015,6 +1092,7 @@ impl eframe::App for App {
         match self.pick.take() {
             Some(Pick::Files) => self.pick_files(frame),
             Some(Pick::Output) => self.pick_output(frame),
+            Some(Pick::Music) => self.pick_music(frame),
             None => {}
         }
         self.handle_window(ctx);

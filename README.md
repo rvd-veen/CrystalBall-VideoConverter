@@ -27,6 +27,7 @@ Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte
 - Het hele beeld behouden met zwarte randen, of het vierkant vullen door randen weg te snijden.
 - Video's en foto's door elkaar toevoegen (ook door ze in het venster te slepen) en de volgorde bepalen door regels te verslepen. Ze worden standaard samengevoegd tot één filmpje, de oudste eerst (op opnamedatum, anders bestandsdatum). Dit kun je uitzetten.
 - Instellen hoe lang een foto te zien is: standaard 4 seconden, voor alle foto's samen of per foto (1 tot 60).
+- Optioneel achtergrondmuziek toevoegen (MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA) en het volume van de muziek en van je video's apart instellen. Beveiligde muziek van streamingdiensten werkt niet.
 - Zelf een uitvoermap kiezen en de video's naar de map `VIDEO` op het apparaat kopiëren. Bestaande bestanden worden nooit overschreven.
 - Een conversie veilig stoppen. Voltooide video's blijven bewaard en tijdelijke bestanden worden opgeruimd.
 - Onder **Eerder gemaakt** de video's terugzien die nog in je bewaarmap staan, en afspelen.
@@ -84,6 +85,7 @@ Not every model has been tested and sellers may differ. Try one short video firs
 - Keeps the full image with black bars, or fills the square by cropping the edges.
 - Adds videos and photos in any mix (drag and drop works too); drag lines to set the order. By default they are combined into one movie, oldest first (by recording date, else file date). You can turn this off.
 - Sets how long a photo is shown: 4 seconds by default, for all photos at once or per photo (1 to 60).
+- Optionally adds background music (MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA), with separate volumes for the music and for your videos. Protected music from streaming services does not work.
 - Lets you choose an output folder and copy the videos to the `VIDEO` folder on the device. Existing files are never overwritten.
 - Stops a conversion safely. Completed videos are kept and temporary files are removed.
 - Lists the videos still in your save folder under **Made earlier**, ready to play.

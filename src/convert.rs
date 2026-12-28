@@ -11,6 +11,16 @@ use std::time::{Duration, SystemTime};
 
 pub const EXTENSIONS: [&str; 8] = ["mp4", "mov", "avi", "mkv", "wmv", "webm", "m4v", "3gp"];
 pub const PHOTO_EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "png", "bmp", "webp"];
+pub const MUSIC_EXTENSIONS: [&str; 8] = ["mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma"];
+
+/// Background music, with both volumes in percent.
+#[derive(Clone, Debug)]
+pub struct Music {
+    pub path: PathBuf,
+    pub volume: u32,
+    pub video_volume: u32,
+}
+
 /// How long a photo is shown unless the user chooses otherwise.
 pub const PHOTO_SECONDS: u32 = 4;
 pub const PHOTO_SECONDS_RANGE: std::ops::RangeInclusive<u32> = 1..=60;
@@ -30,6 +40,7 @@ pub struct Job {
     pub combine: bool,
     /// Seconds per source, used for photos only.
     pub seconds: Vec<u32>,
+    pub music: Option<Music>,
 }
 
 #[derive(Debug)]
@@ -56,6 +67,10 @@ fn has_extension(path: &Path, list: &[&str]) -> bool {
 
 pub fn is_video(path: &Path) -> bool {
     has_extension(path, &EXTENSIONS)
+}
+
+pub fn is_music(path: &Path) -> bool {
+    has_extension(path, &MUSIC_EXTENSIONS)
 }
 
 pub fn is_photo(path: &Path) -> bool {
@@ -230,12 +245,65 @@ fn has_content(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|m| m.len() > 0)
 }
 
-fn has_audio(tools: &Tools, source: &Path) -> bool {
+pub fn has_audio(tools: &Tools, source: &Path) -> bool {
     let Some(ffprobe) = &tools.ffprobe else { return false };
     let mut command = Command::new(ffprobe);
     command.args(["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=index", "-of", "csv=p=0"]).arg(source);
     platform::hide_console(&mut command);
     command.output().is_ok_and(|o| !String::from_utf8_lossy(&o.stdout).trim().is_empty())
+}
+
+/// Length in seconds, when ffprobe can tell.
+fn length(tools: &Tools, video: &Path) -> Option<f64> {
+    let mut command = Command::new(tools.ffprobe.as_ref()?);
+    command.args(["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0"]).arg(video);
+    platform::hide_console(&mut command);
+    String::from_utf8_lossy(&command.output().ok()?.stdout).trim().parse().ok().filter(|s| *s > 0.0)
+}
+
+/// Lays the music under a finished video: repeated when it is too short, faded out at the end.
+/// The picture is copied as it is.
+pub fn music_args(video: &Path, target: &Path, music: &Music, audio: bool, length: Option<f64>) -> Vec<OsString> {
+    let volume = |percent: u32| f64::from(percent.min(100)) / 100.0;
+    let mut track = format!("aformat=sample_rates=44100:channel_layouts=stereo,volume={}", volume(music.volume));
+    if let Some(length) = length {
+        let fade = length.min(2.0);
+        track.push_str(&format!(",afade=t=out:st={:.3}:d={fade:.3}", length - fade));
+    }
+    let filter = if audio {
+        format!("[0:a:0]volume={}[own];[1:a:0]{track}[music];[own][music]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=disabled[out]",
+            volume(music.video_volume))
+    } else {
+        format!("[1:a:0]{track}[out]")
+    };
+    let mut args = os(&["-hide_banner", "-loglevel", "error", "-y", "-i"]);
+    args.push(video.into());
+    args.extend(os(&["-stream_loop", "-1", "-i"]));
+    args.push(music.path.clone().into());
+    args.push("-filter_complex".into());
+    args.push(filter.into());
+    args.extend(os(&["-map", "0:v:0", "-map", "[out]", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2"]));
+    match length {
+        Some(length) => args.extend(os(&["-t", &format!("{length:.3}")])),
+        None => args.push("-shortest".into()),
+    }
+    args.extend(os(&["-movflags", "+faststart"]));
+    args.push(target.into());
+    args
+}
+
+/// Replaces `video` (a file in the temp folder) by a copy with the music.
+fn add_music(job: &Job, tools: &Tools, video: &Path, cancel: &AtomicBool) -> Result<(), Failure> {
+    let Some(music) = &job.music else { return Ok(()) };
+    let mixed = video.with_extension("music.mp4");
+    let args = music_args(video, &mixed, music, has_audio(tools, video), length(tools, video));
+    let result = match run(&tools.ffmpeg, &args, cancel) {
+        Err(Failure::Cancelled) => Err(Failure::Cancelled),
+        Ok(()) if has_content(&mixed) => std::fs::rename(&mixed, video).map_err(raw),
+        _ => Err(Failure::Message(Msg::MusicFailed(file_name(&music.path)))),
+    };
+    let _ = std::fs::remove_file(&mixed);
+    result
 }
 
 pub fn single_args(source: &Path, target: &Path, fill: bool) -> Vec<OsString> {
@@ -335,6 +403,10 @@ fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dy
     if !has_content(&partial) {
         return Err(raw("FFmpeg"));
     }
+    if job.music.is_some() {
+        send(Event::Status(Msg::AddingMusic));
+        add_music(job, tools, &partial, cancel)?;
+    }
     let target = unique_video_path(&job.destination, "Samengevoegde_video");
     platform::move_no_replace(&partial, &target).map_err(fail)?;
     Ok(target)
@@ -395,7 +467,9 @@ pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Even
             } else {
                 single_args(source, &partial, job.fill)
             };
-            let result = run(&tools.ffmpeg, &args, cancel);
+            let result = run(&tools.ffmpeg, &args, cancel).and_then(|()| {
+                if has_content(&partial) { add_music(job, tools, &partial, cancel) } else { Ok(()) }
+            });
             match result {
                 Ok(()) if has_content(&partial) => match platform::move_no_replace(&partial, &target) {
                     Ok(()) => {
