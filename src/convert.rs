@@ -7,6 +7,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::time::{Duration, SystemTime};
 
@@ -89,6 +90,28 @@ pub struct Tools {
     pub ffprobe: Option<PathBuf>,
 }
 
+/// What the user can ask for while converting.
+#[derive(Clone, Debug, Default)]
+pub struct Control {
+    /// Suspends FFmpeg until cleared.
+    pub pause: Arc<AtomicBool>,
+    /// Completes the current file, then makes the video from what is done.
+    pub finish: Arc<AtomicBool>,
+}
+
+impl Control {
+    fn finishing(&self) -> bool {
+        self.finish.load(Ordering::SeqCst)
+    }
+
+    /// Waits between files while paused.
+    fn hold(&self, cancel: &AtomicBool) {
+        while self.pause.load(Ordering::SeqCst) && !self.finishing() && !cancel.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Job {
     pub sources: Vec<PathBuf>,
@@ -100,6 +123,7 @@ pub struct Job {
     pub seconds: Vec<u32>,
     pub music: Option<Music>,
     pub output: Output,
+    pub control: Control,
 }
 
 /// What to do with a file that cannot be converted while making one video.
@@ -273,7 +297,7 @@ fn os(items: &[&str]) -> Vec<OsString> {
 }
 
 /// Runs FFmpeg and kills it when cancellation is requested.
-fn run(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool) -> Result<(), Failure> {
+fn run(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool, pause: &AtomicBool) -> Result<(), Failure> {
     if cancel.load(Ordering::SeqCst) {
         return Err(Failure::Cancelled);
     }
@@ -288,7 +312,12 @@ fn run(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool) -> Result<(), Fail
         let _ = stderr.read_to_end(&mut buffer);
         String::from_utf8_lossy(&buffer).into_owned()
     });
+    let mut paused = false;
     let status = loop {
+        let wanted = pause.load(Ordering::SeqCst);
+        if wanted != paused && platform::set_paused(&child, wanted) {
+            paused = wanted;
+        }
         if cancel.load(Ordering::SeqCst) {
             let _ = child.kill();
             let _ = child.wait();
@@ -309,6 +338,26 @@ fn run(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool) -> Result<(), Fail
         Some(s) if s.success() => Ok(()),
         _ => Err(raw(errors.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("FFmpeg error").trim())),
     }
+}
+
+/// The same conversion with the video decoded by the graphics card.
+pub fn gpu_decode(args: &[OsString]) -> Vec<OsString> {
+    let mut args = args.to_vec();
+    let input = args.iter().position(|a| a == "-i").unwrap_or(0);
+    args.splice(input..input, os(&["-hwaccel", "d3d11va"]));
+    args
+}
+
+/// Converts a video. On Windows the graphics card reads it when it can; otherwise,
+/// or when that fails, the processor does everything.
+fn run_video(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool, pause: &AtomicBool) -> Result<(), Failure> {
+    if cfg!(windows) {
+        match run(ffmpeg, &gpu_decode(args), cancel, pause) {
+            Err(Failure::Message(_)) => {}
+            done => return done,
+        }
+    }
+    run(ffmpeg, args, cancel, pause)
 }
 
 fn has_content(path: &Path) -> bool {
@@ -367,7 +416,7 @@ fn add_music(job: &Job, tools: &Tools, video: &Path, cancel: &AtomicBool) -> Res
     let Some(music) = &job.music else { return Ok(()) };
     let mixed = video.with_extension("music.mp4");
     let args = music_args(video, &mixed, music, has_audio(tools, video), length(tools, video));
-    let result = match run(&tools.ffmpeg, &args, cancel) {
+    let result = match run(&tools.ffmpeg, &args, cancel, &job.control.pause) {
         Err(Failure::Cancelled) => Err(Failure::Cancelled),
         Ok(()) if has_content(&mixed) => std::fs::rename(&mixed, video).map_err(raw),
         _ => Err(Failure::Message(Msg::MusicFailed(file_name(&music.path)))),
@@ -469,14 +518,20 @@ fn ask(name: String, reason: Msg, cancel: &AtomicBool, send: &dyn Fn(Event)) -> 
     }
 }
 
-/// Returns the video and the sources that are in it.
-fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dyn Fn(Event)) -> Result<(PathBuf, Vec<String>), Failure> {
+/// Returns the video, the sources that are in it and how many were not reached.
+fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dyn Fn(Event)) -> Result<(PathBuf, Vec<String>, usize), Failure> {
     let fail = |e: std::io::Error| raw(e);
     std::fs::create_dir_all(work).map_err(fail)?;
     let mut list = String::new();
     let mut used = Vec::new();
     let mut skip_all = false;
+    let mut left = 0;
     for (i, source) in job.sources.iter().enumerate() {
+        job.control.hold(cancel);
+        if job.control.finishing() && !used.is_empty() {
+            left = job.sources.len() - i;
+            break;
+        }
         send(Event::Status(Msg::Preparing { i: i + 1, n: job.sources.len(), name: file_name(source) }));
         let segment = work.join(format!("segment_{}.mp4", random_id()));
         let args = if is_photo(source) {
@@ -484,7 +539,12 @@ fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dy
         } else {
             segment_args(source, &segment, job.fill, has_audio(tools, source), &job.output)
         };
-        let problem = match run(&tools.ffmpeg, &args, cancel) {
+        let result = if is_photo(source) {
+            run(&tools.ffmpeg, &args, cancel, &job.control.pause)
+        } else {
+            run_video(&tools.ffmpeg, &args, cancel, &job.control.pause)
+        };
+        let problem = match result {
             Err(Failure::Cancelled) => return Err(Failure::Cancelled),
             Ok(()) if has_content(&segment) => None,
             Err(Failure::Message(e)) => Some(reason(e)),
@@ -519,7 +579,7 @@ fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dy
     args.push(concat.into());
     args.extend(os(&["-c", "copy", "-movflags", "+faststart"]));
     args.push(partial.clone().into());
-    run(&tools.ffmpeg, &args, cancel)?;
+    run(&tools.ffmpeg, &args, cancel, &job.control.pause)?;
     if !has_content(&partial) {
         return Err(raw("FFmpeg"));
     }
@@ -529,7 +589,7 @@ fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dy
     }
     let target = unique_video_path(&job.destination, &format!("Samengevoegde_video{}", job.output.suffix()));
     platform::move_no_replace(&partial, &target).map_err(fail)?;
-    Ok((target, used))
+    Ok((target, used, left))
 }
 
 /// Replaces the common technical messages of FFmpeg and Windows by a readable one.
@@ -557,9 +617,12 @@ pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Even
         let result = combine(job, tools, &work, cancel, send);
         let _ = std::fs::remove_dir_all(&work);
         match result {
-            Ok((target, used)) => {
+            Ok((target, used, left)) => {
                 ok = 1;
-                failed = job.sources.len() - used.len();
+                failed = job.sources.len() - used.len() - left;
+                if let Some(last) = used.last().filter(|_| left > 0) {
+                    send(Event::Log(Msg::PartOnly { used: used.len(), left, last: last.clone() }));
+                }
                 send(Event::Progress(job.sources.len() + 1));
                 send(Event::Log(Msg::CombinedFile(target.display().to_string())));
                 send(Event::Log(Msg::OrderUsed));
@@ -575,7 +638,12 @@ pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Even
         }
     } else {
         for (i, source) in job.sources.iter().enumerate() {
+            job.control.hold(cancel);
             if cancel.load(Ordering::SeqCst) {
+                break;
+            }
+            if job.control.finishing() && i > 0 {
+                send(Event::Log(Msg::PartOnly { used: ok, left: job.sources.len() - i, last: file_name(&job.sources[i - 1]) }));
                 break;
             }
             let name = file_name(source);
@@ -588,7 +656,12 @@ pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Even
             } else {
                 single_args(source, &partial, job.fill, &job.output)
             };
-            let result = run(&tools.ffmpeg, &args, cancel).and_then(|()| {
+            let converted = if is_photo(source) {
+                run(&tools.ffmpeg, &args, cancel, &job.control.pause)
+            } else {
+                run_video(&tools.ffmpeg, &args, cancel, &job.control.pause)
+            };
+            let result = converted.and_then(|()| {
                 if has_content(&partial) { add_music(job, tools, &partial, cancel) } else { Ok(()) }
             });
             match result {

@@ -1,6 +1,6 @@
 #define MyAppName "Memory Ball Video Maker"
 #ifndef MyAppVersion
-  #define MyAppVersion "2.2.3"
+  #define MyAppVersion "2.2.4"
 #endif
 #define MyAppPublisher "Memory Ball Video Maker"
 #define MyAppExeName "CrystalBall-VideoConverter.exe"

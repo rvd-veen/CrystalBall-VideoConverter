@@ -42,7 +42,9 @@ pub enum Msg {
     ConfirmCopyTitle, ConfirmCopy { n: usize, folder: String, other: usize },
     Subtitle, Format, Adjust, SizeLabel, QualityLabel, SizeName(u32, u32), QualityNormal, QualityHigh, QualityBest,
     FormatBall, FormatOther, BackToBall,
-    PlayFile(String), EnlargeFile(String), CannotRead(String), NothingLeft, AskSkipTitle, AskSkip { name: String, reason: Box<Msg> }, Skip, SkipAll,
+    PlayFile(String), EnlargeFile(String), Pause, Resume, FinishAndKeep, Finishing, Paused, ConfirmStopTitle, ConfirmStop(usize),
+    PartOnly { used: usize, left: usize, last: String }, Took(u64), WithDuration(Box<Msg>, u64),
+    Speed { done: usize, total: usize, per_minute: String, left: Option<u64>, busy: u64 }, CannotRead(String), NothingLeft, AskSkipTitle, AskSkip { name: String, reason: Box<Msg> }, Skip, SkipAll,
     DoneSkipped { ok: usize, skipped: Vec<Msg> }, MoreSettings, DropNow, DropNowHint, MusicDrop, Made(usize),
     CopyingTo(String), Copying { i: usize, n: usize, name: String },
     Disconnected, AlreadyExists, Copied(String), SizeMismatch,
@@ -94,6 +96,25 @@ impl Msg {
             Missing(name) => t!("Niet gevonden en overgeslagen: {name}", "Not found and skipped: {name}"),
             PlayFile(name) => t!("{name} afspelen", "Play {name}"),
             EnlargeFile(name) => t!("{name} vergroten", "Enlarge {name}"),
+            Pause => t!("Pauzeren", "Pause"),
+            Resume => t!("Hervatten", "Resume"),
+            FinishAndKeep => t!("Stoppen en bewaren", "Stop and keep"),
+            Finishing => t!("Dit bestand wordt afgemaakt, daarna wordt de video opgeslagen...", "Finishing this file, then saving the video..."),
+            Paused => t!("Gepauzeerd. Kies Hervatten om door te gaan.", "Paused. Choose Resume to continue."),
+            ConfirmStopTitle => t!("Alles annuleren?", "Cancel everything?"),
+            ConfirmStop(n) => t!("Er zijn {n} bestanden klaar. Annuleren gooit dat werk weg. Wil je het bewaren, kies dan Nee en daarna Stoppen en bewaren.\n\nToch annuleren?", "{n} files are done. Cancelling throws that work away. To keep it, choose No and then Stop and keep.\n\nCancel anyway?"),
+            PartOnly { used, left, last } => t!("Je video is opgeslagen. Gestopt op jouw verzoek: {used} bestanden verwerkt, tot en met '{last}'. Niet verwerkt: {left}.", "Your video is saved. Stopped as you asked: {used} files processed, up to '{last}'. Not processed: {left}."),
+            Took(seconds) => {
+                let time = duration(*seconds);
+                t!("Duur: {time}.", "Time taken: {time}.")
+            }
+            WithDuration(body, seconds) => format!("{}\n\n{}", body.text(lang), Took(*seconds).text(lang)),
+            Speed { done, total, per_minute, left, busy } => {
+                let busy = duration(*busy);
+                let speed = if per_minute.is_empty() { String::new() } else { format!(" · {per_minute} {}", if lang == Lang::Nl { "per minuut" } else { "per minute" }) };
+                let left = left.map(|s| format!(" · {} {}", if lang == Lang::Nl { "nog ongeveer" } else { "about" }, duration(s) + if lang == Lang::Nl { "" } else { " left" })).unwrap_or_default();
+                t!("{done} van {total}{speed}{left} · bezig {busy}", "{done} of {total}{speed}{left} · running {busy}")
+            }
             CannotRead(detail) => t!("Kan niet worden gelezen of omgezet.\nTechnische melding: {detail}", "Cannot be read or converted.\nTechnical message: {detail}"),
             NothingLeft => t!("Geen enkel bestand kon worden omgezet, dus er is geen video gemaakt.", "No file could be converted, so no video was made."),
             AskSkipTitle => t!("Bestand overslaan?", "Skip this file?"),
@@ -284,5 +305,14 @@ impl Msg {
             BusyCopy => t!("Er wordt nog gekopieerd. Wil je dat stoppen en de app afsluiten? Volledig gekopieerde video's blijven staan.", "Videos are still being copied. Do you want to stop and close the app? Fully copied videos are kept."),
             FolderError(e) => t!("De gebruikersmappen konden niet worden aangemaakt. Controleer de toegangsrechten.\n{e}", "The user folders could not be created. Check your permissions.\n{e}"),
         }
+    }
+}
+
+/// "45 sec", "12 min" or "1 u 05 min".
+fn duration(seconds: u64) -> String {
+    match seconds {
+        0..=59 => format!("{seconds} sec"),
+        60..=3599 => format!("{} min", (seconds + 30) / 60),
+        _ => format!("{} u {:02} min", seconds / 3600, seconds % 3600 / 60),
     }
 }

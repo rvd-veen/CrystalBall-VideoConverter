@@ -46,7 +46,9 @@ Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte
 - Optioneel achtergrondmuziek toevoegen (MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA) en het volume van de muziek en van je video's apart instellen. Beveiligde muziek van streamingdiensten werkt niet.
 - Zelf een uitvoermap kiezen en de video's naar de map `VIDEO` op het apparaat kopiëren. Bestaande bestanden worden nooit overschreven.
 - Kan een bestand niet worden omgezet tijdens het samenvoegen, dan zie je de reden en kies je overslaan of stoppen.
-- Een conversie veilig stoppen. Voltooide video's blijven bewaard en tijdelijke bestanden worden opgeruimd.
+- Een conversie pauzeren, **stoppen en bewaren** (de video wordt gemaakt van wat klaar is) of annuleren, met snelheid en resterende tijd in beeld.
+- Op Windows leest de videokaart de video's waar dat kan; anders doet de processor het.
+- Een conversie veilig annuleren. Voltooide video's blijven bewaard en tijdelijke bestanden worden opgeruimd.
 - Onder **Eerder gemaakt** de video's terugzien die nog in je bewaarmap staan, en afspelen.
 - Handmatig controleren op updates. Een gedownloade installer wordt alleen gestart als de SHA-256 klopt met die op GitHub.
 - Nederlands en Engels, in de app en in de installer.
@@ -116,7 +118,9 @@ Not every model has been tested and sellers may differ. Try one short video firs
 - Optionally adds background music (MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA), with separate volumes for the music and for your videos. Protected music from streaming services does not work.
 - Lets you choose an output folder and copy the videos to the `VIDEO` folder on the device. Existing files are never overwritten.
 - If a file cannot be converted while combining, you see the reason and choose to skip it or stop.
-- Stops a conversion safely. Completed videos are kept and temporary files are removed.
+- Pause a conversion, **stop and keep** (the video is made from what is done) or cancel, with speed and time left shown.
+- On Windows the graphics card reads the videos when it can; otherwise the processor does.
+- Cancels a conversion safely. Completed videos are kept and temporary files are removed.
 - Lists the videos still in your save folder under **Made earlier**, ready to play.
 - Checks for updates when you ask it to. A downloaded installer is only started when its SHA-256 matches the one on GitHub.
 - Dutch and English, in the application and in the installer.

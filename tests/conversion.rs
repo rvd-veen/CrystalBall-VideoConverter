@@ -51,7 +51,7 @@ fn files(dir: &Path) -> Vec<PathBuf> {
 fn job(dir: &Path, sources: Vec<PathBuf>, fill: bool, combine: bool) -> Job {
     let destination = dir.join("out");
     std::fs::create_dir_all(&destination).unwrap();
-    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None, output: Output::BALL }
+    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None, output: Output::BALL, control: Default::default() }
 }
 
 /// `rate` is empty for combined files: at each joint one frame lasts a few milliseconds longer
@@ -340,6 +340,7 @@ fn a_broken_file_can_be_skipped_or_stops_the_combined_video() {
             seconds: vec![4, 4],
             music: None,
             output: convert::Output::BALL,
+            control: Default::default(),
         };
         let mut asked = Vec::new();
         let events = Mutex::new(Vec::new());
@@ -354,4 +355,62 @@ fn a_broken_file_can_be_skipped_or_stops_the_combined_video() {
         assert_eq!(std::fs::read_dir(&out).unwrap().count(), videos);
     }
     assert!(broken.is_file() && good.is_file());
+}
+
+#[test]
+fn stop_and_keep_makes_a_video_of_what_is_done_and_pause_waits() {
+    let dir = temp();
+    let sources: Vec<PathBuf> = (1..=3).map(|i| dir.join(format!("clip{i}.mp4"))).collect();
+    for source in &sources {
+        sample(source, "320x240", 2, true);
+    }
+    for combine in [true, false] {
+        let mut work = job(&dir.join(combine.to_string()), sources.clone(), false, combine);
+        work.control = Default::default();
+        let control = work.control.clone();
+        let events = Mutex::new(Vec::new());
+        let started = Instant::now();
+        convert::process(&work, &tools(), &AtomicBool::new(false), &|e| {
+            // Asked while the first file is being converted; paused for a moment after it.
+            if matches!(e, Event::Progress(1)) {
+                control.pause.store(true, Ordering::SeqCst);
+                let control = control.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(600));
+                    control.pause.store(false, Ordering::SeqCst);
+                });
+            }
+            if matches!(e, Event::Status(_)) {
+                control.finish.store(true, Ordering::SeqCst);
+            }
+            events.lock().unwrap().push(e);
+        });
+        assert!(started.elapsed() >= Duration::from_millis(600) || !combine);
+        let made = files(&work.destination);
+        assert_eq!(made.len(), 1, "{combine}");
+        assert!((duration(&made[0]) - 2.0).abs() < 0.5);
+        let events = events.into_inner().unwrap();
+        assert!(matches!(events.last(), Some(Event::Finished { ok: 1, failed: 0, cancelled: false })), "{events:?}");
+    }
+    assert!(sources.iter().all(|s| s.is_file()));
+}
+
+#[test]
+fn the_graphics_card_option_goes_before_the_input() {
+    let args = convert::segment_args(Path::new("a.mp4"), Path::new("b.mp4"), false, true, &Output::BALL);
+    let gpu = convert::gpu_decode(&args);
+    let at = gpu.iter().position(|a| a == "-hwaccel").unwrap();
+    assert_eq!(gpu[at + 2], "-i");
+    assert_eq!(gpu.len(), args.len() + 2);
+}
+
+#[test]
+fn a_running_ffmpeg_can_be_suspended_and_resumed() {
+    let mut child = Command::new(exe("ffmpeg"))
+        .args(["-loglevel", "quiet", "-re", "-f", "lavfi", "-i", "testsrc=duration=1", "-f", "null", "-"]).spawn().unwrap();
+    assert!(crystalball_videoconverter::platform::set_paused(&child, true));
+    std::thread::sleep(Duration::from_millis(1800));
+    assert!(child.try_wait().unwrap().is_none(), "a suspended process does not finish");
+    assert!(crystalball_videoconverter::platform::set_paused(&child, false));
+    assert!(child.wait().unwrap().success());
 }

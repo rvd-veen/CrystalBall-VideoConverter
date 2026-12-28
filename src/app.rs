@@ -4,13 +4,13 @@ use crate::convert;
 use crate::i18n::{Lang, Msg};
 use crate::{platform, thumbs, update, usb};
 use eframe::egui;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use chrono::Datelike;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 #[derive(Clone, Copy)]
 enum Pick {
@@ -140,6 +140,7 @@ pub enum Dialog {
     ConfirmCopy { folder: PathBuf, files: Vec<PathBuf> },
     ConfirmUpdate { version: String, url: String, size: u64, sha256: String },
     ConfirmClose,
+    ConfirmStop,
     Photo { path: PathBuf, picture: Option<egui::TextureHandle>, failed: bool },
     AskSkip { name: String, reason: Msg, reply: Sender<convert::Answer> },
 }
@@ -174,6 +175,8 @@ pub struct App {
     pub status: Msg,
     pub log: Vec<Msg>,
     progress: (usize, usize),
+    control: convert::Control,
+    clock: Clock,
     cancel: Arc<AtomicBool>,
     close_after: bool,
     allow_close: bool,
@@ -216,6 +219,8 @@ impl App {
             status: Msg::Ready,
             log: Vec::new(),
             progress: (0, 0),
+            control: Default::default(),
+            clock: Clock::new(),
             cancel: Arc::new(AtomicBool::new(false)),
             close_after: false,
             allow_close: false,
@@ -472,7 +477,10 @@ impl App {
             combine: self.combine,
             output: self.format,
             seconds: self.files.iter().map(|f| self.seconds(f)).collect(),
+            control: Default::default(),
         };
+        self.control = job.control.clone();
+        self.clock = Clock::new();
         self.busy = Busy::Converting;
         self.cancel.store(false, Ordering::SeqCst);
         self.details = !missing.is_empty();
@@ -481,6 +489,65 @@ impl App {
         self.spawn(ctx, move |send, cancel| {
             convert::process(&job, &tools, cancel, &|e| send(Worker::Convert(e)));
         });
+    }
+
+    fn toggle_pause(&mut self) {
+        let paused = !self.control.pause.load(Ordering::SeqCst);
+        self.control.pause.store(paused, Ordering::SeqCst);
+        self.clock.pause(paused);
+    }
+
+    fn finish_early(&mut self) {
+        self.control.finish.store(true, Ordering::SeqCst);
+        if self.control.pause.load(Ordering::SeqCst) {
+            self.toggle_pause();
+        }
+    }
+
+    /// Progress, speed and buttons while converting.
+    fn converting(&mut self, ui: &mut egui::Ui) {
+        let steps = self.progress.1;
+        // The last step of a combined video is the merging itself.
+        let total = steps.saturating_sub(usize::from(self.combine));
+        let done = self.progress.0.min(total);
+        let fraction = if steps == 0 { 0.0 } else { self.progress.0 as f32 / steps as f32 };
+        ui.scope(|ui| {
+            // The panel is white: without this the empty part of the bar cannot be seen.
+            ui.visuals_mut().extreme_bg_color = egui::Color32::from_rgb(222, 228, 240);
+            ui.add(egui::ProgressBar::new(fraction).show_percentage());
+        });
+        let rate = self.clock.per_second();
+        let finishing = self.control.finish.load(Ordering::SeqCst);
+        let paused = self.control.pause.load(Ordering::SeqCst);
+        let speed = Msg::Speed {
+            done,
+            total,
+            per_minute: rate.map(|r| {
+                let text = format!("{:.1}", r * 60.0);
+                if self.lang == Lang::Nl { text.replace('.', ",") } else { text }
+            }).unwrap_or_default(),
+            left: rate.filter(|_| !finishing && done < total).map(|r| ((total - done) as f64 / r) as u64),
+            busy: self.clock.busy().as_secs(),
+        };
+        ui.add(egui::Label::new(self.t(speed)).wrap());
+        let running = !self.cancel.load(Ordering::SeqCst);
+        ui.horizontal_wrapped(|ui| {
+            if self.button(ui, running, if paused { Msg::Resume } else { Msg::Pause }) {
+                self.toggle_pause();
+            }
+            if self.button(ui, running && !finishing && done < total, Msg::FinishAndKeep) {
+                self.finish_early();
+            }
+            if self.button(ui, running, Msg::Cancel) {
+                if self.combine && done > 0 {
+                    self.dialog = Some(Dialog::ConfirmStop);
+                } else {
+                    self.stop();
+                }
+            }
+        });
+        // The time shown keeps counting, also between two files.
+        ui.ctx().request_repaint_after(Duration::from_secs(1));
     }
 
     fn stop(&mut self) {
@@ -592,7 +659,13 @@ impl App {
                     }
                 }
                 Worker::Convert(convert::Event::Log(m)) | Worker::Copy(usb::Event::Log(m)) => self.log.push(m),
-                Worker::Convert(convert::Event::Progress(p)) | Worker::Copy(usb::Event::Progress(p)) => self.progress.0 = p,
+                Worker::Convert(convert::Event::Progress(p)) => {
+                    self.progress.0 = p;
+                    if p <= self.progress.1.saturating_sub(usize::from(self.combine)) {
+                        self.clock.mark(p);
+                    }
+                }
+                Worker::Copy(usb::Event::Progress(p)) => self.progress.0 = p,
                 Worker::Convert(convert::Event::Finished { ok, failed, cancelled }) => {
                     self.busy = Busy::Idle;
                     self.refresh_history();
@@ -603,14 +676,19 @@ impl App {
                     } else {
                         self.status = Msg::DoneStatus { ok, failed };
                         let skipped: Vec<Msg> = self.log.iter().filter(|m| matches!(m, Msg::ItemError { .. })).cloned().collect();
+                        let part = self.log.iter().find(|m| matches!(m, Msg::PartOnly { .. })).cloned();
                         let body = if !skipped.is_empty() && ok > 0 {
                             Msg::DoneSkipped { ok, skipped }
+                        } else if let Some(part) = part.filter(|_| ok > 0 && failed == 0) {
+                            part
                         } else if failed > 0 {
                             Msg::DoneWithErrors { ok, failed }
                         } else {
                             Msg::Done { ok }
                         };
-                        self.info(Msg::DoneTitle, body);
+                        let seconds = self.clock.busy().as_secs();
+                        self.log.push(Msg::Took(seconds));
+                        self.info(Msg::DoneTitle, Msg::WithDuration(Box::new(body), seconds));
                     }
                     self.finish_close(ctx);
                 }
@@ -661,7 +739,7 @@ impl App {
             self.allow_close = true;
             self.dialog = None;
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-        } else if matches!(self.dialog, Some(Dialog::ConfirmClose)) {
+        } else if matches!(self.dialog, Some(Dialog::ConfirmClose | Dialog::ConfirmStop)) {
             self.dialog = None;
         }
     }
@@ -1114,14 +1192,21 @@ impl App {
                 }
             });
         });
-        if matches!(self.busy, Busy::Converting | Busy::Copying) {
+        if self.busy == Busy::Converting {
+            self.converting(ui);
+        } else if self.busy == Busy::Copying {
             let fraction = if self.progress.1 == 0 { 0.0 } else { self.progress.0 as f32 / self.progress.1 as f32 };
             ui.add(egui::ProgressBar::new(fraction));
             if self.button(ui, !self.cancel.load(Ordering::SeqCst), Msg::Stop) {
                 self.stop();
             }
         }
-        ui.add(egui::Label::new(self.t(self.status.clone())).wrap());
+        let status = match self.busy {
+            Busy::Converting if self.control.pause.load(Ordering::SeqCst) => Msg::Paused,
+            Busy::Converting if self.control.finish.load(Ordering::SeqCst) && !self.cancel.load(Ordering::SeqCst) => Msg::Finishing,
+            _ => self.status.clone(),
+        };
+        ui.add(egui::Label::new(self.t(status)).wrap());
     }
 
     fn history_list(&mut self, ui: &mut egui::Ui) {
@@ -1221,6 +1306,7 @@ impl App {
             Dialog::ConfirmUpdate { version, .. } => (Msg::UpdateAvailableTitle, Msg::UpdateAvailable { latest: version.clone(), current: VERSION.into() }),
             Dialog::Photo { .. } => return,
             Dialog::AskSkip { name, reason, .. } => (Msg::AskSkipTitle, Msg::AskSkip { name: name.clone(), reason: Box::new(reason.clone()) }),
+            Dialog::ConfirmStop => (Msg::ConfirmStopTitle, Msg::ConfirmStop(self.progress.0)),
             Dialog::ConfirmClose => (Msg::BusyTitle, if self.busy == Busy::Copying { Msg::BusyCopy } else { Msg::BusyConvert }),
         };
         let mut answer = None;
@@ -1275,6 +1361,7 @@ impl App {
                 Dialog::PickDevice { mut targets, choice, files } => self.check_target(targets.swap_remove(choice).video_folder, files),
                 Dialog::ConfirmCopy { folder, files } => self.start_copy(ctx, folder, files),
                 Dialog::ConfirmUpdate { version, url, size, sha256 } => self.start_download(ctx, version, url, size, sha256),
+                Dialog::ConfirmStop => self.stop(),
                 Dialog::ConfirmClose => {
                     self.close_after = true;
                     self.cancel.store(true, Ordering::SeqCst);
@@ -1282,6 +1369,46 @@ impl App {
                 }
             },
         }
+    }
+}
+
+/// Time spent converting, without pauses, and when each file was done.
+struct Clock {
+    started: Instant,
+    paused_since: Option<Instant>,
+    paused: Duration,
+    marks: VecDeque<(usize, Duration)>,
+}
+
+impl Clock {
+    fn new() -> Self {
+        Clock { started: Instant::now(), paused_since: None, paused: Duration::ZERO, marks: VecDeque::from([(0, Duration::ZERO)]) }
+    }
+
+    fn busy(&self) -> Duration {
+        self.paused_since.unwrap_or_else(Instant::now).duration_since(self.started).saturating_sub(self.paused)
+    }
+
+    fn pause(&mut self, pause: bool) {
+        if pause {
+            self.paused_since.get_or_insert_with(Instant::now);
+        } else if let Some(since) = self.paused_since.take() {
+            self.paused += since.elapsed();
+        }
+    }
+
+    fn mark(&mut self, done: usize) {
+        self.marks.push_back((done, self.busy()));
+        if self.marks.len() > 21 {
+            self.marks.pop_front();
+        }
+    }
+
+    /// Files per second over the last twenty, once there are enough to say something.
+    fn per_second(&self) -> Option<f64> {
+        let ((first, from), (last, to)) = (self.marks.front()?, self.marks.back()?);
+        let seconds = to.saturating_sub(*from).as_secs_f64();
+        (last - first >= 2 && seconds > 0.0).then(|| (last - first) as f64 / seconds)
     }
 }
 

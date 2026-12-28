@@ -112,6 +112,18 @@ mod imp {
         Ok(())
     }
 
+    // Not in the Windows SDK headers, but present in every Windows version.
+    #[link(name = "ntdll")]
+    extern "system" {
+        fn NtSuspendProcess(process: *mut std::ffi::c_void) -> i32;
+        fn NtResumeProcess(process: *mut std::ffi::c_void) -> i32;
+    }
+
+    pub fn set_paused(child: &Child, paused: bool) -> bool {
+        let process = child.as_raw_handle() as *mut std::ffi::c_void;
+        unsafe { (if paused { NtSuspendProcess(process) } else { NtResumeProcess(process) }) >= 0 }
+    }
+
     pub fn hide_console(command: &mut Command) {
         command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
@@ -162,6 +174,10 @@ mod imp {
         Command::new(path).spawn().map(|_| ())
     }
     pub fn hide_console(_command: &mut Command) {}
+    pub fn set_paused(child: &Child, paused: bool) -> bool {
+        let signal = if paused { "-STOP" } else { "-CONT" };
+        Command::new("kill").args([signal, &child.id().to_string()]).status().is_ok_and(|s| s.success())
+    }
     pub fn kill_with_parent(_child: &Child) {}
 }
 
