@@ -68,13 +68,22 @@ jobs:
         with:
           name: MemoryBall-VideoMaker-Setup-${{ steps.version.outputs.version }}
           path: output/MemoryBall-VideoMaker-Setup-${{ steps.version.outputs.version }}.exe
+      # Built from its tag, so that the upgrade test does not depend on an old release being kept.
+      - name: Build the 1.0.6 installer
+        shell: pwsh
+        run: |
+          git fetch --depth 1 origin "+refs/tags/v1.0.6:refs/tags/v1.0.6"
+          git worktree add --detach old106 v1.0.6
+          if ($LASTEXITCODE -ne 0) { throw "Tag v1.0.6 is missing." }
+          New-Item -ItemType Directory -Force old106/publish | Out-Null
+          Copy-Item old106/CrystalBall-VideoConverter.ps1, old106/installer/CrystalBall-Launcher.vbs, old106/assets/CrystalBall.ico old106/publish/
+          Copy-Item publish/ffmpeg, publish/LICENSES old106/publish/ -Recurse
+          iscc old106/installer/CrystalBall-VideoConverter.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation of 1.0.6 failed." }
       - name: End-to-end test (install, upgrade, use, uninstall)
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v1.0.6 --pattern "CrystalBall-Video-Converter-Setup-1.0.6.exe" --dir old
-          ./scripts/e2e.ps1 -Installer "$pwd\output\MemoryBall-VideoMaker-Setup-${{ steps.version.outputs.version }}.exe" -OldInstaller "$pwd\old\CrystalBall-Video-Converter-Setup-1.0.6.exe" -FfmpegDir "$pwd\publish\ffmpeg\bin"
+          ./scripts/e2e.ps1 -Installer "$pwd\output\MemoryBall-VideoMaker-Setup-${{ steps.version.outputs.version }}.exe" -OldInstaller "$pwd\old106\output\CrystalBall-Video-Converter-Setup-1.0.6.exe" -FfmpegDir "$pwd\publish\ffmpeg\bin"
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v5

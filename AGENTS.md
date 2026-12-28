@@ -88,7 +88,7 @@ Not covered by automation, so test by hand: playback on the Crystal Ball device,
 
 - Change the version in `Cargo.toml` (and commit the updated `Cargo.lock`).
 - Use semantic versioning; the tag is `vX.Y.Z`.
-- Keep the `v1.0.6` release and its installer: the workflow downloads it for the upgrade test.
+- Keep the `v1.0.6` tag: the workflow builds the old installer from it for the upgrade test.
 - Do not create or push a release tag unless explicitly authorized by the owner.
 - The installer is `MemoryBall-VideoMaker-Setup-X.Y.Z.exe`. The release job also attaches a copy named `CrystalBall-Video-Converter-Setup-X.Y.Z.exe`, because versions up to 2.2.2 only update from that name. Removing the copy needs the owner's decision.
 
