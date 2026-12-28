@@ -67,7 +67,7 @@ De installer is niet digitaal ondertekend. Windows kan daarom waarschuwen voor e
 1. Voeg je video's en foto's toe.
 2. Kies hoe het beeld passend wordt gemaakt en of je wilt samenvoegen.
 3. Klik op **Maak video**.
-4. Sluit de kristallen bol aan en klik op **Zet op Crystal Ball**.
+4. Sluit de kristallen bol aan en klik op **Zet op apparaat**. De knop is grijs zolang er geen apparaat met een map `VIDEO` is aangesloten.
 
 ### Waar staan de bestanden?
 - Programma: `%ProgramFiles%\MemoryBallVideoMaker` (bij een update van een eerdere versie blijft het `CrystalBallVideoConverter`)
@@ -139,7 +139,7 @@ The installer is not digitally signed, so Windows may warn about an unknown publ
 1. Add your videos and photos.
 2. Choose how the image should fit and whether to combine them.
 3. Click **Make video**.
-4. Connect the Crystal Ball and click **Put on Crystal Ball**.
+4. Connect the Crystal Ball and click **Put on device**. The button is greyed out while no device with a `VIDEO` folder is connected.
 
 ### Where are the files?
 - Program: `%ProgramFiles%\MemoryBallVideoMaker` (an update of an earlier version stays in `CrystalBallVideoConverter`)

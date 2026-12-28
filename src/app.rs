@@ -125,6 +125,8 @@ pub enum Busy {
 
 enum Worker {
     Crashed,
+    /// Whether a device with a VIDEO folder is connected.
+    Device(bool),
     Photo(PathBuf, Option<egui::ColorImage>),
     Convert(convert::Event),
     Copy(usb::Event),
@@ -176,6 +178,8 @@ pub struct App {
     pub log: Vec<Msg>,
     progress: (usize, usize),
     control: convert::Control,
+    device: bool,
+    watching: bool,
     clock: Clock,
     cancel: Arc<AtomicBool>,
     close_after: bool,
@@ -221,6 +225,8 @@ impl App {
             progress: (0, 0),
             control: Default::default(),
             clock: Clock::new(),
+            device: false,
+            watching: false,
             cancel: Arc::new(AtomicBool::new(false)),
             close_after: false,
             allow_close: false,
@@ -631,9 +637,32 @@ impl App {
         self.info(Msg::UpdateFailedTitle, body);
     }
 
+    /// Looks every two seconds, off the window thread, whether a device is connected.
+    fn watch_devices(&mut self, ctx: &egui::Context) {
+        if std::mem::replace(&mut self.watching, true) {
+            return;
+        }
+        let (sender, ctx) = (self.sender.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let mut known = false;
+            loop {
+                let found = platform::drives().is_ok_and(|d| !usb::targets(d).is_empty());
+                if found != known {
+                    known = found;
+                    if sender.send(Worker::Device(found)).is_err() {
+                        break;
+                    }
+                    ctx.request_repaint();
+                }
+                std::thread::sleep(Duration::from_secs(2));
+            }
+        });
+    }
+
     /// Handles everything the worker threads reported.
     pub fn poll(&mut self, ctx: &egui::Context) {
         self.receive_previews(ctx);
+        self.watch_devices(ctx);
         while let Ok(event) = self.receiver.try_recv() {
             match event {
                 Worker::Photo(loaded, image) => {
@@ -644,6 +673,7 @@ impl App {
                         }
                     }
                 }
+                Worker::Device(found) => self.device = found,
                 Worker::Crashed => {
                     self.busy = Busy::Idle;
                     self.status = Msg::Unexpected;
@@ -1187,11 +1217,14 @@ impl App {
                 if self.big_button(ui, idle, Msg::Start, true, width) {
                     self.start(ctx);
                 }
-                if self.big_button(ui, idle, Msg::Copy, false, width) {
+                if self.big_button(ui, idle && self.device, Msg::Copy, false, width) {
                     self.prepare_copy();
                 }
             });
         });
+        if idle && !self.device {
+            ui.add(egui::Label::new(egui::RichText::new(self.t(Msg::ConnectHint)).color(GREY)).wrap());
+        }
         if self.busy == Busy::Converting {
             self.converting(ui);
         } else if self.busy == Busy::Copying {

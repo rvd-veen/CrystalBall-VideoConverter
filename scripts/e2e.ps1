@@ -133,9 +133,12 @@ foreach ($pair in @(@("+ Toevoegen", "Selecteer video's en foto's"), @('Wijzig',
 
 Write-Host '--- copy to a device (subst drive)'
 $device = New-Item -ItemType Directory -Force (Join-Path $work 'device\VIDEO')
+Assert (-not (Find $p 'Zet op apparaat').Current.IsEnabled) 'no device: the copy button is greyed out'
 subst X: (Split-Path $device)
 try {
-    Click $p 'Zet op Crystal Ball'
+    Start-Sleep -Seconds 5
+    Assert ((Find $p 'Zet op apparaat').Current.IsEnabled) 'device connected: the copy button works'
+    Click $p 'Zet op apparaat'
     Click $p 'Ja'
     Find $p 'Ja' | Out-Null
     Screenshot '3-kopieren'
@@ -143,7 +146,7 @@ try {
     Find $p 'OK' 60 | Out-Null
     Click $p 'OK'
     Assert (@(Get-ChildItem -LiteralPath $device -Filter *.mp4).Count -eq 4) 'four videos on the device'
-    Click $p 'Zet op Crystal Ball'
+    Click $p 'Zet op apparaat'
     Click $p 'Ja'
     Find $p "Alle video's staan al op de kristallen bol. Er is niets gekopieerd." | Out-Null
     Click $p 'OK'
