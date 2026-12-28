@@ -40,7 +40,7 @@ pub enum Msg {
     AllPresentTitle, AllPresent, UnavailableTitle, Unavailable,
     NoSpaceTitle, NoSpace { need: u64, free: u64 },
     ConfirmCopyTitle, ConfirmCopy { n: usize, folder: String, other: usize },
-    TitleOther, Format, Adjust, SizeLabel, QualityLabel, SizeName(u32, u32), QualityNormal, QualityHigh, QualityBest,
+    Subtitle, Format, Adjust, SizeLabel, QualityLabel, SizeName(u32, u32), QualityNormal, QualityHigh, QualityBest,
     FormatBall, FormatOther, BackToBall,
     CopyingTo(String), Copying { i: usize, n: usize, name: String },
     Disconnected, AlreadyExists, Copied(String), SizeMismatch,
@@ -68,7 +68,7 @@ impl Msg {
             };
         }
         match self {
-            Title => t!("Zet je video's en foto's op je Crystal Ball", "Put your videos and photos on your Crystal Ball"),
+            Title => t!("Memory Ball Video Maker", "Memory Ball Video Maker"),
             DropHint => t!("Sleep video's en foto's hierheen, of kies ze met de knop.", "Drag videos and photos here, or pick them with the button."),
             AddVideos => t!("+ Toevoegen", "+ Add"),
             Clear => t!("Lijst leegmaken", "Clear list"),
@@ -204,7 +204,7 @@ impl Msg {
                 };
                 t!("{n} nieuwe video('s) worden gekopieerd naar:\n{folder}\n\n{warning}Bestaande bestanden blijven staan. Doorgaan?", "{n} new video(s) will be copied to:\n{folder}\n\n{warning}Existing files will be kept. Continue?")
             }
-            TitleOther => t!("Maak een video van je video's en foto's", "Make a video from your videos and photos"),
+            Subtitle => t!("Video's, foto's en muziek in één filmpje: voor je memory ball (Crystal Ball) en voor andere schermen en apps.", "Videos, photos and music in one movie: for your memory ball (Crystal Ball) and for other screens and apps."),
             Format => t!("Formaat en kwaliteit:", "Format and quality:"),
             Adjust => t!("Aanpassen", "Adjust"),
             SizeLabel => t!("Formaat", "Size"),

@@ -9,7 +9,7 @@ meta = json.loads(subprocess.check_output(
      "--filter-platform", "x86_64-pc-windows-msvc"]))
 used = {node["id"] for node in meta["resolve"]["nodes"]}
 with open(sys.argv[1], "w", encoding="utf-8") as out:
-    out.write("Third-party Rust components in Crystal Ball Video Converter\n")
+    out.write("Third-party Rust components in Memory Ball Video Maker\n")
     for package in sorted(meta["packages"], key=lambda p: p["name"]):
         if package["id"] not in used or package["name"] == "crystalball-videoconverter":
             continue

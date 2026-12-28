@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for considering contributing to Crystal Ball Video Converter.
+Thank you for considering contributing to Memory Ball Video Maker.
 
 ## Changes
 

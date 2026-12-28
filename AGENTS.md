@@ -107,3 +107,7 @@ When acting on this repository:
 - [CONTRIBUTING.md](CONTRIBUTING.md) — contribution and review expectations.
 - [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) — signing status and release trust.
 - [MIT License](LICENSE).
+
+## Name
+
+The visible name is Memory Ball Video Maker (formerly Crystal Ball Video Converter). Repository, installer file name, exe, AppId and user folders keep the old technical names so that updating keeps working.

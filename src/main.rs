@@ -28,7 +28,7 @@ fn report_start_failure(detail: &str) {
     let _ = std::fs::write(&log, detail);
     rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
-        .set_title("Crystal Ball Video Converter")
+        .set_title("Memory Ball Video Maker")
         .set_description(format!(
             "De app kon niet starten.\nThe application could not start.\n\n{detail}\n\n{}",
             log.display()
@@ -60,7 +60,7 @@ fn main() -> eframe::Result {
     }
     let options = eframe::NativeOptions { viewport, centered: true, wgpu_options: graphics(), ..Default::default() };
     let result = eframe::run_native(
-        "Crystal Ball Video Converter",
+        "Memory Ball Video Maker",
         options,
         Box::new(move |cc| {
             STARTED.store(true, Ordering::SeqCst);

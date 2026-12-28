@@ -72,10 +72,12 @@ Assert (-not (Test-Path "$app\CrystalBall-VideoConverter.ps1")) 'old script is r
 Assert (-not (Test-Path "$app\CrystalBall-Launcher.vbs")) 'old launcher is removed'
 Assert (Test-Path "$app\ffmpeg\bin\ffmpeg.exe") 'ffmpeg is installed'
 Assert (Test-Path "$app\LICENSES\GPL-3.0.txt") 'licenses are installed'
-$entries = @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'Crystal Ball*')
+$entries = @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'Crystal Ball*' -or $_.DisplayName -like 'Memory Ball*' })
 Assert ($entries.Count -eq 1) "one entry in installed programs ($($entries.Count))"
+Assert ($entries[0].DisplayName -like 'Memory Ball Video Maker*') 'listed under the new name'
+Assert (-not (Test-Path "$env:PUBLIC\Desktop\Crystal Ball Video Converter.lnk")) 'old desktop shortcut is removed'
 $shell = New-Object -ComObject WScript.Shell
-foreach ($link in "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Crystal Ball Video Converter.lnk", "$env:PUBLIC\Desktop\Crystal Ball Video Converter.lnk") {
+foreach ($link in "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Memory Ball Video Maker.lnk", "$env:PUBLIC\Desktop\Memory Ball Video Maker.lnk") {
     Assert ($shell.CreateShortcut($link).TargetPath -eq $exe) "shortcut points to the exe: $link"
 }
 

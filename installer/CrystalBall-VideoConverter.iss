@@ -1,8 +1,8 @@
-#define MyAppName "Crystal Ball Video Converter"
+#define MyAppName "Memory Ball Video Maker"
 #ifndef MyAppVersion
   #define MyAppVersion "2.1.1"
 #endif
-#define MyAppPublisher "Crystal Ball Video Converter"
+#define MyAppPublisher "Memory Ball Video Maker"
 #define MyAppExeName "CrystalBall-VideoConverter.exe"
 
 [Setup]
@@ -27,7 +27,7 @@ CloseApplications=yes
 RestartApplications=no
 VersionInfoVersion={#MyAppVersion}
 VersionInfoCompany={#MyAppPublisher}
-VersionInfoDescription=Video converter for the 4GB Crystal Ball device
+VersionInfoDescription=Videos, photos and music for memory balls and other screens
 VersionInfoProductName={#MyAppName}
 VersionInfoProductVersion={#MyAppVersion}
 SetupIconFile=..\assets\CrystalBall.ico
@@ -42,8 +42,8 @@ dutch.DesktopIconTask=Een snelkoppeling op het bureaublad maken
 english.DesktopIconTask=Create a desktop shortcut
 dutch.ExtraShortcuts=Extra snelkoppelingen:
 english.ExtraShortcuts=Additional shortcuts:
-dutch.LaunchApp=Crystal Ball Video Converter starten
-english.LaunchApp=Launch Crystal Ball Video Converter
+dutch.LaunchApp=Memory Ball Video Maker starten
+english.LaunchApp=Launch Memory Ball Video Maker
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIconTask}"; GroupDescription: "{cm:ExtraShortcuts}"; Flags: checkedonce
@@ -53,6 +53,9 @@ Name: "desktopicon"; Description: "{cm:DesktopIconTask}"; GroupDescription: "{cm
 Type: files; Name: "{app}\CrystalBall-VideoConverter.ps1"
 Type: files; Name: "{app}\CrystalBall-Launcher.vbs"
 Type: files; Name: "{app}\CrystalBall.ico"
+; Shortcuts under the earlier name.
+Type: files; Name: "{autoprograms}\Crystal Ball Video Converter.lnk"
+Type: files; Name: "{autodesktop}\Crystal Ball Video Converter.lnk"
 
 [Files]
 Source: "..\publish\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion

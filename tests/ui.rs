@@ -26,7 +26,7 @@ fn harness(app: App) -> Harness<'static, App> {
 fn every_control_is_shown_in_both_languages() {
     for lang in [Lang::Nl, Lang::En] {
         let h = harness(app(lang).0);
-        for msg in [Msg::Title, Msg::Step1, Msg::Step2, Msg::Step3, Msg::AddVideos, Msg::Change,
+        for msg in [Msg::Title, Msg::Subtitle, Msg::Step1, Msg::Step2, Msg::Step3, Msg::AddVideos, Msg::Change,
             Msg::Fit, Msg::Fill, Msg::Combine, Msg::Start, Msg::Copy, Msg::CheckUpdates, Msg::Details, Msg::Ready] {
             h.get_by_label(&msg.text(lang));
         }
@@ -155,7 +155,7 @@ fn the_ball_format_is_the_default_and_can_be_restored() {
     h.state_mut().format.width = 1280;
     h.state_mut().format.height = 720;
     h.run();
-    h.get_by_label("Make a video from your videos and photos");
+    h.get_by_label(&Msg::Subtitle.text(Lang::En));
     h.get_by_label("Back to Crystal Ball").click();
     h.run();
     assert_eq!(h.state().format, Output::BALL);

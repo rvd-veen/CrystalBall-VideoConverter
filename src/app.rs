@@ -22,7 +22,7 @@ enum Pick {
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub fn title() -> String {
-    format!("Crystal Ball Video Converter v{VERSION}")
+    format!("Memory Ball Video Maker v{VERSION}")
 }
 
 pub fn window_icon() -> Option<egui::IconData> {
@@ -778,8 +778,7 @@ impl App {
 
     fn header(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let narrow = ui.available_width() < 700.0;
-        let heading = if self.format == convert::Output::BALL { Msg::Title } else { Msg::TitleOther };
-        let title = egui::Label::new(egui::RichText::new(self.t(heading)).size(22.0).strong()).wrap();
+        let title = egui::Label::new(egui::RichText::new(self.t(Msg::Title)).size(22.0).strong()).wrap();
         let controls = |app: &mut App, ui: &mut egui::Ui| {
             let name = |l| if l == Lang::En { "English" } else { "Nederlands" };
             let label = app.t(Msg::Language);
@@ -802,6 +801,7 @@ impl App {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| controls(self, ui));
             });
         }
+            ui.add(egui::Label::new(egui::RichText::new(self.t(Msg::Subtitle)).color(GREY)).wrap());
     }
 
     fn step_videos(&mut self, ui: &mut egui::Ui) {

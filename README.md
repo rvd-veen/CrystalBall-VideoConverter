@@ -1,4 +1,9 @@
-# Crystal Ball Video Converter
+# Memory Ball Video Maker
+
+**NL:** video's, foto's en muziek in één filmpje, voor je memory ball (Crystal Ball) en voor andere schermen en apps.
+**EN:** videos, photos and music in one movie, for your memory ball (Crystal Ball) and for other screens and apps.
+
+*Voorheen / formerly: Crystal Ball Video Converter.*
 
 **[Nederlands](#nederlands)** · **[English](#english)**
 
