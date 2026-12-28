@@ -1,0 +1,97 @@
+use crystalball_videoconverter::{convert, i18n::*, platform, update, usb};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
+use std::sync::Mutex;
+
+fn temp(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("cbvc-{name}-{}", uuid::Uuid::new_v4().simple()));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn names_are_sanitised_like_before() {
+    assert_eq!(convert::safe_base_name("Mijn video (1)!"), "Mijn_video_1");
+    assert_eq!(convert::safe_base_name("één-twee_3"), "één-twee_3");
+    assert_eq!(convert::safe_base_name("***"), "Video");
+}
+
+#[test]
+fn video_extensions() {
+    assert!(convert::is_video(Path::new("a.MP4")));
+    assert!(convert::is_video(Path::new("a.3gp")));
+    assert!(!convert::is_video(Path::new("a.jpg")));
+}
+
+#[test]
+fn versions() {
+    assert_eq!(update::is_newer("v2.0.0", "1.0.8"), Some(true));
+    assert_eq!(update::is_newer("1.0.6", "2.0.0"), Some(false));
+    assert_eq!(update::is_newer("2.0.0", "2.0.0"), Some(false));
+    assert_eq!(update::is_newer("nightly", "2.0.0"), None);
+}
+
+#[test]
+fn release_json() {
+    let r = update::parse(r#"{"tag_name":"v2.1.0","assets":[{"name":"notes.txt","size":1,"browser_download_url":"https://x/n"},
+        {"name":"CrystalBall-Video-Converter-Setup-2.1.0.exe","size":5,"browser_download_url":"https://x/s.exe"}]}"#).unwrap();
+    assert_eq!(r.version, "2.1.0");
+    assert_eq!(r.installer, Some(("https://x/s.exe".into(), 5)));
+}
+
+#[test]
+#[ignore = "uses the network"]
+fn live_release_and_download() {
+    let release = update::latest().unwrap();
+    let (url, size) = release.installer.expect("installer asset");
+    let file = temp("dl").join("setup.exe");
+    assert!(update::download(&url, size, &file).unwrap());
+    assert_eq!(std::fs::metadata(&file).unwrap().len(), size);
+}
+
+#[test]
+fn moving_never_overwrites() {
+    let dir = temp("move");
+    std::fs::write(dir.join("a"), "new").unwrap();
+    std::fs::write(dir.join("b"), "old").unwrap();
+    assert!(platform::move_no_replace(&dir.join("a"), &dir.join("b")).is_err());
+    assert_eq!(std::fs::read_to_string(dir.join("b")).unwrap(), "old");
+    assert!(dir.join("a").exists());
+}
+
+#[test]
+fn usb_copy_keeps_existing_files() {
+    let (source, device) = (temp("src"), temp("dev"));
+    let video = device.join("VIDEO");
+    std::fs::create_dir(&video).unwrap();
+    std::fs::write(source.join("one.mp4"), "1111").unwrap();
+    std::fs::write(source.join("Two.mp4"), "22").unwrap();
+    std::fs::write(source.join("skip.txt"), "x").unwrap();
+    std::fs::write(video.join("two.MP4"), "original").unwrap();
+    let drives = vec![platform::Drive { root: device.clone(), label: "T".into() }, platform::Drive { root: source.clone(), label: "S".into() }];
+    assert_eq!(usb::targets(drives).len(), 1);
+    let all = usb::mp4_files(&source);
+    assert_eq!(all.len(), 2);
+    let new = usb::new_files(&all, &video);
+    assert_eq!(new, vec![source.join("one.mp4")]);
+    let events = Mutex::new(Vec::new());
+    // Also offer a file whose name is taken, as if it appeared after the check.
+    std::fs::write(source.join("taken.mp4"), "new").unwrap();
+    std::fs::write(video.join("taken.mp4"), "original").unwrap();
+    usb::copy(&[source.join("taken.mp4"), source.join("one.mp4")], &video, &AtomicBool::new(false), &|e| events.lock().unwrap().push(e));
+    assert!(matches!(events.lock().unwrap().last(), Some(usb::Event::Finished { ok: 1, failed: 1 })));
+    assert_eq!(std::fs::read_to_string(video.join("one.mp4")).unwrap(), "1111");
+    assert_eq!(std::fs::read_to_string(video.join("two.MP4")).unwrap(), "original");
+    assert_eq!(std::fs::read_to_string(video.join("taken.mp4")).unwrap(), "original");
+    assert!(!std::fs::read_dir(&video).unwrap().any(|e| e.unwrap().file_name().to_string_lossy().ends_with(".copying")));
+}
+
+#[test]
+fn placeholders_are_filled_in_both_languages() {
+    for lang in [Lang::Nl, Lang::En] {
+        let text = Msg::Copying { i: 2, n: 3, name: "x.mp4".into() }.text(lang);
+        assert!(text.contains('2') && text.contains('3') && text.contains("x.mp4"), "{text}");
+        let space = Msg::NoSpace { need: 3 << 20, free: 1 << 19 }.text(lang);
+        assert!(space.contains("3.0") && space.contains("0.5"), "{space}");
+    }
+}

@@ -2,12 +2,12 @@ name: Build Windows installer
 
 on:
   push:
-    branches: [main]
+    branches: [main, rust]
     tags: ["v*"]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -18,61 +18,78 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          if ("${{ github.ref_type }}" -eq "tag") { $version = "${{ github.ref_name }}".TrimStart("v") } else { $version = "1.0.8" }
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -ne "v$version") { throw "Tag does not match version $version in Cargo.toml." }
           "version=$version" >> $env:GITHUB_OUTPUT
-          (Get-Content installer/CrystalBall-VideoConverter.iss -Raw) -replace '(?m)^#define MyAppVersion "[^"]+"', "#define MyAppVersion `"$version`"" | Set-Content installer/CrystalBall-VideoConverter.iss -Encoding UTF8
-      - name: Prepare app and bundled FFmpeg
+      - name: Download FFmpeg
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force publish/ffmpeg/bin, publish/LICENSES | Out-Null
-          Copy-Item CrystalBall-VideoConverter.ps1 publish/
-          $appVersion = "${{ steps.version.outputs.version }}"
-          (Get-Content publish/CrystalBall-VideoConverter.ps1 -Raw) -replace '(?m)^\$AppVersion = "[^"]+"', ('$AppVersion = "' + $appVersion + '"') | Set-Content publish/CrystalBall-VideoConverter.ps1 -Encoding utf8BOM
-          Copy-Item assets/CrystalBall.ico publish/CrystalBall.ico
-          Copy-Item installer/CrystalBall-Launcher.vbs publish/
-          if (-not (Test-Path publish/CrystalBall-Launcher.vbs)) { throw "Launcher missing from publish folder." }
           Invoke-WebRequest "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile ffmpeg.zip
           Expand-Archive ffmpeg.zip ffmpeg-unpacked
           $bin = Get-ChildItem ffmpeg-unpacked -Directory | Select-Object -First 1
-          if (-not (Test-Path "$($bin.FullName)/bin/ffmpeg.exe")) { throw "FFmpeg binary not found." }
-          Copy-Item "$($bin.FullName)/bin/ffmpeg.exe" publish/ffmpeg/bin/
-          Copy-Item "$($bin.FullName)/bin/ffprobe.exe" publish/ffmpeg/bin/
+          New-Item -ItemType Directory -Force publish/ffmpeg/bin, publish/LICENSES | Out-Null
+          Copy-Item "$($bin.FullName)/bin/ffmpeg.exe", "$($bin.FullName)/bin/ffprobe.exe" publish/ffmpeg/bin/
+      - name: Test
+        shell: pwsh
+        run: |
+          $env:FFMPEG_DIR = "$pwd\publish\ffmpeg\bin"
+          cargo test --release --locked
+          if ($LASTEXITCODE -ne 0) { throw "Tests failed." }
+      - name: Build
+        run: cargo build --release --locked
+      - name: Collect files and licenses
+        shell: pwsh
+        run: |
+          Copy-Item target/release/crystalball-videoconverter.exe publish/CrystalBall-VideoConverter.exe
           Copy-Item third-party/GPL-3.0.txt publish/LICENSES/GPL-3.0.txt
+          Copy-Item LICENSE publish/LICENSES/CrystalBall-VideoConverter-MIT.txt
+          python scripts/notices.py publish/LICENSES/Rust-components.txt
+          if ($LASTEXITCODE -ne 0) { throw "License collection failed." }
           @"
           FFmpeg Windows essentials build. Provider: https://www.gyan.dev/ffmpeg/builds/
           The exact license obligations depend on the downloaded build configuration.
           Consult the provider's build page for the build configuration and corresponding source.
           GPL-3.0 license text is included in this installer.
-          "@ | Set-Content publish/LICENSES/FFmpeg-BUILD-NOTICE.txt -Encoding UTF8
-      - name: Validate PowerShell syntax
-        shell: pwsh
-        run: |
-          # Windows PowerShell 5.1 reads a script without BOM as ANSI and garbles accented text.
-          $bytes = [System.IO.File]::ReadAllBytes("publish/CrystalBall-VideoConverter.ps1")
-          if ($bytes.Length -lt 3 -or $bytes[0] -ne 0xEF -or $bytes[1] -ne 0xBB -or $bytes[2] -ne 0xBF) { throw "Packaged script has no UTF-8 BOM." }
-          $tokens = $null
-          $parseErrors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile("publish/CrystalBall-VideoConverter.ps1", [ref]$tokens, [ref]$parseErrors) | Out-Null
-          if ($parseErrors.Count -gt 0) {
-            $parseErrors | Format-List | Out-String | Write-Error
-            throw "PowerShell syntax validation failed."
-          }
+          "@ | Set-Content publish/LICENSES/FFmpeg-BUILD-NOTICE.txt -Encoding utf8
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
       - name: Compile installer
         shell: pwsh
         run: |
-          iscc installer/CrystalBall-VideoConverter.iss
+          iscc "/DMyAppVersion=${{ steps.version.outputs.version }}" installer/CrystalBall-VideoConverter.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
-          if (-not (Test-Path "output/CrystalBall-Video-Converter-Setup-${{ steps.version.outputs.version }}.exe")) { throw "Installer output was not created." }
       - name: Upload installer artifact
         uses: actions/upload-artifact@v5
         with:
           name: CrystalBall-Video-Converter-Setup-${{ steps.version.outputs.version }}
           path: output/CrystalBall-Video-Converter-Setup-${{ steps.version.outputs.version }}.exe
-      - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+      - name: End-to-end test (install, upgrade, use, uninstall)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.0.6 --pattern "CrystalBall-Video-Converter-Setup-1.0.6.exe" --dir old
+          ./scripts/e2e.ps1 -Installer "$pwd\output\CrystalBall-Video-Converter-Setup-${{ steps.version.outputs.version }}.exe" -OldInstaller "$pwd\old\CrystalBall-Video-Converter-Setup-1.0.6.exe" -FfmpegDir "$pwd\publish\ffmpeg\bin"
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: screenshots
+          path: screenshots/
+          if-no-files-found: ignore
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: CrystalBall-Video-Converter-Setup-*
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: output/CrystalBall-Video-Converter-Setup-${{ steps.version.outputs.version }}.exe
+          files: CrystalBall-Video-Converter-Setup-*.exe

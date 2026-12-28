@@ -1,0 +1,173 @@
+# End-to-end test on a disposable Windows machine: it installs, upgrades and uninstalls software.
+param([Parameter(Mandatory)][string]$Installer, [Parameter(Mandatory)][string]$OldInstaller, [Parameter(Mandatory)][string]$FfmpegDir)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+
+$shots = New-Item -ItemType Directory -Force screenshots
+$work = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP "e2e Jos$([char]0xE9)")
+$app = Join-Path $env:ProgramFiles 'CrystalBallVideoConverter'
+$exe = Join-Path $app 'CrystalBall-VideoConverter.exe'
+$output = Join-Path ([Environment]::GetFolderPath('MyVideos')) 'CrystalBallVideoConverter'
+$temp = Join-Path $env:LOCALAPPDATA 'CrystalBallVideoConverter\Temp'
+
+function Assert($condition, $message) { if (-not $condition) { throw "FAILED: $message" } else { Write-Host "ok   $message" } }
+function Install($setup) {
+    $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=desktopicon' -Wait -PassThru
+    Assert ($p.ExitCode -eq 0) "installer $(Split-Path -Leaf $setup) exit code 0"
+}
+function Screenshot($name) {
+    Start-Sleep -Seconds 1
+    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $bitmap = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+    $g = [System.Drawing.Graphics]::FromImage($bitmap)
+    $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+    $bitmap.Save((Join-Path $shots "$name.png")); $g.Dispose(); $bitmap.Dispose()
+}
+function Window($process) {
+    for ($i = 0; $i -lt 100; $i++) {
+        $process.Refresh()
+        if ($process.HasExited) { throw "application exited with code $($process.ExitCode)" }
+        if ($process.MainWindowHandle -ne 0) { return [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle) }
+        Start-Sleep -Milliseconds 200
+    }
+    throw 'no window'
+}
+function Find($process, $name, $seconds = 20) {
+    $condition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
+    $until = (Get-Date).AddSeconds($seconds)
+    do {
+        $element = (Window $process).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        if ($element) { return $element }
+        Start-Sleep -Milliseconds 300
+    } while ((Get-Date) -lt $until)
+    Screenshot "not-found"
+    throw "element not found: $name"
+}
+function Click($process, $name) {
+    $element = Find $process $name
+    $pattern = $null
+    if ($element.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { $pattern.Invoke() }
+    else { $element.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle() }
+    Start-Sleep -Milliseconds 500
+}
+function Sample($name, $size, $seconds) {
+    $path = Join-Path $work $name
+    & "$FfmpegDir\ffmpeg.exe" -loglevel error -y -f lavfi -i "testsrc=size=${size}:rate=25:duration=$seconds" -f lavfi -i "sine=duration=$seconds" -shortest -c:v libx264 -preset ultrafast -c:a aac $path
+    if ($LASTEXITCODE -ne 0) { throw "sample $name" }
+    return $path
+}
+function Outputs { @(Get-ChildItem -LiteralPath $output -Filter *.mp4 -ErrorAction SilentlyContinue) }
+function TempFiles { @(Get-ChildItem -LiteralPath $temp -Recurse -File -ErrorAction SilentlyContinue) }
+function Launch($files, $extra = @()) {
+    $arguments = @($extra) + @($files | ForEach-Object { "`"$_`"" })
+    if ($arguments.Count) { Start-Process $exe -ArgumentList $arguments -PassThru } else { Start-Process $exe -PassThru }
+}
+
+Write-Host '--- upgrade from 1.0.6'
+Install $OldInstaller
+Assert (Test-Path "$app\CrystalBall-VideoConverter.ps1") '1.0.6 is installed'
+Install $Installer
+Assert (Test-Path $exe) 'exe is installed'
+Assert (-not (Test-Path "$app\CrystalBall-VideoConverter.ps1")) 'old script is removed'
+Assert (-not (Test-Path "$app\CrystalBall-Launcher.vbs")) 'old launcher is removed'
+Assert (Test-Path "$app\ffmpeg\bin\ffmpeg.exe") 'ffmpeg is installed'
+Assert (Test-Path "$app\LICENSES\GPL-3.0.txt") 'licenses are installed'
+$entries = @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'Crystal Ball*')
+Assert ($entries.Count -eq 1) "one entry in installed programs ($($entries.Count))"
+$shell = New-Object -ComObject WScript.Shell
+foreach ($link in "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Crystal Ball Video Converter.lnk", "$env:PUBLIC\Desktop\Crystal Ball Video Converter.lnk") {
+    Assert ($shell.CreateShortcut($link).TargetPath -eq $exe) "shortcut points to the exe: $link"
+}
+
+Write-Host '--- convert and combine through the window'
+$a = Sample "een $([char]0xE9).mp4" '640x360' 2
+$b = Sample 'twee.mp4' '360x640' 2
+$before = (Get-FileHash -LiteralPath $a).Hash
+$p = Launch @($a, $b)
+Find $p "Video's toevoegen..." | Out-Null
+Screenshot '1-nederlands'
+Click $p 'Start conversie'
+Find $p 'OK' 120 | Out-Null
+Screenshot '2-klaar'
+Click $p 'OK'
+Assert ((Outputs).Count -eq 2) 'two converted videos'
+Click $p "Geselecteerde video's samenvoegen tot $([char]0xE9)$([char]0xE9)n filmpje"
+Click $p 'Start conversie'
+Find $p 'OK' 120 | Out-Null
+Click $p 'OK'
+Assert ((Outputs).Count -eq 3) 'one combined video added'
+foreach ($file in Outputs) {
+    $info = & "$FfmpegDir\ffprobe.exe" -v error -select_streams v -show_entries stream=codec_name,width,height,pix_fmt -of csv=p=0 $file.FullName
+    Assert ($info -eq 'h264,480,480,yuv420p') "format of $($file.Name): $info"
+}
+Assert ((Get-FileHash -LiteralPath $a).Hash -eq $before) 'original unchanged'
+Assert ((TempFiles).Count -eq 0) 'temp folder empty'
+
+Write-Host '--- copy to a device (subst drive)'
+$device = New-Item -ItemType Directory -Force (Join-Path $work 'device\VIDEO')
+subst X: (Split-Path $device)
+try {
+    Click $p 'Kopieer naar Crystal Ball'
+    Click $p 'Ja'
+    Find $p 'Ja' | Out-Null
+    Screenshot '3-kopieren'
+    Click $p 'Ja'
+    Find $p 'OK' 60 | Out-Null
+    Click $p 'OK'
+    Assert (@(Get-ChildItem -LiteralPath $device -Filter *.mp4).Count -eq 3) 'three videos on the device'
+    Click $p 'Kopieer naar Crystal Ball'
+    Click $p 'Ja'
+    Find $p "Alle video's staan al op de kristallen bol. Er is niets gekopieerd." | Out-Null
+    Click $p 'OK'
+} finally { subst X: /D }
+
+Write-Host '--- manual update check against GitHub'
+Click $p 'Controleren op updates'
+Find $p 'Je gebruikt al de nieuwste versie (2.0.0).' 40 | Out-Null
+Click $p 'OK'
+$p.CloseMainWindow() | Out-Null
+Assert ($p.WaitForExit(10000)) 'closes normally when idle'
+
+Write-Host '--- English'
+$p = Launch @() @('--lang', 'en')
+Find $p 'Add videos...' | Out-Null
+Screenshot '4-english'
+$p.CloseMainWindow() | Out-Null
+$p.WaitForExit(10000) | Out-Null
+
+Write-Host '--- close during a conversion'
+$long = Sample 'lang.mp4' '1920x1080' 180
+$count = (Outputs).Count
+$p = Launch @($long)
+Click $p 'Start conversie'
+Start-Sleep -Seconds 2
+Assert (Get-Process ffmpeg -ErrorAction SilentlyContinue) 'ffmpeg is running'
+$p.CloseMainWindow() | Out-Null
+Find $p 'Ja' | Out-Null
+Screenshot '5-sluiten'
+Click $p 'Nee'
+Assert (-not $p.HasExited) '"Nee" keeps the app open'
+Assert (Get-Process ffmpeg -ErrorAction SilentlyContinue) '"Nee" keeps converting'
+$p.CloseMainWindow() | Out-Null
+Click $p 'Ja'
+Assert ($p.WaitForExit(15000)) '"Ja" closes the app'
+Start-Sleep -Seconds 1
+Assert (-not (Get-Process ffmpeg -ErrorAction SilentlyContinue)) 'no ffmpeg left'
+Assert ((TempFiles).Count -eq 0) 'temp folder empty after close'
+Assert ((Outputs).Count -eq $count) 'no partial result in the output folder'
+
+Write-Host '--- application killed during a conversion'
+$p = Launch @($long)
+Click $p 'Start conversie'
+Start-Sleep -Seconds 2
+Assert (Get-Process ffmpeg -ErrorAction SilentlyContinue) 'ffmpeg is running'
+Stop-Process -Id $p.Id -Force
+Start-Sleep -Seconds 2
+Assert (-not (Get-Process ffmpeg -ErrorAction SilentlyContinue)) 'ffmpeg ends with the app'
+Assert ((Outputs).Count -eq $count) 'no partial result in the output folder'
+
+Write-Host '--- uninstall'
+$u = Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait -PassThru
+Start-Sleep -Seconds 3
+Assert (-not (Test-Path $exe)) 'exe removed'
+Assert ((Outputs).Count -eq $count) 'converted videos are kept'

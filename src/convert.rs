@@ -1,0 +1,302 @@
+//! FFmpeg conversion. Partial output only ever exists in the private temp folder.
+
+use crate::i18n::Msg;
+use crate::platform;
+use std::ffi::OsString;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, SystemTime};
+
+pub const EXTENSIONS: [&str; 8] = ["mp4", "mov", "avi", "mkv", "wmv", "webm", "m4v", "3gp"];
+
+#[derive(Clone, Debug)]
+pub struct Tools {
+    pub ffmpeg: PathBuf,
+    pub ffprobe: Option<PathBuf>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Job {
+    pub sources: Vec<PathBuf>,
+    pub destination: PathBuf,
+    pub temp: PathBuf,
+    pub fill: bool,
+    pub combine: bool,
+}
+
+#[derive(Debug)]
+pub enum Event {
+    Status(Msg),
+    Log(Msg),
+    Progress(usize),
+    Finished { ok: usize, failed: usize, cancelled: bool },
+}
+
+#[derive(Debug)]
+enum Failure {
+    Cancelled,
+    Message(String),
+}
+
+pub fn is_video(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| EXTENSIONS.iter().any(|x| x.eq_ignore_ascii_case(e)))
+}
+
+pub fn file_name(path: &Path) -> String {
+    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
+}
+
+/// Oldest modification time first.
+pub fn sort_oldest_first(files: &mut [PathBuf]) {
+    files.sort_by_key(|f| std::fs::metadata(f).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH));
+}
+
+pub fn safe_base_name(base: &str) -> String {
+    let mut out = String::new();
+    let mut replaced = false;
+    for c in base.chars() {
+        if c.is_alphanumeric() || c == '_' || c == '-' {
+            out.push(c);
+            replaced = false;
+        } else if !replaced {
+            out.push('_');
+            replaced = true;
+        }
+    }
+    let out = out.trim_matches('_');
+    if out.is_empty() { "Video".into() } else { out.into() }
+}
+
+fn random_id() -> String {
+    uuid::Uuid::new_v4().simple().to_string()
+}
+
+pub fn unique_video_path(folder: &Path, base: &str) -> PathBuf {
+    let stamp = chrono::Local::now().format("%Y%m%d_%H%M%S");
+    loop {
+        let id = random_id()[..8].to_uppercase();
+        let candidate = folder.join(format!("{}_{stamp}_{id}.mp4", safe_base_name(base)));
+        if !candidate.exists() {
+            return candidate;
+        }
+    }
+}
+
+/// Removes leftovers of earlier interrupted sessions.
+pub fn clean_temp(temp: &Path, older_than: Duration) {
+    let Ok(entries) = std::fs::read_dir(temp) else { return };
+    for entry in entries.flatten() {
+        let old = entry.metadata().and_then(|m| m.modified()).ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age > older_than);
+        if !old {
+            continue;
+        }
+        let path = entry.path();
+        if path.is_dir() {
+            let _ = std::fs::remove_dir_all(path);
+        } else {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+fn video_filter(fill: bool) -> &'static str {
+    if fill {
+        "scale=480:480:force_original_aspect_ratio=increase,crop=480:480,setsar=1,fps=30"
+    } else {
+        "scale=480:480:force_original_aspect_ratio=decrease,pad=480:480:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30"
+    }
+}
+
+fn os(items: &[&str]) -> Vec<OsString> {
+    items.iter().map(OsString::from).collect()
+}
+
+/// Runs FFmpeg and kills it when cancellation is requested.
+fn run(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool) -> Result<(), Failure> {
+    if cancel.load(Ordering::SeqCst) {
+        return Err(Failure::Cancelled);
+    }
+    let mut command = Command::new(ffmpeg);
+    command.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
+    platform::hide_console(&mut command);
+    let mut child = command.spawn().map_err(|e| Failure::Message(format!("FFmpeg: {e}")))?;
+    platform::kill_with_parent(&child);
+    let mut stderr = child.stderr.take().expect("piped stderr");
+    let reader = std::thread::spawn(move || {
+        let mut buffer = Vec::new();
+        let _ = stderr.read_to_end(&mut buffer);
+        String::from_utf8_lossy(&buffer).into_owned()
+    });
+    let status = loop {
+        if cancel.load(Ordering::SeqCst) {
+            let _ = child.kill();
+            let _ = child.wait();
+            break None;
+        }
+        match child.try_wait() {
+            Ok(Some(status)) => break Some(status),
+            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+            Err(e) => {
+                let _ = child.kill();
+                return Err(Failure::Message(e.to_string()));
+            }
+        }
+    };
+    let errors = reader.join().unwrap_or_default();
+    match status {
+        _ if cancel.load(Ordering::SeqCst) => Err(Failure::Cancelled),
+        Some(s) if s.success() => Ok(()),
+        _ => Err(Failure::Message(
+            errors.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("FFmpeg error").trim().to_string(),
+        )),
+    }
+}
+
+fn has_content(path: &Path) -> bool {
+    std::fs::metadata(path).is_ok_and(|m| m.len() > 0)
+}
+
+fn has_audio(tools: &Tools, source: &Path) -> bool {
+    let Some(ffprobe) = &tools.ffprobe else { return false };
+    let mut command = Command::new(ffprobe);
+    command.args(["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=index", "-of", "csv=p=0"]).arg(source);
+    platform::hide_console(&mut command);
+    command.output().is_ok_and(|o| !String::from_utf8_lossy(&o.stdout).trim().is_empty())
+}
+
+pub fn single_args(source: &Path, target: &Path, fill: bool) -> Vec<OsString> {
+    let mut args = os(&["-hide_banner", "-loglevel", "error", "-y", "-i"]);
+    args.push(source.into());
+    args.extend(os(&["-vf", video_filter(fill), "-c:v", "libx264", "-profile:v", "baseline",
+        "-level", "3.0", "-pix_fmt", "yuv420p", "-b:v", "1200k", "-c:a", "aac", "-b:a", "128k",
+        "-movflags", "+faststart"]));
+    args.push(target.into());
+    args
+}
+
+pub fn segment_args(source: &Path, target: &Path, fill: bool, audio: bool) -> Vec<OsString> {
+    let mut args = os(&["-hide_banner", "-loglevel", "error", "-y", "-i"]);
+    args.push(source.into());
+    if !audio {
+        args.extend(os(&["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"]));
+    }
+    args.extend(os(&["-vf", video_filter(fill), "-map", "0:v:0", "-map",
+        if audio { "0:a:0" } else { "1:a:0" },
+        "-c:v", "libx264", "-profile:v", "baseline", "-level", "3.0", "-pix_fmt", "yuv420p",
+        "-b:v", "1200k", "-r", "30", "-c:a", "aac", "-b:a", "128k"]));
+    if audio {
+        args.extend(os(&["-ar", "44100", "-ac", "2"]));
+    } else {
+        args.push("-shortest".into());
+    }
+    args.extend(os(&["-movflags", "+faststart"]));
+    args.push(target.into());
+    args
+}
+
+fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dyn Fn(Event)) -> Result<PathBuf, Failure> {
+    let fail = |e: std::io::Error| Failure::Message(e.to_string());
+    std::fs::create_dir_all(work).map_err(fail)?;
+    let mut list = String::new();
+    for (i, source) in job.sources.iter().enumerate() {
+        send(Event::Status(Msg::Preparing { i: i + 1, n: job.sources.len(), name: file_name(source) }));
+        let segment = work.join(format!("segment_{}.mp4", random_id()));
+        let args = segment_args(source, &segment, job.fill, has_audio(tools, source));
+        match run(&tools.ffmpeg, &args, cancel) {
+            Err(Failure::Cancelled) => return Err(Failure::Cancelled),
+            Ok(()) if has_content(&segment) => {}
+            _ => return Err(Failure::Message(Msg::ConvertFailed(file_name(source)).text(crate::i18n::Lang::Nl))),
+        }
+        let escaped = segment.to_string_lossy().replace('\\', "/").replace('\'', "'\\''");
+        list.push_str(&format!("file '{escaped}'\n"));
+        send(Event::Progress(i + 1));
+    }
+    let concat = work.join("concat.txt");
+    std::fs::write(&concat, list).map_err(fail)?;
+    let partial = work.join("combined.partial.mp4");
+    send(Event::Status(Msg::Merging));
+    let mut args = os(&["-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i"]);
+    args.push(concat.into());
+    args.extend(os(&["-c", "copy", "-movflags", "+faststart"]));
+    args.push(partial.clone().into());
+    run(&tools.ffmpeg, &args, cancel)?;
+    if !has_content(&partial) {
+        return Err(Failure::Message("FFmpeg".into()));
+    }
+    let target = unique_video_path(&job.destination, "Samengevoegde_video");
+    platform::move_no_replace(&partial, &target).map_err(fail)?;
+    Ok(target)
+}
+
+/// Converts all sources. Blocks; run it on a worker thread.
+pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Event)) {
+    let (mut ok, mut failed) = (0, 0);
+    let _ = std::fs::create_dir_all(&job.temp);
+    if job.combine {
+        let work = job.temp.join(random_id());
+        let result = combine(job, tools, &work, cancel, send);
+        let _ = std::fs::remove_dir_all(&work);
+        match result {
+            Ok(target) => {
+                ok = 1;
+                send(Event::Progress(job.sources.len() + 1));
+                send(Event::Log(Msg::CombinedFile(target.display().to_string())));
+                send(Event::Log(Msg::OrderUsed));
+                for source in &job.sources {
+                    send(Event::Log(Msg::Item(file_name(source))));
+                }
+            }
+            Err(Failure::Message(e)) => {
+                failed = 1;
+                send(Event::Log(Msg::CombineError(e)));
+            }
+            Err(Failure::Cancelled) => {}
+        }
+    } else {
+        for (i, source) in job.sources.iter().enumerate() {
+            if cancel.load(Ordering::SeqCst) {
+                break;
+            }
+            let name = file_name(source);
+            send(Event::Status(Msg::Processing { i: i + 1, n: job.sources.len(), name: name.clone() }));
+            let base = source.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+            let target = unique_video_path(&job.destination, &base);
+            let partial = job.temp.join(format!("{}.partial.mp4", random_id()));
+            let result = run(&tools.ffmpeg, &single_args(source, &partial, job.fill), cancel);
+            match result {
+                Ok(()) if has_content(&partial) => match platform::move_no_replace(&partial, &target) {
+                    Ok(()) => {
+                        ok += 1;
+                        send(Event::Log(Msg::Ok(file_name(&target))));
+                        send(Event::Log(Msg::OriginalKept(name)));
+                    }
+                    Err(e) => {
+                        failed += 1;
+                        send(Event::Log(Msg::SaveError(e.to_string())));
+                    }
+                },
+                Err(Failure::Cancelled) => {
+                    let _ = std::fs::remove_file(&partial);
+                    break;
+                }
+                other => {
+                    failed += 1;
+                    let error = match other {
+                        Err(Failure::Message(e)) => e,
+                        _ => "FFmpeg".into(),
+                    };
+                    send(Event::Log(Msg::ItemError { name, error }));
+                }
+            }
+            let _ = std::fs::remove_file(&partial);
+            send(Event::Progress(i + 1));
+        }
+    }
+    send(Event::Finished { ok, failed, cancelled: cancel.load(Ordering::SeqCst) });
+}

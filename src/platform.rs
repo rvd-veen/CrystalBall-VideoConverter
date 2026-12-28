@@ -1,0 +1,147 @@
+//! Thin wrappers around the operating system. The non-Windows variants exist so
+//! the logic can be tested on any machine.
+
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command};
+
+#[derive(Clone, Debug)]
+pub struct Drive {
+    pub root: PathBuf,
+    pub label: String,
+}
+
+#[cfg(windows)]
+mod imp {
+    use super::*;
+    use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::io::AsRawHandle;
+    use std::os::windows::process::CommandExt;
+    use std::sync::OnceLock;
+    use windows_sys::Win32::Storage::FileSystem::*;
+    use windows_sys::Win32::System::JobObjects::*;
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
+        s.as_ref().encode_wide().chain(Some(0)).collect()
+    }
+
+    fn from_wide(buf: &[u16]) -> String {
+        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+        String::from_utf16_lossy(&buf[..end])
+    }
+
+    /// Moves a file and fails if the destination exists. Works across volumes.
+    pub fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {
+        let (f, t) = (wide(from), wide(to));
+        if unsafe { MoveFileExW(f.as_ptr(), t.as_ptr(), MOVEFILE_COPY_ALLOWED) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    }
+
+    pub fn drives() -> io::Result<Vec<Drive>> {
+        let mask = unsafe { GetLogicalDrives() };
+        if mask == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let mut result = Vec::new();
+        for i in 0..26u8 {
+            if mask & (1 << i) == 0 {
+                continue;
+            }
+            let letter = (b'A' + i) as char;
+            let root = format!("{letter}:\\");
+            let w = wide(&root);
+            // 2 = removable, 3 = fixed (Win32_LogicalDisk.DriveType uses the same values).
+            let kind = unsafe { GetDriveTypeW(w.as_ptr()) };
+            if kind != 2 && kind != 3 {
+                continue;
+            }
+            let mut name = [0u16; 261];
+            let mut fs = [0u16; 261];
+            let ok = unsafe {
+                GetVolumeInformationW(w.as_ptr(), name.as_mut_ptr(), 261, std::ptr::null_mut(),
+                    std::ptr::null_mut(), std::ptr::null_mut(), fs.as_mut_ptr(), 261)
+            };
+            if ok == 0 {
+                continue; // no medium
+            }
+            let label = format!("{letter}:  -  {}  ({})", from_wide(&name), from_wide(&fs));
+            result.push(Drive { root: PathBuf::from(root), label });
+        }
+        Ok(result)
+    }
+
+    pub fn free_bytes(path: &Path) -> Option<u64> {
+        let w = wide(path);
+        let mut free = 0u64;
+        let ok = unsafe {
+            GetDiskFreeSpaceExW(w.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut())
+        };
+        (ok != 0).then_some(free)
+    }
+
+    /// Starts a file through the Windows shell, so that the installer can ask for elevation.
+    pub fn shell_open(path: &Path) -> io::Result<()> {
+        let (verb, file) = (wide("open"), wide(path));
+        let dir = wide(path.parent().unwrap_or(Path::new(".")));
+        let code = unsafe {
+            ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), file.as_ptr(), std::ptr::null(),
+                dir.as_ptr(), SW_SHOWNORMAL)
+        } as isize;
+        if code <= 32 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    }
+
+    pub fn hide_console(command: &mut Command) {
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+
+    /// Puts a child in a job that Windows kills when this application ends for any reason.
+    pub fn kill_with_parent(child: &Child) {
+        static JOB: OnceLock<usize> = OnceLock::new();
+        let job = *JOB.get_or_init(|| unsafe {
+            let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            SetInformationJobObject(job, JobObjectExtendedLimitInformation,
+                &info as *const _ as *const _, std::mem::size_of_val(&info) as u32);
+            job as usize
+        });
+        unsafe {
+            AssignProcessToJobObject(job as _, child.as_raw_handle() as _);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod imp {
+    use super::*;
+
+    pub fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {
+        let mut target = std::fs::File::create_new(to)?;
+        let copied = std::fs::File::open(from).and_then(|mut s| io::copy(&mut s, &mut target));
+        if let Err(e) = copied {
+            let _ = std::fs::remove_file(to);
+            return Err(e);
+        }
+        std::fs::remove_file(from)
+    }
+    pub fn drives() -> io::Result<Vec<Drive>> {
+        Ok(Vec::new())
+    }
+    pub fn free_bytes(_path: &Path) -> Option<u64> {
+        None
+    }
+    pub fn shell_open(path: &Path) -> io::Result<()> {
+        Command::new(path).spawn().map(|_| ())
+    }
+    pub fn hide_console(_command: &mut Command) {}
+    pub fn kill_with_parent(_child: &Child) {}
+}
+
+pub use imp::*;
