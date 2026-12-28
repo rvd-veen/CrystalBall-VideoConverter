@@ -36,6 +36,20 @@ fn grab(ffmpeg: &Path, source: &Path, start: &str) -> Option<Vec<u8>> {
     (pixels.len() == SIZE * SIZE * 4).then_some(pixels)
 }
 
+/// PNG of the whole photo, upright and at most 1400 x 1000, to look at it large.
+pub fn large(ffmpeg: &Path, source: &Path) -> Option<Vec<u8>> {
+    let filter = format!("sidedata=mode=delete,{}scale='min(1400,iw)':'min(1000,ih)':force_original_aspect_ratio=decrease", convert::turn_filter(source));
+    let mut command = Command::new(ffmpeg);
+    command.args(["-hide_banner", "-loglevel", "error", "-noautorotate", "-f", "image2", "-pattern_type", "none", "-i"]).arg(source)
+        .args(["-frames:v", "1", "-vf", &filter, "-f", "image2pipe", "-c:v", "png", "-"])
+        .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    platform::hide_console(&mut command);
+    let child = command.spawn().ok()?;
+    platform::kill_with_parent(&child);
+    let png = child.wait_with_output().ok()?.stdout;
+    (!png.is_empty()).then_some(png)
+}
+
 /// Makes previews one at a time; `wake` is called after each result.
 pub struct Worker {
     requests: Sender<PathBuf>,

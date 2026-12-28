@@ -125,6 +125,7 @@ pub enum Busy {
 
 enum Worker {
     Crashed,
+    Photo(PathBuf, Option<egui::ColorImage>),
     Convert(convert::Event),
     Copy(usb::Event),
     Checked(Result<update::Release, String>),
@@ -139,6 +140,7 @@ pub enum Dialog {
     ConfirmCopy { folder: PathBuf, files: Vec<PathBuf> },
     ConfirmUpdate { version: String, url: String, size: u64 },
     ConfirmClose,
+    Photo { path: PathBuf, picture: Option<egui::TextureHandle>, failed: bool },
     AskSkip { name: String, reason: Msg, reply: Sender<convert::Answer> },
 }
 
@@ -287,6 +289,28 @@ impl App {
             self.dialog = Some(Dialog::Info(Msg::History, Msg::OpenFailed(e.to_string())));
             self.refresh_history();
         }
+    }
+
+    fn view_label(&self, file: &std::path::Path) -> String {
+        let name = convert::file_name(file);
+        self.t(if convert::is_photo(file) { Msg::EnlargeFile(name) } else { Msg::PlayFile(name) })
+    }
+
+    /// A click on a preview: a video plays in the Windows player, a photo is shown large.
+    fn view_file(&mut self, ctx: &egui::Context, path: PathBuf) {
+        if !convert::is_photo(&path) {
+            return self.open(&path);
+        }
+        let Some(tools) = self.folders.tools() else {
+            return self.info(Msg::FfmpegMissingTitle, Msg::FfmpegMissing);
+        };
+        self.dialog = Some(Dialog::Photo { path: path.clone(), picture: None, failed: false });
+        self.spawn(ctx, move |send, _| {
+            let image = thumbs::large(&tools.ffmpeg, &path)
+                .and_then(|png| eframe::icon_data::from_png_bytes(&png).ok())
+                .map(|i| egui::ColorImage::from_rgba_unmultiplied([i.width as usize, i.height as usize], &i.rgba));
+            send(Worker::Photo(path, image));
+        });
     }
 
     /// The preview of a file, asked for the first time it is shown.
@@ -544,6 +568,14 @@ impl App {
         self.receive_previews(ctx);
         while let Ok(event) = self.receiver.try_recv() {
             match event {
+                Worker::Photo(loaded, image) => {
+                    if let Some(Dialog::Photo { path, picture, failed }) = &mut self.dialog {
+                        if *path == loaded {
+                            *failed = image.is_none();
+                            *picture = image.map(|i| ctx.load_texture("large", i, egui::TextureOptions::LINEAR));
+                        }
+                    }
+                }
                 Worker::Crashed => {
                     self.busy = Busy::Idle;
                     self.status = Msg::Unexpected;
@@ -923,6 +955,7 @@ impl App {
                 self.status = Msg::Cleared;
             }
         });
+        let mut view = None;
         let mut remove = None;
         let mut swap = None;
         let mut drag = None;
@@ -940,8 +973,11 @@ impl App {
                     full: file.display().to_string(),
                     date: self.dates.get(i).copied().flatten().map(|d| self.date(d)),
                     picture: pictures[i].clone(),
+                    video: !convert::is_photo(file),
+                    view: self.view_label(file),
                 };
-                let line = row(ui, i, idle.then_some(i), item, |ui| {
+                let mut clicked = false;
+                let line = row(ui, i, idle.then_some(i), item, &mut clicked, |ui| {
                     if ui.add_enabled(idle, egui::Button::new("×")).on_hover_text(self.t(Msg::Remove)).clicked() {
                         remove = Some(i);
                     }
@@ -966,6 +1002,9 @@ impl App {
                         }
                     }
                 });
+                if clicked {
+                    view = Some(file.clone());
+                }
                 if let Some(from) = dragged {
                     if line.contains_pointer() && from != i {
                         // A line shows where the dragged one will end up.
@@ -994,6 +1033,9 @@ impl App {
         }
         if let Some((i, down)) = swap {
             self.move_file(i, down);
+        }
+        if let Some(path) = view {
+            self.view_file(ui.ctx(), path);
         }
         if let Some((from, to)) = drag {
             self.move_to(from, to);
@@ -1099,12 +1141,18 @@ impl App {
                     full: file.display().to_string(),
                     date: Some(self.date(*date)),
                     picture: pictures[i].clone(),
+                    video: true,
+                    view: self.view_label(file),
                 };
-                row(ui, i, None, item, |ui| {
+                let mut clicked = false;
+                row(ui, i, None, item, &mut clicked, |ui| {
                     if ui.button(self.t(Msg::Play)).clicked() {
                         open = Some(file.clone());
                     }
                 });
+                if clicked {
+                    open = Some(file.clone());
+                }
             }
         });
         if let Some(path) = open {
@@ -1133,6 +1181,32 @@ impl App {
     fn show_dialog(&mut self, ctx: &egui::Context) {
         let Some(mut dialog) = self.dialog.take() else { return };
         let lang = self.lang;
+        if let Dialog::Photo { path, picture, failed } = &dialog {
+            let mut close = false;
+            let modal = egui::Modal::new(egui::Id::unique("photo")).show(ctx, |ui| {
+                let room = ctx.content_rect().size() - egui::vec2(60.0, 140.0);
+                ui.set_width(room.x.min(900.0));
+                ui.add(egui::Label::new(convert::file_name(path)).truncate());
+                ui.add_space(6.0);
+                ui.vertical_centered(|ui| match picture {
+                    Some(picture) => {
+                        ui.add(egui::Image::new(picture).max_size(egui::vec2(ui.available_width(), room.y)));
+                    }
+                    None if *failed => {
+                        ui.label(Msg::Damaged.text(lang));
+                    }
+                    None => {
+                        ui.spinner();
+                    }
+                });
+                ui.add_space(8.0);
+                close = ui.add(egui::Button::new(Msg::Close.text(lang)).min_size(egui::vec2(90.0, 28.0))).clicked();
+            });
+            if !close && !modal.should_close() {
+                self.dialog = Some(dialog);
+            }
+            return;
+        }
         let (title, body) = match &dialog {
             Dialog::Info(title, body) => (title.clone(), body.clone()),
             Dialog::ConfirmDevice { target, .. } => (Msg::DeviceFoundTitle, Msg::DeviceFound {
@@ -1142,6 +1216,7 @@ impl App {
             Dialog::PickDevice { .. } => (Msg::PickTitle, Msg::Pick),
             Dialog::ConfirmCopy { folder, files } => (Msg::ConfirmCopyTitle, Msg::ConfirmCopy { n: files.len(), folder: folder.display().to_string(), other: files.iter().filter(|f| convert::other_size(f)).count() }),
             Dialog::ConfirmUpdate { version, .. } => (Msg::UpdateAvailableTitle, Msg::UpdateAvailable { latest: version.clone(), current: VERSION.into() }),
+            Dialog::Photo { .. } => return,
             Dialog::AskSkip { name, reason, .. } => (Msg::AskSkipTitle, Msg::AskSkip { name: name.clone(), reason: Box::new(reason.clone()) }),
             Dialog::ConfirmClose => (Msg::BusyTitle, if self.busy == Busy::Copying { Msg::BusyCopy } else { Msg::BusyConvert }),
         };
@@ -1192,7 +1267,7 @@ impl App {
             None => self.dialog = Some(dialog),
             Some(false) => {}
             Some(true) => match dialog {
-                Dialog::Info(..) | Dialog::AskSkip { .. } => {}
+                Dialog::Info(..) | Dialog::Photo { .. } | Dialog::AskSkip { .. } => {}
                 Dialog::ConfirmDevice { target, files } => self.check_target(target.video_folder, files),
                 Dialog::PickDevice { mut targets, choice, files } => self.check_target(targets.swap_remove(choice).video_folder, files),
                 Dialog::ConfirmCopy { folder, files } => self.start_copy(ctx, folder, files),
@@ -1265,27 +1340,40 @@ struct Item {
     full: String,
     date: Option<String>,
     picture: Option<egui::TextureHandle>,
+    video: bool,
+    view: String,
 }
 
-/// The small preview; pointing at it shows it larger.
-fn picture(ui: &mut egui::Ui, texture: Option<&egui::TextureHandle>) {
-    let (area, response) = ui.allocate_exact_size(egui::vec2(40.0, 40.0), egui::Sense::hover());
+/// The small preview; pointing at it shows it larger, a click plays or enlarges it.
+fn picture(ui: &mut egui::Ui, texture: Option<&egui::TextureHandle>, video: bool, label: &str) -> bool {
+    let (area, response) = ui.allocate_exact_size(egui::vec2(40.0, 40.0), egui::Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     match texture {
         Some(texture) => {
             egui::Image::new(texture).corner_radius(4).paint_at(ui, area);
-            response.on_hover_ui(|ui| {
-                ui.add(egui::Image::new(texture).fit_to_exact_size(egui::vec2(thumbs::SIZE as f32, thumbs::SIZE as f32)));
-            });
         }
         None => {
             ui.painter().rect_filled(area, 4, egui::Color32::from_rgb(210, 216, 228));
         }
     }
+    if video {
+        ui.painter().circle_filled(area.center(), 10.0, egui::Color32::from_black_alpha(150));
+        let c = area.center();
+        let triangle = vec![c + egui::vec2(-3.5, -5.5), c + egui::vec2(6.0, 0.0), c + egui::vec2(-3.5, 5.5)];
+        ui.painter().add(egui::Shape::convex_polygon(triangle, egui::Color32::WHITE, egui::Stroke::NONE));
+    }
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_ui(|ui| {
+        if let Some(texture) = texture {
+            ui.add(egui::Image::new(texture).fit_to_exact_size(egui::vec2(thumbs::SIZE as f32, thumbs::SIZE as f32)));
+        }
+        ui.label(label);
+    });
+    response.clicked()
 }
 
 /// A list line: preview, name and date on the left, `right` added from the right edge.
 /// With `drag`, the line can be picked up by its name.
-fn row(ui: &mut egui::Ui, index: usize, drag: Option<usize>, item: Item, right: impl FnOnce(&mut egui::Ui)) -> egui::Response {
+fn row(ui: &mut egui::Ui, index: usize, drag: Option<usize>, item: Item, clicked: &mut bool, right: impl FnOnce(&mut egui::Ui)) -> egui::Response {
     let fill = if index.is_multiple_of(2) { egui::Color32::from_rgb(238, 242, 251) } else { egui::Color32::WHITE };
     egui::Frame::NONE.fill(fill).corner_radius(6).inner_margin(egui::Margin::symmetric(6, 3)).show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -1300,7 +1388,7 @@ fn row(ui: &mut egui::Ui, index: usize, drag: Option<usize>, item: Item, right: 
                     }
                     handle
                 });
-                picture(ui, item.picture.as_ref());
+                *clicked = picture(ui, item.picture.as_ref(), item.video, &item.view);
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
                     ui.add_space(3.0);
