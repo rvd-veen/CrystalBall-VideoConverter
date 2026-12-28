@@ -37,7 +37,7 @@ jobs:
           if (-not (Test-Path "$($bin.FullName)/bin/ffmpeg.exe")) { throw "FFmpeg binary not found." }
           Copy-Item "$($bin.FullName)/bin/ffmpeg.exe" publish/ffmpeg/bin/
           Copy-Item "$($bin.FullName)/bin/ffprobe.exe" publish/ffmpeg/bin/
-          Invoke-WebRequest "https://www.gnu.org/licenses/gpl-3.0.txt" -OutFile publish/LICENSES/GPL-3.0.txt
+          Copy-Item third-party/GPL-3.0.txt publish/LICENSES/GPL-3.0.txt
           @"
           FFmpeg Windows essentials build. Provider: https://www.gyan.dev/ffmpeg/builds/
           The exact license obligations depend on the downloaded build configuration.
