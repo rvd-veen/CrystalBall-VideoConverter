@@ -8,6 +8,20 @@
 
 Een Windows-programma dat video's geschikt maakt voor het Crystal Ball-apparaat met 4 GB opslag.
 
+### Voor welke bol?
+Voor kleine videobollen die je met een USB-kabel aan de computer aansluit. Ze worden onder verschillende namen en merken verkocht, zoals *Crystal Ball*, *Memory Sphere* of *videobol*.
+
+| Kenmerk | Volgens productomschrijvingen |
+|---|---|
+| Formaat | ongeveer 7 cm |
+| Geheugen | 4 GB |
+| Aansluiting | USB-C (poort op de bol) |
+| Bestanden | MP4 (H.264) voor video, JPG voor foto's |
+| Kleuren | onder andere wit en zwart |
+| Bediening en geluid | bij sommige modellen een draaiwieltje en een speaker |
+
+Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte video. Deze app zet alleen **video's** om, geen foto's. Draadloos overzetten ondersteunt de app niet.
+
 ### Wat kan het?
 - Video's omzetten naar vierkante MP4's van 480 × 480 pixels (H.264, yuv420p, 30 fps, AAC).
 - Het hele beeld behouden met zwarte randen, of het vierkant vullen door randen weg te snijden.
@@ -48,6 +62,20 @@ De aanvraag bij het open-sourceprogramma van SignPath Foundation is niet geaccep
 ## English
 
 A Windows program that prepares videos for the 4GB Crystal Ball device.
+
+### Which ball?
+For small video globes that connect to the computer with a USB cable. They are sold under various names and brands, such as *Crystal Ball*, *Memory Sphere* or *video orb*.
+
+| Feature | According to product descriptions |
+|---|---|
+| Size | about 7 cm |
+| Storage | 4 GB |
+| Connection | USB-C (port on the ball) |
+| Files | MP4 (H.264) for video, JPG for photos |
+| Colours | including white and black |
+| Controls and sound | some models have a control wheel and a speaker |
+
+Not every model has been tested and sellers may differ. Try one short video first. This app converts **videos** only, not photos. It does not support wireless transfer.
 
 ### What it does
 - Converts videos to square 480 × 480 MP4 (H.264, yuv420p, 30 fps, AAC).
