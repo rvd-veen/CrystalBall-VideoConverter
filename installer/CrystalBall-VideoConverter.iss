@@ -1,6 +1,6 @@
 #define MyAppName "Memory Ball Video Maker"
 #ifndef MyAppVersion
-  #define MyAppVersion "2.2.2"
+  #define MyAppVersion "2.2.3"
 #endif
 #define MyAppPublisher "Memory Ball Video Maker"
 #define MyAppExeName "CrystalBall-VideoConverter.exe"
@@ -11,12 +11,12 @@ AppId={{A17C8E6B-6D71-4F91-9A2D-2A4B8F61B903}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={autopf}\CrystalBallVideoConverter
+; Only for new installations; an upgrade stays in the folder it is in.
+DefaultDirName={autopf}\MemoryBallVideoMaker
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 OutputDir=..\output
-; The in-app updater of every version looks for this file name.
-OutputBaseFilename=CrystalBall-Video-Converter-Setup-{#MyAppVersion}
+OutputBaseFilename=MemoryBall-VideoMaker-Setup-{#MyAppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -55,6 +55,7 @@ Name: "desktopicon"; Description: "{cm:DesktopIconTask}"; GroupDescription: "{cm
 Type: files; Name: "{app}\CrystalBall-VideoConverter.ps1"
 Type: files; Name: "{app}\CrystalBall-Launcher.vbs"
 Type: files; Name: "{app}\CrystalBall.ico"
+Type: files; Name: "{app}\LICENSES\CrystalBall-VideoConverter-MIT.txt"
 ; Shortcuts under the earlier name.
 Type: files; Name: "{autoprograms}\Crystal Ball Video Converter.lnk"
 Type: files; Name: "{autodesktop}\Crystal Ball Video Converter.lnk"

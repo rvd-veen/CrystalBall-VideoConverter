@@ -7,7 +7,9 @@ use std::time::Duration;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 pub const LATEST_URL: &str = "https://api.github.com/repos/rvd-veen/MemoryBall-VideoMaker/releases/latest";
-const AGENT: &str = "CrystalBallVideoConverter";
+const AGENT: &str = "MemoryBallVideoMaker";
+/// Installer file names, preferred first. Releases carry the old one for versions up to 2.2.2.
+const INSTALLERS: [&str; 2] = ["MemoryBall-VideoMaker-Setup-", "CrystalBall-Video-Converter-Setup-"];
 
 #[derive(Clone, Debug)]
 pub struct Release {
@@ -45,15 +47,18 @@ pub fn is_newer(latest: &str, current: &str) -> Option<bool> {
 pub fn parse(json: &str) -> Result<Release, String> {
     let value: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
     let version = value["tag_name"].as_str().ok_or("tag_name")?.trim_start_matches('v').to_string();
-    let installer = value["assets"].as_array().into_iter().flatten().find_map(|a| {
-        let name = a["name"].as_str()?;
-        if !(name.starts_with("CrystalBall-Video-Converter-Setup-") && name.ends_with(".exe")) {
-            return None;
-        }
-        Some(Installer {
-            url: a["browser_download_url"].as_str()?.to_string(),
-            size: a["size"].as_u64()?,
-            sha256: a["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).map(str::to_lowercase),
+    let assets: Vec<_> = value["assets"].as_array().into_iter().flatten().collect();
+    let installer = INSTALLERS.iter().find_map(|prefix| {
+        assets.iter().find_map(|a| {
+            let name = a["name"].as_str()?;
+            if !(name.starts_with(prefix) && name.ends_with(".exe")) {
+                return None;
+            }
+            Some(Installer {
+                url: a["browser_download_url"].as_str()?.to_string(),
+                size: a["size"].as_u64()?,
+                sha256: a["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).map(str::to_lowercase),
+            })
         })
     });
     Ok(Release { version, installer })

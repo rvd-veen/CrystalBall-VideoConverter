@@ -54,7 +54,7 @@ Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte
 Je originele video's worden nooit gewijzigd of verwijderd.
 
 ### Installeren
-1. Download `CrystalBall-Video-Converter-Setup-X.Y.Z.exe` van de [releasepagina](https://github.com/rvd-veen/MemoryBall-VideoMaker/releases).
+1. Download `MemoryBall-VideoMaker-Setup-X.Y.Z.exe` van de [releasepagina](https://github.com/rvd-veen/MemoryBall-VideoMaker/releases).
 2. Start het bestand en volg de stappen. FFmpeg zit erbij, je hoeft niets anders te installeren.
 
 Heb je versie 1.x? Installeer 2.x er gewoon overheen, of gebruik de knop **Zoek naar updates**. Je video's blijven staan. Een snelkoppeling die je zelf naar de oude versie hebt gemaakt, moet je opnieuw maken.
@@ -68,7 +68,7 @@ De installer is niet digitaal ondertekend. Windows kan daarom waarschuwen voor e
 4. Sluit de kristallen bol aan en klik op **Zet op Crystal Ball**.
 
 ### Waar staan de bestanden?
-- Programma: `%ProgramFiles%\CrystalBallVideoConverter`
+- Programma: `%ProgramFiles%\MemoryBallVideoMaker` (bij een update van een eerdere versie blijft het `CrystalBallVideoConverter`)
 - Tijdelijke bestanden: `%LOCALAPPDATA%\CrystalBallVideoConverter\Temp`
 - Omgezette video's: standaard `Memory Ball Video Maker` in je map Video's (video's uit `CrystalBallVideoConverter` van eerdere versies blijven daar staan en worden nog getoond)
 
@@ -124,7 +124,7 @@ Not every model has been tested and sellers may differ. Try one short video firs
 Your original videos are never changed or deleted.
 
 ### Install
-1. Download `CrystalBall-Video-Converter-Setup-X.Y.Z.exe` from the [releases page](https://github.com/rvd-veen/MemoryBall-VideoMaker/releases).
+1. Download `MemoryBall-VideoMaker-Setup-X.Y.Z.exe` from the [releases page](https://github.com/rvd-veen/MemoryBall-VideoMaker/releases).
 2. Run it and follow the steps. FFmpeg is included; nothing else is needed.
 
 Upgrading from 1.x? Install 2.x over it, or use **Check for updates**. Your videos are kept. A shortcut you made yourself to the old version has to be created again.
@@ -138,7 +138,7 @@ The installer is not digitally signed, so Windows may warn about an unknown publ
 4. Connect the Crystal Ball and click **Put on Crystal Ball**.
 
 ### Where are the files?
-- Program: `%ProgramFiles%\CrystalBallVideoConverter`
+- Program: `%ProgramFiles%\MemoryBallVideoMaker` (an update of an earlier version stays in `CrystalBallVideoConverter`)
 - Temporary files: `%LOCALAPPDATA%\CrystalBallVideoConverter\Temp`
 - Converted videos: by default `Memory Ball Video Maker` in your Videos folder (videos in `CrystalBallVideoConverter` from earlier versions stay there and are still listed)
 

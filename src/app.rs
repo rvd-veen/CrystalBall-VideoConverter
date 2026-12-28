@@ -547,7 +547,7 @@ impl App {
     fn start_download(&mut self, ctx: &egui::Context, version: String, url: String, size: u64, sha256: String) {
         self.busy = Busy::Updating;
         self.status = Msg::Downloading;
-        let path = self.folders.temp.join(format!("CrystalBall-Setup-{version}.exe"));
+        let path = self.folders.temp.join(format!("MemoryBall-Setup-{version}.exe"));
         self.spawn(ctx, move |send, _| {
             let result = match update::download(&url, size, &sha256, &path) {
                 Ok(None) => Ok(path),

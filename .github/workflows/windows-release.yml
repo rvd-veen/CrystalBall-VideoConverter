@@ -47,7 +47,7 @@ jobs:
         run: |
           Copy-Item target/release/crystalball-videoconverter.exe publish/CrystalBall-VideoConverter.exe
           Copy-Item third-party/GPL-3.0.txt publish/LICENSES/GPL-3.0.txt
-          Copy-Item LICENSE publish/LICENSES/CrystalBall-VideoConverter-MIT.txt
+          Copy-Item LICENSE publish/LICENSES/MemoryBall-VideoMaker-MIT.txt
           python scripts/notices.py publish/LICENSES/Rust-components.txt
           if ($LASTEXITCODE -ne 0) { throw "License collection failed." }
           @"
@@ -66,15 +66,15 @@ jobs:
       - name: Upload installer artifact
         uses: actions/upload-artifact@v5
         with:
-          name: CrystalBall-Video-Converter-Setup-${{ steps.version.outputs.version }}
-          path: output/CrystalBall-Video-Converter-Setup-${{ steps.version.outputs.version }}.exe
+          name: MemoryBall-VideoMaker-Setup-${{ steps.version.outputs.version }}
+          path: output/MemoryBall-VideoMaker-Setup-${{ steps.version.outputs.version }}.exe
       - name: End-to-end test (install, upgrade, use, uninstall)
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download v1.0.6 --pattern "CrystalBall-Video-Converter-Setup-1.0.6.exe" --dir old
-          ./scripts/e2e.ps1 -Installer "$pwd\output\CrystalBall-Video-Converter-Setup-${{ steps.version.outputs.version }}.exe" -OldInstaller "$pwd\old\CrystalBall-Video-Converter-Setup-1.0.6.exe" -FfmpegDir "$pwd\publish\ffmpeg\bin"
+          ./scripts/e2e.ps1 -Installer "$pwd\output\MemoryBall-VideoMaker-Setup-${{ steps.version.outputs.version }}.exe" -OldInstaller "$pwd\old\CrystalBall-Video-Converter-Setup-1.0.6.exe" -FfmpegDir "$pwd\publish\ffmpeg\bin"
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v5
@@ -92,9 +92,14 @@ jobs:
     steps:
       - uses: actions/download-artifact@v5
         with:
-          pattern: CrystalBall-Video-Converter-Setup-*
+          pattern: MemoryBall-VideoMaker-Setup-*
           merge-multiple: true
+      # Versions up to 2.2.2 only update from a file with the old name.
+      - name: Copy under the old installer name
+        run: for f in MemoryBall-VideoMaker-Setup-*.exe; do cp "$f" "${f/MemoryBall-VideoMaker/CrystalBall-Video-Converter}"; done
       - uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: CrystalBall-Video-Converter-Setup-*.exe
+          files: |
+            MemoryBall-VideoMaker-Setup-*.exe
+            CrystalBall-Video-Converter-Setup-*.exe

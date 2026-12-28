@@ -1,6 +1,6 @@
 [package]
 name = "crystalball-videoconverter"
-version = "2.2.2"
+version = "2.2.3"
 edition = "2021"
 license = "MIT"
 description = "Videos, photos and music in one movie, for memory balls (Crystal Ball) and other screens"

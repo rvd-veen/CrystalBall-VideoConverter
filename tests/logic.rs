@@ -142,3 +142,11 @@ fn a_download_with_the_wrong_size_or_checksum_is_removed() {
     assert_eq!(update::verify(&file, size as u64 + 1, good).unwrap(), Some(update::Rejected::Incomplete));
     assert!(!file.exists());
 }
+
+#[test]
+fn the_new_installer_name_wins_over_the_copy_with_the_old_name() {
+    let r = update::parse(r#"{"tag_name":"v9.0.0","assets":[
+        {"name":"CrystalBall-Video-Converter-Setup-9.0.0.exe","size":5,"browser_download_url":"https://x/old.exe"},
+        {"name":"MemoryBall-VideoMaker-Setup-9.0.0.exe","size":5,"browser_download_url":"https://x/new.exe"}]}"#).unwrap();
+    assert_eq!(r.installer.unwrap().url, "https://x/new.exe");
+}

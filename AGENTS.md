@@ -48,7 +48,7 @@ Preserve these unless the project owner explicitly asks to change them:
 
 ## 5. Important paths and data locations
 
-- Installed application: `%ProgramFiles%\\CrystalBallVideoConverter`
+- Installed application: `%ProgramFiles%\\MemoryBallVideoMaker`; upgrades stay in `CrystalBallVideoConverter`
 - User temporary files: `%LOCALAPPDATA%\\CrystalBallVideoConverter\\Temp`
 - Converted videos default folder: the user's Videos folder, `Memory Ball Video Maker` subfolder (the old `CrystalBallVideoConverter` subfolder is still listed and copied from, never moved)
 - USB destination: `VIDEO` directly under the selected drive root.
@@ -72,7 +72,7 @@ The app must write user data only to user-writable locations, not into Program F
 - Moves use `MoveFileExW` without the replace flag. Do not use `std::fs::rename`, which overwrites.
 - Videos given as command-line arguments are added to the list.
 - FFmpeg is pinned by version and SHA-256 in the workflow; update both together, and the build notice with them.
-- The installer must keep its `AppId` and file name, or the updater of installed versions breaks.
+- The installer must keep its `AppId`; see section 9 for its file names.
 
 ## 8. Build and validation
 
@@ -90,7 +90,7 @@ Not covered by automation, so test by hand: playback on the Crystal Ball device,
 - Use semantic versioning; the tag is `vX.Y.Z`.
 - Keep the `v1.0.6` release and its installer: the workflow downloads it for the upgrade test.
 - Do not create or push a release tag unless explicitly authorized by the owner.
-- The updater expects an asset named `CrystalBall-Video-Converter-Setup-X.Y.Z.exe`.
+- The installer is `MemoryBall-VideoMaker-Setup-X.Y.Z.exe`. The release job also attaches a copy named `CrystalBall-Video-Converter-Setup-X.Y.Z.exe`, because versions up to 2.2.2 only update from that name. Removing the copy needs the owner's decision.
 
 ## 10. AI-agent working protocol
 
@@ -113,4 +113,4 @@ When acting on this repository:
 
 ## Name
 
-The visible name is Memory Ball Video Maker (formerly Crystal Ball Video Converter). Repository, installer file name, exe, AppId and user folders keep the old technical names so that updating keeps working.
+The visible name is Memory Ball Video Maker (formerly Crystal Ball Video Converter). The exe, AppId and temp folder keep the old technical names, as do upgraded installations, so that updating and pinned shortcuts keep working.

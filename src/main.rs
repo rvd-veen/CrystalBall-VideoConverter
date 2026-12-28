@@ -24,7 +24,7 @@ static STARTED: AtomicBool = AtomicBool::new(false);
 
 /// The application has no console, so a failed start has to be shown in a window.
 fn report_start_failure(detail: &str) {
-    let log = std::env::temp_dir().join("CrystalBallVideoConverter-error.txt");
+    let log = std::env::temp_dir().join("MemoryBallVideoMaker-error.txt");
     let _ = std::fs::write(&log, detail);
     rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
@@ -40,7 +40,7 @@ fn main() -> eframe::Result {
     std::panic::set_hook(Box::new(|info| {
         if STARTED.load(Ordering::SeqCst) {
             // Panics in worker threads are caught and shown in the window; keep the details.
-            let _ = std::fs::write(std::env::temp_dir().join("CrystalBallVideoConverter-error.txt"), info.to_string());
+            let _ = std::fs::write(std::env::temp_dir().join("MemoryBallVideoMaker-error.txt"), info.to_string());
         } else {
             report_start_failure(&info.to_string());
         }

@@ -1,6 +1,6 @@
 # Code signing policy
 
-Crystal Ball Video Converter distributes Windows installer packages built from
+Memory Ball Video Maker distributes Windows installer packages built from
 this public GitHub repository.
 
 ## Current status
