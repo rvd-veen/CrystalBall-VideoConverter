@@ -6,7 +6,7 @@
 
 ## Nederlands
 
-Een Windows-programma dat video's geschikt maakt voor het Crystal Ball-apparaat met 4 GB opslag.
+Een Windows-programma dat video's en foto's geschikt maakt voor het Crystal Ball-apparaat met 4 GB opslag.
 
 ### Voor welke bol?
 Voor kleine videobollen die je met een USB-kabel aan de computer aansluit. Ze worden onder verschillende namen en merken verkocht, zoals *Crystal Ball*, *Memory Sphere* of *videobol*.
@@ -20,12 +20,13 @@ Voor kleine videobollen die je met een USB-kabel aan de computer aansluit. Ze wo
 | Kleuren | onder andere wit en zwart |
 | Bediening en geluid | bij sommige modellen een draaiwieltje en een speaker |
 
-Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte video. Deze app zet alleen **video's** om, geen foto's. Draadloos overzetten ondersteunt de app niet.
+Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte video. Foto's komen als stilstaand beeld in een video te staan. Draadloos overzetten ondersteunt de app niet.
 
 ### Wat kan het?
-- Video's omzetten naar vierkante MP4's van 480 × 480 pixels (H.264, yuv420p, 30 fps, AAC).
+- Video's (en foto's: JPG, PNG, BMP, WEBP; nog geen HEIC) omzetten naar vierkante MP4's van 480 × 480 pixels (H.264, yuv420p, 30 fps, AAC).
 - Het hele beeld behouden met zwarte randen, of het vierkant vullen door randen weg te snijden.
-- Meerdere video's toevoegen (ook door ze in het venster te slepen), de volgorde aanpassen. Ze worden standaard samengevoegd tot één filmpje, de oudste eerst (op opnamedatum, anders bestandsdatum). Dit kun je uitzetten.
+- Video's en foto's door elkaar toevoegen (ook door ze in het venster te slepen) en de volgorde bepalen door regels te verslepen. Ze worden standaard samengevoegd tot één filmpje, de oudste eerst (op opnamedatum, anders bestandsdatum). Dit kun je uitzetten.
+- Instellen hoe lang een foto te zien is: standaard 4 seconden, voor alle foto's samen of per foto (1 tot 60).
 - Zelf een uitvoermap kiezen en de video's naar de map `VIDEO` op het apparaat kopiëren. Bestaande bestanden worden nooit overschreven.
 - Een conversie veilig stoppen. Voltooide video's blijven bewaard en tijdelijke bestanden worden opgeruimd.
 - Onder **Eerder gemaakt** de video's terugzien die nog in je bewaarmap staan, en afspelen.
@@ -43,7 +44,7 @@ Heb je versie 1.x? Installeer 2.x er gewoon overheen, of gebruik de knop **Zoek 
 De installer is niet digitaal ondertekend. Windows kan daarom waarschuwen voor een onbekende uitgever. Zie [Ondertekening](#licentie-en-ondertekening).
 
 ### Gebruiken
-1. Voeg je video's toe.
+1. Voeg je video's en foto's toe.
 2. Kies hoe het beeld passend wordt gemaakt en of je wilt samenvoegen.
 3. Klik op **Maak video**.
 4. Sluit de kristallen bol aan en klik op **Zet op Crystal Ball**.
@@ -62,7 +63,7 @@ De aanvraag bij het open-sourceprogramma van SignPath Foundation is niet geaccep
 
 ## English
 
-A Windows program that prepares videos for the 4GB Crystal Ball device.
+A Windows program that prepares videos and photos for the 4GB Crystal Ball device.
 
 ### Which ball?
 For small video globes that connect to the computer with a USB cable. They are sold under various names and brands, such as *Crystal Ball*, *Memory Sphere* or *video orb*.
@@ -76,12 +77,13 @@ For small video globes that connect to the computer with a USB cable. They are s
 | Colours | including white and black |
 | Controls and sound | some models have a control wheel and a speaker |
 
-Not every model has been tested and sellers may differ. Try one short video first. This app converts **videos** only, not photos. It does not support wireless transfer.
+Not every model has been tested and sellers may differ. Try one short video first. Photos are shown as still pictures inside a video. It does not support wireless transfer.
 
 ### What it does
-- Converts videos to square 480 × 480 MP4 (H.264, yuv420p, 30 fps, AAC).
+- Converts videos (and photos: JPG, PNG, BMP, WEBP; no HEIC yet) to square 480 × 480 MP4 (H.264, yuv420p, 30 fps, AAC).
 - Keeps the full image with black bars, or fills the square by cropping the edges.
-- Adds multiple videos (drag and drop works too), and lets you change their order. By default they are combined into one movie, oldest first (by recording date, else file date). You can turn this off.
+- Adds videos and photos in any mix (drag and drop works too); drag lines to set the order. By default they are combined into one movie, oldest first (by recording date, else file date). You can turn this off.
+- Sets how long a photo is shown: 4 seconds by default, for all photos at once or per photo (1 to 60).
 - Lets you choose an output folder and copy the videos to the `VIDEO` folder on the device. Existing files are never overwritten.
 - Stops a conversion safely. Completed videos are kept and temporary files are removed.
 - Lists the videos still in your save folder under **Made earlier**, ready to play.
@@ -99,7 +101,7 @@ Upgrading from 1.x? Install 2.x over it, or use **Check for updates**. Your vide
 The installer is not digitally signed, so Windows may warn about an unknown publisher. See [Signing](#license-and-signing).
 
 ### Use
-1. Add your videos.
+1. Add your videos and photos.
 2. Choose how the image should fit and whether to combine them.
 3. Click **Make video**.
 4. Connect the Crystal Ball and click **Put on Crystal Ball**.

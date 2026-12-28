@@ -1,7 +1,7 @@
 //! FFmpeg conversion. Partial output only ever exists in the private temp folder.
 
 use crate::i18n::Msg;
-use crate::platform;
+use crate::{photo, platform};
 use std::ffi::OsString;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -10,6 +10,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 
 pub const EXTENSIONS: [&str; 8] = ["mp4", "mov", "avi", "mkv", "wmv", "webm", "m4v", "3gp"];
+pub const PHOTO_EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "png", "bmp", "webp"];
+/// How long a photo is shown unless the user chooses otherwise.
+pub const PHOTO_SECONDS: u32 = 4;
+pub const PHOTO_SECONDS_RANGE: std::ops::RangeInclusive<u32> = 1..=60;
 
 #[derive(Clone, Debug)]
 pub struct Tools {
@@ -24,6 +28,8 @@ pub struct Job {
     pub temp: PathBuf,
     pub fill: bool,
     pub combine: bool,
+    /// Seconds per source, used for photos only.
+    pub seconds: Vec<u32>,
 }
 
 #[derive(Debug)]
@@ -44,21 +50,37 @@ fn raw(e: impl ToString) -> Failure {
     Failure::Message(Msg::Raw(e.to_string()))
 }
 
+fn has_extension(path: &Path, list: &[&str]) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| list.iter().any(|x| x.eq_ignore_ascii_case(e)))
+}
+
 pub fn is_video(path: &Path) -> bool {
-    path.extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| EXTENSIONS.iter().any(|x| x.eq_ignore_ascii_case(e)))
+    has_extension(path, &EXTENSIONS)
+}
+
+pub fn is_photo(path: &Path) -> bool {
+    has_extension(path, &PHOTO_EXTENSIONS)
+}
+
+/// When the video or photo was made: what the camera stored, otherwise the file date.
+pub fn made(path: &Path) -> Option<SystemTime> {
+    let stored = if is_photo(path) { taken(path) } else { recorded(path) };
+    stored.or_else(|| std::fs::metadata(path).and_then(|m| m.modified()).ok())
+}
+
+fn taken(path: &Path) -> Option<SystemTime> {
+    let text = photo::exif(path).taken?;
+    let local = chrono::NaiveDateTime::parse_from_str(&text, "%Y:%m:%d %H:%M:%S").ok()?;
+    Some(local.and_local_timezone(chrono::Local).earliest()?.into())
 }
 
 pub fn file_name(path: &Path) -> String {
     path.file_name().unwrap_or_default().to_string_lossy().into_owned()
 }
 
-/// Oldest first, so that the most recent video ends up last.
+/// Oldest first, so that the most recent one ends up last.
 pub fn sort_oldest_first(files: &mut [PathBuf]) {
-    files.sort_by_cached_key(|f| {
-        recorded(f).or_else(|| std::fs::metadata(f).and_then(|m| m.modified()).ok()).unwrap_or(SystemTime::UNIX_EPOCH)
-    });
+    files.sort_by_cached_key(|f| made(f).unwrap_or(SystemTime::UNIX_EPOCH));
 }
 
 /// Recording time stored in MP4, MOV, M4V and 3GP files (`moov/mvhd`). It survives copying,
@@ -226,6 +248,40 @@ pub fn single_args(source: &Path, target: &Path, fill: bool) -> Vec<OsString> {
     args
 }
 
+/// A still picture as a clip with silence, in the same format as the video segments.
+pub fn photo_args(source: &Path, target: &Path, fill: bool, seconds: u32) -> Vec<OsString> {
+    // Turned here from the EXIF data, so that every FFmpeg version gives the same result.
+    let turn = match photo::exif(source).orientation {
+        2 => "hflip,",
+        3 => "hflip,vflip,",
+        4 => "vflip,",
+        5 => "transpose=0,",
+        6 => "transpose=1,",
+        7 => "transpose=3,",
+        8 => "transpose=2,",
+        _ => "",
+    };
+    let filter = format!("{turn}{},format=yuv420p", video_filter(fill).replace(":force_original", ":out_range=tv:force_original"));
+    // No file name patterns: a "%" in the name is just a character.
+    let mut args = os(&["-hide_banner", "-loglevel", "error", "-y", "-noautorotate", "-f", "image2",
+        "-pattern_type", "none", "-loop", "1", "-framerate", "30", "-i"]);
+    args.push(source.into());
+    args.extend(os(&["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100", "-vf"]));
+    args.push(filter.into());
+    args.extend(os(&["-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264", "-profile:v", "baseline",
+        "-level", "3.0", "-pix_fmt", "yuv420p", "-color_range", "tv", "-b:v", "1200k", "-r", "30",
+        "-c:a", "aac", "-b:a", "128k", "-t"]));
+    args.push(seconds.to_string().into());
+    args.extend(os(&["-movflags", "+faststart"]));
+    args.push(target.into());
+    args
+}
+
+fn seconds_for(job: &Job, i: usize) -> u32 {
+    let seconds = job.seconds.get(i).copied().unwrap_or(PHOTO_SECONDS);
+    seconds.clamp(*PHOTO_SECONDS_RANGE.start(), *PHOTO_SECONDS_RANGE.end())
+}
+
 pub fn segment_args(source: &Path, target: &Path, fill: bool, audio: bool) -> Vec<OsString> {
     let mut args = os(&["-hide_banner", "-loglevel", "error", "-y", "-i"]);
     args.push(source.into());
@@ -253,7 +309,11 @@ fn combine(job: &Job, tools: &Tools, work: &Path, cancel: &AtomicBool, send: &dy
     for (i, source) in job.sources.iter().enumerate() {
         send(Event::Status(Msg::Preparing { i: i + 1, n: job.sources.len(), name: file_name(source) }));
         let segment = work.join(format!("segment_{}.mp4", random_id()));
-        let args = segment_args(source, &segment, job.fill, has_audio(tools, source));
+        let args = if is_photo(source) {
+            photo_args(source, &segment, job.fill, seconds_for(job, i))
+        } else {
+            segment_args(source, &segment, job.fill, has_audio(tools, source))
+        };
         match run(&tools.ffmpeg, &args, cancel) {
             Err(Failure::Cancelled) => return Err(Failure::Cancelled),
             Ok(()) if has_content(&segment) => {}
@@ -330,7 +390,12 @@ pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Even
             let base = source.file_stem().unwrap_or_default().to_string_lossy().into_owned();
             let target = unique_video_path(&job.destination, &base);
             let partial = job.temp.join(format!("{}.partial.mp4", random_id()));
-            let result = run(&tools.ffmpeg, &single_args(source, &partial, job.fill), cancel);
+            let args = if is_photo(source) {
+                photo_args(source, &partial, job.fill, seconds_for(job, i))
+            } else {
+                single_args(source, &partial, job.fill)
+            };
+            let result = run(&tools.ffmpeg, &args, cancel);
             match result {
                 Ok(()) if has_content(&partial) => match platform::move_no_replace(&partial, &target) {
                     Ok(()) => {

@@ -38,7 +38,7 @@ fn start_without_videos_explains_why() {
     let mut h = harness(app(Lang::En).0);
     h.get_by_label("Make video").click();
     h.run();
-    h.get_by_label("First add a video in step 1.");
+    h.get_by_label("First add a video or photo in step 1.");
     h.get_by_label("OK").click();
     h.run();
     assert!(h.state().dialog.is_none());
@@ -106,6 +106,40 @@ fn earlier_videos_are_listed_only_while_they_exist() {
     b.output = dir.join("nowhere").display().to_string();
     b.refresh_history();
     assert!(b.history.is_empty());
+}
+
+#[test]
+fn photos_have_a_time_and_lines_can_be_dragged() {
+    let (mut a, dir) = app(Lang::En);
+    let names = ["a.jpg", "b.mp4", "c.png"].map(|n| dir.join(n));
+    for (age, n) in [(300, &names[0]), (200, &names[1]), (100, &names[2])] {
+        std::fs::write(n, "x").unwrap();
+        let time = std::time::SystemTime::now() - std::time::Duration::from_secs(age);
+        std::fs::File::options().write(true).open(n).unwrap().set_modified(time).unwrap();
+    }
+    a.add_files(names.clone());
+    let order = a.files.clone();
+    let mut h = harness(a);
+    h.get_by_label("Show all photos longer").click();
+    h.run();
+    h.get_all_by_label("Show this photo shorter").next().unwrap().click();
+    h.run();
+    assert_eq!(h.state().photo_seconds, 5);
+    assert_eq!(h.state().own_seconds.len(), 1);
+    // Drag the first line onto the last one.
+    let name = |p: &std::path::PathBuf| p.file_name().unwrap().to_string_lossy().into_owned();
+    let from = h.get_by_label(&name(&order[0])).rect().center();
+    let to = h.get_by_label(&name(&order[2])).rect().center();
+    h.drag_at(from);
+    h.run();
+    h.hover_at(to);
+    h.run();
+    h.drop_at(to);
+    h.run();
+    assert_eq!(h.state().files, vec![order[1].clone(), order[2].clone(), order[0].clone()]);
+    h.get_by_label("Oldest first").click();
+    h.run();
+    assert_eq!(h.state().files, order);
 }
 
 #[test]

@@ -4,6 +4,7 @@ use crate::convert;
 use crate::i18n::{Lang, Msg};
 use crate::{platform, update, usb};
 use eframe::egui;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -140,6 +141,9 @@ pub struct App {
     pub lang: Lang,
     folders: Folders,
     pub files: Vec<PathBuf>,
+    /// Seconds for a photo, unless it has a time of its own.
+    pub photo_seconds: u32,
+    pub own_seconds: HashMap<PathBuf, u32>,
     dates: Vec<Option<SystemTime>>,
     pub history: Vec<(PathBuf, SystemTime)>,
     history_folder: String,
@@ -173,6 +177,8 @@ impl App {
             output: folders.output.display().to_string(),
             folders,
             files: Vec::new(),
+            photo_seconds: convert::PHOTO_SECONDS,
+            own_seconds: HashMap::new(),
             dates: Vec::new(),
             history: Vec::new(),
             history_folder: String::new(),
@@ -208,9 +214,39 @@ impl App {
 
     /// Keeps the dates shown next to the videos in step with the list.
     fn list_changed(&mut self) {
-        self.dates = self.files.iter()
-            .map(|f| convert::recorded(f).or_else(|| std::fs::metadata(f).and_then(|m| m.modified()).ok()))
-            .collect();
+        self.dates = self.files.iter().map(|f| convert::made(f)).collect();
+        self.own_seconds.retain(|path, _| self.files.contains(path));
+    }
+
+    pub fn seconds(&self, file: &std::path::Path) -> u32 {
+        self.own_seconds.get(file).copied().unwrap_or(self.photo_seconds)
+    }
+
+    fn set_seconds(&mut self, i: usize, seconds: u32) {
+        let range = convert::PHOTO_SECONDS_RANGE;
+        let seconds = seconds.clamp(*range.start(), *range.end());
+        let Some(file) = self.files.get(i).cloned() else { return };
+        if seconds == self.photo_seconds {
+            self.own_seconds.remove(&file);
+        } else {
+            self.own_seconds.insert(file, seconds);
+        }
+    }
+
+    /// Moves a line to another place in the list (dragging).
+    pub fn move_to(&mut self, from: usize, to: usize) {
+        if from != to && from < self.files.len() && to < self.files.len() {
+            let file = self.files.remove(from);
+            self.files.insert(to, file);
+            self.manual_order = true;
+            self.list_changed();
+        }
+    }
+
+    pub fn oldest_first(&mut self) {
+        self.manual_order = false;
+        convert::sort_oldest_first(&mut self.files);
+        self.list_changed();
     }
 
     fn open(&mut self, path: &std::path::Path) {
@@ -232,7 +268,7 @@ impl App {
         let key = |p: &PathBuf| p.to_string_lossy().to_lowercase();
         let (mut added, mut skipped) = (0, 0);
         for path in paths {
-            if !path.is_file() || !convert::is_video(&path) {
+            if !path.is_file() || !(convert::is_video(&path) || convert::is_photo(&path)) {
                 skipped += 1;
                 continue;
             }
@@ -269,9 +305,10 @@ impl App {
 
     fn set_combine(&mut self) {
         if self.combine {
-            self.manual_order = false;
-            convert::sort_oldest_first(&mut self.files);
-            self.list_changed();
+            // An order the user made is kept.
+            if !self.manual_order {
+                self.oldest_first();
+            }
             self.status = Msg::CombineOn;
         }
     }
@@ -325,6 +362,7 @@ impl App {
             temp: self.folders.temp.clone(),
             fill: self.fill,
             combine: self.combine,
+            seconds: self.files.iter().map(|f| self.seconds(f)).collect(),
         };
         self.busy = Busy::Converting;
         self.cancel.store(false, Ordering::SeqCst);
@@ -542,7 +580,7 @@ impl App {
         let mut dialog = rfd::FileDialog::new()
             .set_parent(frame)
             .set_title(self.t(Msg::SelectVideos))
-            .add_filter(self.t(Msg::VideoFiles), &convert::EXTENSIONS)
+            .add_filter(self.t(Msg::VideoFiles), &[&convert::EXTENSIONS[..], &convert::PHOTO_EXTENSIONS[..]].concat())
             .add_filter(self.t(Msg::AllFiles), &["*"]);
         if let Some(videos) = self.folders.videos.as_ref().filter(|v| v.is_dir()) {
             dialog = dialog.set_directory(videos);
@@ -633,6 +671,9 @@ impl App {
             if self.button(ui, idle, Msg::AddVideos) {
                 self.pick = Some(Pick::Files);
             }
+            if self.manual_order && self.files.len() > 1 && self.button(ui, idle, Msg::OldestFirst) {
+                self.oldest_first();
+            }
             if !self.files.is_empty() && self.button(ui, idle, Msg::Clear) {
                 self.files.clear();
                 self.list_changed();
@@ -642,10 +683,16 @@ impl App {
         });
         let mut remove = None;
         let mut swap = None;
+        let mut drag = None;
+        let mut time = None;
         let count = self.files.len();
-        egui::ScrollArea::vertical().id_salt("files").min_scrolled_height(210.0).max_height(210.0).show(ui, |ui| {
+        let narrow = ui.available_width() < 560.0;
+        // A taller window shows more lines.
+        let height = (ui.ctx().content_rect().height() * 0.32).clamp(210.0, 440.0);
+        egui::ScrollArea::vertical().id_salt("files").min_scrolled_height(height).max_height(height).show(ui, |ui| {
+            let dragged = egui::DragAndDrop::payload::<usize>(ui.ctx()).map(|p| *p);
             for (i, file) in self.files.iter().enumerate() {
-                row(ui, i, |ui| {
+                let line = row(ui, i, idle.then_some(i), |ui| {
                     if ui.add_enabled(idle, egui::Button::new("×")).on_hover_text(self.t(Msg::Remove)).clicked() {
                         remove = Some(i);
                     }
@@ -655,10 +702,45 @@ impl App {
                     if arrow(ui, idle && i > 0, false, self.t(Msg::Earlier)) {
                         swap = Some((i, false));
                     }
-                    if let Some(Some(date)) = self.dates.get(i) {
+                    if convert::is_photo(file) {
+                        let seconds = self.seconds(file);
+                        if step(ui, idle, "+", self.t(Msg::Longer)) {
+                            time = Some((i, seconds + 1));
+                        }
+                        let mut text = egui::RichText::new(self.t(Msg::Seconds(seconds)));
+                        if self.own_seconds.contains_key(file) {
+                            text = text.color(BLUE).strong();
+                        }
+                        ui.label(text);
+                        if step(ui, idle, "-", self.t(Msg::Shorter)) {
+                            time = Some((i, seconds.saturating_sub(1)));
+                        }
+                    }
+                    if let (false, Some(Some(date))) = (narrow, self.dates.get(i)) {
                         ui.label(egui::RichText::new(self.date(*date)).color(GREY));
                     }
                 }, convert::file_name(file), file.display().to_string());
+                if let Some(from) = dragged {
+                    if line.contains_pointer() && from != i {
+                        // A line shows where the dragged one will end up.
+                        let y = if from < i { line.rect.bottom() } else { line.rect.top() };
+                        ui.painter().hline(line.rect.x_range(), y, egui::Stroke::new(3.0, BLUE));
+                    }
+                    if let Some(from) = line.dnd_release_payload::<usize>() {
+                        drag = Some((*from, i));
+                    }
+                }
+            }
+            // Scroll along when dragging past the top or bottom of the list.
+            if let (Some(_), Some(pointer)) = (dragged, ui.ctx().pointer_interact_pos()) {
+                let area = ui.clip_rect();
+                // Only while there is more to show in that direction.
+                let content = ui.min_rect();
+                if pointer.y < area.top() + 24.0 && content.top() < area.top() - 4.0 {
+                    ui.scroll_with_delta(egui::vec2(0.0, 8.0));
+                } else if pointer.y > area.bottom() - 24.0 && content.bottom() > area.bottom() + 4.0 {
+                    ui.scroll_with_delta(egui::vec2(0.0, -8.0));
+                }
             }
         });
         if let Some(i) = remove {
@@ -667,7 +749,17 @@ impl App {
         if let Some((i, down)) = swap {
             self.move_file(i, down);
         }
-        let hint = if self.combine { Msg::DropHintOrder } else { Msg::DropHint };
+        if let Some((from, to)) = drag {
+            self.move_to(from, to);
+        }
+        if let Some((i, seconds)) = time {
+            self.set_seconds(i, seconds);
+        }
+        let hint = match self.files.len() {
+            0 | 1 => Msg::DropHint,
+            _ if self.manual_order => Msg::DropHintOwn,
+            _ => Msg::DropHintOrder,
+        };
         ui.add(egui::Label::new(egui::RichText::new(self.t(hint)).color(GREY)).wrap());
     }
 
@@ -684,6 +776,17 @@ impl App {
             if ui.checkbox(&mut self.combine, combine).changed() {
                 self.set_combine();
             }
+            ui.horizontal_wrapped(|ui| {
+                ui.label(self.t(Msg::PhotoTime));
+                let range = convert::PHOTO_SECONDS_RANGE;
+                if step(ui, self.photo_seconds > *range.start(), "-", self.t(Msg::AllShorter)) {
+                    self.photo_seconds -= 1;
+                }
+                ui.label(egui::RichText::new(self.t(Msg::Seconds(self.photo_seconds))).strong());
+                if step(ui, self.photo_seconds < *range.end(), "+", self.t(Msg::AllLonger)) {
+                    self.photo_seconds += 1;
+                }
+            });
         });
         ui.horizontal_wrapped(|ui| {
             ui.label(egui::RichText::new(self.t(Msg::SaveTo)).color(GREY));
@@ -729,7 +832,7 @@ impl App {
         ui.add(egui::Label::new(egui::RichText::new(self.t(Msg::HistoryHint)).color(GREY)).wrap());
         egui::ScrollArea::vertical().id_salt("history").min_scrolled_height(180.0).max_height(180.0).show(ui, |ui| {
             for (i, (file, date)) in self.history.iter().enumerate() {
-                row(ui, i, |ui| {
+                row(ui, i, None, |ui| {
                     if ui.button(self.t(Msg::Play)).clicked() {
                         open = Some(file.clone());
                     }
@@ -862,18 +965,48 @@ fn arrow(ui: &mut egui::Ui, enabled: bool, down: bool, name: String) -> bool {
     response.on_hover_text(name).clicked()
 }
 
+/// A small button to make a time longer or shorter.
+fn step(ui: &mut egui::Ui, enabled: bool, sign: &str, name: String) -> bool {
+    let response = ui.add_enabled(enabled, egui::Button::new(sign).min_size(egui::vec2(22.0, 22.0)));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &name));
+    response.on_hover_text(name).clicked()
+}
+
 /// A list line: the name on the left (shortened when needed), `right` added from the right edge.
-fn row(ui: &mut egui::Ui, index: usize, right: impl FnOnce(&mut egui::Ui), name: String, full: String) {
+/// With `drag`, the line can be picked up by its name.
+fn row(ui: &mut egui::Ui, index: usize, drag: Option<usize>, right: impl FnOnce(&mut egui::Ui), name: String, full: String) -> egui::Response {
     let fill = if index.is_multiple_of(2) { egui::Color32::from_rgb(238, 242, 251) } else { egui::Color32::WHITE };
     egui::Frame::NONE.fill(fill).corner_radius(6).inner_margin(egui::Margin::symmetric(8, 3)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 26.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
             right(ui);
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.add(egui::Label::new(name).truncate()).on_hover_text(full);
+                let Some(index) = drag else {
+                    ui.add(egui::Label::new(name).truncate()).on_hover_text(full);
+                    return;
+                };
+                let (grip, handle) = ui.allocate_exact_size(egui::vec2(12.0, 22.0), egui::Sense::drag());
+                for (x, y) in [(-2.5, -5.0), (2.5, -5.0), (-2.5, 0.0), (2.5, 0.0), (-2.5, 5.0), (2.5, 5.0)] {
+                    ui.painter().circle_filled(grip.center() + egui::vec2(x, y), 1.5, GREY);
+                }
+                let label = ui.add(egui::Label::new(name.as_str()).truncate().selectable(false).sense(egui::Sense::drag()));
+                let source = handle | label.on_hover_text(full);
+                source.dnd_set_drag_payload(index);
+                if source.dragged() {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                    if let Some(pointer) = ui.ctx().pointer_interact_pos() {
+                        egui::Area::new(egui::Id::unique("dragged")).order(egui::Order::Tooltip)
+                            .fixed_pos(pointer + egui::vec2(14.0, 0.0)).interactable(false)
+                            .show(ui.ctx(), |ui| {
+                                egui::Frame::popup(ui.style()).show(ui, |ui| ui.add(egui::Label::new(name.as_str()).extend()));
+                            });
+                    }
+                } else if source.hovered() {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+                }
             });
         });
-    });
+    }).response
 }
 
 impl eframe::App for App {

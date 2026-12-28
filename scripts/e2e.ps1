@@ -84,7 +84,7 @@ $a = Sample "een $([char]0xE9).mp4" '640x360' 2
 $b = Sample 'twee.mp4' '360x640' 2
 $before = (Get-FileHash -LiteralPath $a).Hash
 $p = Launch @($a, $b)
-Find $p "+ Video's toevoegen" | Out-Null
+Find $p "+ Toevoegen" | Out-Null
 Screenshot '1-nederlands'
 # Combining is on by default; turn it off for the first run.
 Click $p "Maak er $([char]0xE9)$([char]0xE9)n video van"
@@ -105,8 +105,21 @@ foreach ($file in Outputs) {
 Assert ((Get-FileHash -LiteralPath $a).Hash -eq $before) 'original unchanged'
 Assert ((TempFiles).Count -eq 0) 'temp folder empty'
 
-Write-Host '--- file dialogs'
-foreach ($pair in @(@("+ Video's toevoegen", "Selecteer video's"), @('Wijzig', "Kies de map waarin de omgezette video's worden opgeslagen"))) {
+Write-Host '--- photo and video into one video'
+$photo = Join-Path $work 'vakantie.jpg'
+& "$FfmpegDir\ffmpeg.exe" -loglevel error -y -f lavfi -i 'color=red:size=800x600' -frames:v 1 -update 1 $photo
+$p.CloseMainWindow() | Out-Null
+$p.WaitForExit(10000) | Out-Null
+$before = @(Outputs).Count
+$p = Launch @($photo, $a)
+Click $p 'Maak video'
+Find $p 'OK' 120 | Out-Null
+Screenshot '2b-fotos'
+Click $p 'OK'
+Assert (@(Outputs).Count -eq $before + 1) 'photo and video combined'
+
+
+foreach ($pair in @(@("+ Toevoegen", "Selecteer video's en foto's"), @('Wijzig', "Kies de map waarin de omgezette video's worden opgeslagen"))) {
     Click $p $pair[0]
     $dialog = Find $p $pair[1]
     Screenshot "dialog-$($pair[0].Substring(0,6))"
@@ -126,7 +139,7 @@ try {
     Click $p 'Ja'
     Find $p 'OK' 60 | Out-Null
     Click $p 'OK'
-    Assert (@(Get-ChildItem -LiteralPath $device -Filter *.mp4).Count -eq 3) 'three videos on the device'
+    Assert (@(Get-ChildItem -LiteralPath $device -Filter *.mp4).Count -eq 4) 'four videos on the device'
     Click $p 'Zet op Crystal Ball'
     Click $p 'Ja'
     Find $p "Alle video's staan al op de kristallen bol. Er is niets gekopieerd." | Out-Null
@@ -143,7 +156,7 @@ Assert ($p.WaitForExit(10000)) 'closes normally when idle'
 
 Write-Host '--- English'
 $p = Launch @() @('--lang', 'en')
-Find $p '+ Add videos' | Out-Null
+Find $p '+ Add' | Out-Null
 Screenshot '4-english'
 $p.CloseMainWindow() | Out-Null
 $p.WaitForExit(10000) | Out-Null
