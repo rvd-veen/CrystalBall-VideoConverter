@@ -145,6 +145,11 @@ fn a_photo_is_turned_upright_and_shown_for_the_chosen_time() {
     let out = &files(&job.destination)[0];
     assert_device_format(out, "r_frame_rate=30/1");
     assert!((2.8..3.2).contains(&duration(out)), "{}", duration(out));
+    // No rotation left in the file for a player to apply.
+    let side = Command::new(exe("ffprobe"))
+        .args(["-v", "error", "-show_entries", "stream_side_data=rotation", "-of", "csv=p=0"])
+        .arg(out).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&side.stdout).trim(), "");
     // Turned a quarter clockwise: red on top, blue below.
     let (top, bottom) = (pixel(out, 240, 60), pixel(out, 240, 420));
     assert!(top.0 > 180 && top.1 < 80, "{top:?}");

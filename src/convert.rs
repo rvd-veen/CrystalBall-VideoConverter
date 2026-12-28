@@ -329,7 +329,9 @@ pub fn photo_args(source: &Path, target: &Path, fill: bool, seconds: u32) -> Vec
         8 => "transpose=2,",
         _ => "",
     };
-    let filter = format!("{turn}{},format=yuv420p", video_filter(fill).replace(":force_original", ":out_range=tv:force_original"));
+    // The camera data is removed first: newer FFmpeg versions would otherwise pass the
+    // orientation on to the MP4, and the turned picture would be turned a second time.
+    let filter = format!("sidedata=mode=delete,{turn}{},format=yuv420p", video_filter(fill).replace(":force_original", ":out_range=tv:force_original"));
     // No file name patterns: a "%" in the name is just a character.
     let mut args = os(&["-hide_banner", "-loglevel", "error", "-y", "-noautorotate", "-f", "image2",
         "-pattern_type", "none", "-loop", "1", "-framerate", "30", "-i"]);
