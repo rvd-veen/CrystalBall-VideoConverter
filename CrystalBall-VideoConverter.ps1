@@ -796,7 +796,7 @@ $startButton.Add_Click({
                     Move-Item -LiteralPath $tempTarget -Destination $target -ErrorAction Stop
                     $success++
                     $log.AppendText((T 'OK: $([System.IO.Path]::GetFileName($target))`r`n'))
-                    $log.AppendText("Origineel behouden: $([System.IO.Path]::GetFileName($source))`r`n")
+                    $log.AppendText((T 'Origineel behouden: $([IO.Path]::GetFileName($source))`r`n'))
                 } catch {
                     $failed++
                     $log.AppendText((T 'FOUT: resultaat kon niet definitief worden opgeslagen; origineel behouden: $($_.Exception.Message)`r`n'))
@@ -808,7 +808,7 @@ $startButton.Add_Click({
                     break
                 }
                 $failed++
-                $log.AppendText("FOUT: $([System.IO.Path]::GetFileName($source)) - origineel behouden`r`n")
+                $log.AppendText((T 'FOUT: $([IO.Path]::GetFileName($source)) - origineel behouden`r`n'))
                 if (Test-Path -LiteralPath $tempTarget) { Remove-Item -LiteralPath $tempTarget -Force -ErrorAction SilentlyContinue }
             }
             $progress.Value = $index
