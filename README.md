@@ -14,6 +14,9 @@
 
 Een Windows-programma dat video's geschikt maakt voor het Crystal Ball-apparaat met 4 GB opslag.
 
+### Ook voor gewone video's
+Je hebt geen memory ball nodig om video's om te zetten naar MP4 en samen te voegen. In versie 2.0.1 is de uitvoer altijd 480 × 480. Vanaf 2.1.1 kies je ook liggend, staand of vierkant tot Full HD, en kun je foto's en achtergrondmuziek toevoegen.
+
 ### Voor welke bol?
 Voor kleine videobollen die je met een USB-kabel aan de computer aansluit. Ze worden onder verschillende namen en merken verkocht, zoals *Crystal Ball*, *Memory Sphere* of *videobol*.
 
@@ -68,6 +71,9 @@ De aanvraag bij het open-sourceprogramma van SignPath Foundation is niet geaccep
 ## English
 
 A Windows program that prepares videos for the 4GB Crystal Ball device.
+
+### Also for ordinary videos
+You do not need a memory ball to convert videos to MP4 and join them. In version 2.0.1 the output is always 480 × 480. From 2.1.1 you can also choose landscape, portrait or square up to Full HD, and add photos and background music.
 
 ### Which ball?
 For small video globes that connect to the computer with a USB cable. They are sold under various names and brands, such as *Crystal Ball*, *Memory Sphere* or *video orb*.
