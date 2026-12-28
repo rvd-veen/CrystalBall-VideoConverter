@@ -27,7 +27,7 @@ jobs:
           New-Item -ItemType Directory -Force publish/ffmpeg/bin, publish/LICENSES | Out-Null
           Copy-Item CrystalBall-VideoConverter.ps1 publish/
           $appVersion = "${{ steps.version.outputs.version }}"
-          (Get-Content publish/CrystalBall-VideoConverter.ps1 -Raw) -replace '(?m)^\$AppVersion = "[^"]+"', ('$AppVersion = "' + $appVersion + '"') | Set-Content publish/CrystalBall-VideoConverter.ps1 -Encoding UTF8
+          (Get-Content publish/CrystalBall-VideoConverter.ps1 -Raw) -replace '(?m)^\$AppVersion = "[^"]+"', ('$AppVersion = "' + $appVersion + '"') | Set-Content publish/CrystalBall-VideoConverter.ps1 -Encoding utf8BOM
           Copy-Item assets/CrystalBall.ico publish/CrystalBall.ico
           Copy-Item installer/CrystalBall-Launcher.vbs publish/
           if (-not (Test-Path publish/CrystalBall-Launcher.vbs)) { throw "Launcher missing from publish folder." }
@@ -47,6 +47,9 @@ jobs:
       - name: Validate PowerShell syntax
         shell: pwsh
         run: |
+          # Windows PowerShell 5.1 reads a script without BOM as ANSI and garbles accented text.
+          $bytes = [System.IO.File]::ReadAllBytes("publish/CrystalBall-VideoConverter.ps1")
+          if ($bytes.Length -lt 3 -or $bytes[0] -ne 0xEF -or $bytes[1] -ne 0xBB -or $bytes[2] -ne 0xBF) { throw "Packaged script has no UTF-8 BOM." }
           $tokens = $null
           $parseErrors = $null
           [System.Management.Automation.Language.Parser]::ParseFile("publish/CrystalBall-VideoConverter.ps1", [ref]$tokens, [ref]$parseErrors) | Out-Null
