@@ -52,7 +52,7 @@ fn main() -> eframe::Result {
     };
     let mut viewport = egui::ViewportBuilder::default()
         .with_title(app::title())
-        .with_inner_size([880.0, 700.0])
+        .with_inner_size([1040.0, 720.0])
         .with_min_inner_size([480.0, 400.0])
         .with_drag_and_drop(true);
     if let Some(icon) = app::window_icon() {

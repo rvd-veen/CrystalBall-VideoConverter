@@ -375,10 +375,9 @@ pub fn single_args(source: &Path, target: &Path, fill: bool, output: &Output) ->
     args
 }
 
-/// A still picture as a clip with silence, in the same format as the video segments.
-pub fn photo_args(source: &Path, target: &Path, fill: bool, seconds: u32, output: &Output) -> Vec<OsString> {
-    // Turned here from the EXIF data, so that every FFmpeg version gives the same result.
-    let turn = match photo::exif(source).orientation {
+/// Turns a photo upright from its EXIF data, so that every FFmpeg version gives the same result.
+pub fn turn_filter(source: &Path) -> &'static str {
+    match photo::exif(source).orientation {
         2 => "hflip,",
         3 => "hflip,vflip,",
         4 => "vflip,",
@@ -387,7 +386,12 @@ pub fn photo_args(source: &Path, target: &Path, fill: bool, seconds: u32, output
         7 => "transpose=3,",
         8 => "transpose=2,",
         _ => "",
-    };
+    }
+}
+
+/// A still picture as a clip with silence, in the same format as the video segments.
+pub fn photo_args(source: &Path, target: &Path, fill: bool, seconds: u32, output: &Output) -> Vec<OsString> {
+    let turn = turn_filter(source);
     // The camera data is removed first: newer FFmpeg versions would otherwise pass the
     // orientation on to the MP4, and the turned picture would be turned a second time.
     let filter = format!("sidedata=mode=delete,{turn}{},format=yuv420p", video_filter(fill, output).replace(":force_original", ":out_range=tv:force_original"));

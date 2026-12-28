@@ -270,6 +270,22 @@ fn another_size_and_quality_is_used_for_videos_and_photos() {
 }
 
 #[test]
+fn previews_are_made_for_videos_and_photos_only_when_readable() {
+    use crystalball_videoconverter::thumbs;
+    let dir = temp();
+    let (long, short, still, broken) = (dir.join("long.mp4"), dir.join("short.mp4"), dir.join("still.jpg"), dir.join("broken.mp4"));
+    sample(&long, "320x240", 3, false);
+    sample(&short, "240x320", 1, false);
+    photo(&still, 6);
+    std::fs::write(&broken, "x").unwrap();
+    for file in [long, short, still] {
+        let pixels = thumbs::make(&exe("ffmpeg"), &file).unwrap_or_else(|| panic!("{}", file.display()));
+        assert_eq!(pixels.len(), thumbs::SIZE * thumbs::SIZE * 4);
+    }
+    assert!(thumbs::make(&exe("ffmpeg"), &broken).is_none());
+}
+
+#[test]
 fn a_broken_file_fails_without_stopping_the_rest() {
     let dir = temp();
     let (bad, good) = (dir.join("bad.mp4"), dir.join("good.mp4"));

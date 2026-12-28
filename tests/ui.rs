@@ -25,8 +25,10 @@ fn harness(app: App) -> Harness<'static, App> {
 #[test]
 fn every_control_is_shown_in_both_languages() {
     for lang in [Lang::Nl, Lang::En] {
-        let h = harness(app(lang).0);
-        for msg in [Msg::Title, Msg::Subtitle, Msg::Step1, Msg::Step2, Msg::Step3, Msg::AddVideos, Msg::Change,
+        let mut h = harness(app(lang).0);
+        h.get_by_label(&Msg::MoreSettings.text(lang)).click();
+        h.run();
+        for msg in [Msg::Title, Msg::Subtitle, Msg::Step1, Msg::Step2, Msg::Music, Msg::AddVideos, Msg::Change,
             Msg::Fit, Msg::Fill, Msg::Combine, Msg::Start, Msg::Copy, Msg::CheckUpdates, Msg::Details, Msg::Ready] {
             h.get_by_label(&msg.text(lang));
         }
@@ -97,8 +99,9 @@ fn earlier_videos_are_listed_only_while_they_exist() {
     std::fs::write(&video, "x").unwrap();
     a.refresh_history();
     assert_eq!(a.history.len(), 1);
-    let h = harness(a);
-    h.get_by_label("Made earlier");
+    let mut h = harness(a);
+    h.get_by_label("Made earlier (1)").click();
+    h.run();
     h.get_by_label("Play");
     drop(h);
     let (mut b, dir) = app(Lang::En);
@@ -147,11 +150,10 @@ fn the_ball_format_is_the_default_and_can_be_restored() {
     use crystalball_videoconverter::convert::Output;
     let mut h = harness(app(Lang::En).0);
     assert_eq!(h.state().format, Output::BALL);
-    h.get_by_label("Adjust").click();
+    h.get_by_label("More settings").click();
     h.run();
     assert!(h.get_all_by_label("Size").count() >= 2);
     assert!(h.get_all_by_label("Quality").count() >= 2);
-    h.get_by_label("Right for the Crystal Ball");
     h.state_mut().format.width = 1280;
     h.state_mut().format.height = 720;
     h.run();

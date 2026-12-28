@@ -40,6 +40,7 @@ Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte
 - Video's (en foto's: JPG, PNG, BMP, WEBP; nog geen HEIC) omzetten naar vierkante MP4's van 480 × 480 pixels (H.264, yuv420p, 30 fps, AAC).
 - Het hele beeld behouden met zwarte randen, of het vierkant vullen door randen weg te snijden.
 - Video's en foto's door elkaar toevoegen (ook door ze in het venster te slepen) en de volgorde bepalen door regels te verslepen. Ze worden standaard samengevoegd tot één filmpje, de oudste eerst (op opnamedatum, anders bestandsdatum). Dit kun je uitzetten.
+- Een miniatuur van elke video en foto in de lijst; wijs hem aan om hem groter te zien.
 - Instellen hoe lang een foto te zien is: standaard 4 seconden, voor alle foto's samen of per foto (1 tot 60).
 - Standaard het formaat van de Crystal Ball (480 × 480). Voor andere apparaten of apps kun je onder **Aanpassen** een ander formaat (tot 1920 × 1080 of staand 1080 × 1920) en een hogere kwaliteit kiezen.
 - Optioneel achtergrondmuziek toevoegen (MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA) en het volume van de muziek en van je video's apart instellen. Beveiligde muziek van streamingdiensten werkt niet.
@@ -108,6 +109,7 @@ Not every model has been tested and sellers may differ. Try one short video firs
 - Converts videos (and photos: JPG, PNG, BMP, WEBP; no HEIC yet) to square 480 × 480 MP4 (H.264, yuv420p, 30 fps, AAC).
 - Keeps the full image with black bars, or fills the square by cropping the edges.
 - Adds videos and photos in any mix (drag and drop works too); drag lines to set the order. By default they are combined into one movie, oldest first (by recording date, else file date). You can turn this off.
+- A preview picture of every video and photo in the list; point at it to see it larger.
 - Sets how long a photo is shown: 4 seconds by default, for all photos at once or per photo (1 to 60).
 - Uses the Crystal Ball format (480 × 480) by default. For other devices or apps, **Adjust** offers other sizes (up to 1920 × 1080 or portrait 1080 × 1920) and higher quality.
 - Optionally adds background music (MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA), with separate volumes for the music and for your videos. Protected music from streaming services does not work.

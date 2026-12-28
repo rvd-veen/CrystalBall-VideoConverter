@@ -2,7 +2,7 @@
 
 use crate::convert;
 use crate::i18n::{Lang, Msg};
-use crate::{platform, update, usb};
+use crate::{platform, thumbs, update, usb};
 use eframe::egui;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -158,7 +158,11 @@ pub struct App {
     pub fill: bool,
     /// Always the Crystal Ball format at start.
     pub format: convert::Output,
-    pub adjust_format: bool,
+    pub more_settings: bool,
+    pub show_history: bool,
+    /// Previews by file; `None` while being made or when that is not possible.
+    previews: HashMap<PathBuf, Option<egui::TextureHandle>>,
+    preview_worker: Option<thumbs::Worker>,
     pub combine: bool,
     pub busy: Busy,
     pub status: Msg,
@@ -197,7 +201,10 @@ impl App {
             manual_order: false,
             fill: false,
             format: convert::Output::BALL,
-            adjust_format: false,
+            more_settings: false,
+            show_history: false,
+            previews: HashMap::new(),
+            preview_worker: None,
             combine: true,
             busy: Busy::Idle,
             status: Msg::Ready,
@@ -265,6 +272,32 @@ impl App {
         if let Err(e) = platform::shell_open(path) {
             self.dialog = Some(Dialog::Info(Msg::History, Msg::OpenFailed(e.to_string())));
             self.refresh_history();
+        }
+    }
+
+    /// The preview of a file, asked for the first time it is shown.
+    fn preview(&mut self, ctx: &egui::Context, path: &std::path::Path) -> Option<egui::TextureHandle> {
+        if let Some(known) = self.previews.get(path) {
+            return known.clone();
+        }
+        if self.preview_worker.is_none() {
+            let ctx = ctx.clone();
+            let tools = self.folders.tools()?;
+            self.preview_worker = Some(thumbs::Worker::start(tools.ffmpeg, move || ctx.request_repaint()));
+        }
+        self.preview_worker.as_ref()?.request(path.to_path_buf());
+        self.previews.insert(path.to_path_buf(), None);
+        None
+    }
+
+    fn receive_previews(&mut self, ctx: &egui::Context) {
+        let Some(worker) = &self.preview_worker else { return };
+        for (path, pixels) in worker.results.try_iter() {
+            let texture = pixels.map(|p| {
+                let image = egui::ColorImage::from_rgba_unmultiplied([thumbs::SIZE; 2], &p);
+                ctx.load_texture(path.display().to_string(), image, egui::TextureOptions::LINEAR)
+            });
+            self.previews.insert(path, texture);
         }
     }
 
@@ -494,6 +527,7 @@ impl App {
 
     /// Handles everything the worker threads reported.
     pub fn poll(&mut self, ctx: &egui::Context) {
+        self.receive_previews(ctx);
         while let Ok(event) = self.receiver.try_recv() {
             match event {
                 Worker::Crashed => {
@@ -644,14 +678,7 @@ impl App {
 
     fn format_options(&mut self, ui: &mut egui::Ui, idle: bool) {
         let ball = self.format == convert::Output::BALL;
-        ui.separator();
-        ui.horizontal_wrapped(|ui| {
-            ui.label(self.t(Msg::Format));
-            ui.label(egui::RichText::new(self.t(Msg::SizeName(self.format.width, self.format.height))).strong());
-            let label = self.t(Msg::Adjust);
-            ui.toggle_value(&mut self.adjust_format, label);
-        });
-        if self.adjust_format {
+        if self.more_settings {
             let lang = self.lang;
             let quality = |q| match q {
                 convert::Quality::Normal => Msg::QualityNormal,
@@ -688,9 +715,7 @@ impl App {
                 });
             });
         }
-        if ball {
-            ui.label(egui::RichText::new(self.t(Msg::FormatBall)).color(GREY));
-        } else {
+        if !ball {
             let warning = egui::RichText::new(self.t(Msg::FormatOther)).color(egui::Color32::from_rgb(154, 82, 0));
             ui.add(egui::Label::new(warning).wrap());
             if ui.add_enabled(idle, egui::Button::new(self.t(Msg::BackToBall))).clicked() {
@@ -700,16 +725,16 @@ impl App {
     }
 
     fn music_options(&mut self, ui: &mut egui::Ui, idle: bool) {
-        ui.separator();
-        ui.add(egui::Label::new(self.t(Msg::Music)).wrap());
+        heading(ui, self.t(Msg::Music));
+        if self.music.is_none() {
+            ui.add(egui::Label::new(egui::RichText::new(self.t(Msg::MusicDrop)).color(GREY)).wrap());
+        }
         ui.horizontal_wrapped(|ui| {
             if ui.add_enabled(idle, egui::Button::new(self.t(Msg::ChooseMusic))).clicked() {
                 self.pick = Some(Pick::Music);
             }
             match &self.music {
-                None => {
-                    ui.label(egui::RichText::new(self.t(Msg::NoMusic)).color(GREY));
-                }
+                None => {}
                 Some(music) => {
                     ui.add(egui::Label::new(convert::file_name(music)).wrap()).on_hover_text(music.display().to_string());
                     if ui.add_enabled(idle, egui::Button::new("×")).on_hover_text(self.t(Msg::RemoveMusic)).clicked() {
@@ -747,38 +772,90 @@ impl App {
             self.refresh_history();
         }
         self.focused = focused;
-        let page = egui::Frame::NONE.fill(egui::Color32::from_rgb(244, 246, 250)).inner_margin(egui::Margin::same(16));
+        let page = egui::Frame::NONE.fill(egui::Color32::from_rgb(244, 246, 250)).inner_margin(egui::Margin::same(14));
+        // The two main buttons stay in view, however long the list is.
+        let bar = egui::Frame::NONE.fill(egui::Color32::WHITE).inner_margin(egui::Margin::symmetric(14, 10));
+        egui::Panel::bottom("actions").frame(bar).show(ui, |ui| {
+            if self.dialog.is_some() {
+                ui.disable();
+            }
+            self.step_make(ui, &ctx);
+        });
         egui::CentralPanel::default().frame(page).show(ui, |ui| {
             egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                 if self.dialog.is_some() {
                     ui.disable();
                 }
-                ui.spacing_mut().item_spacing = egui::vec2(10.0, 8.0);
+                ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
                 // Very wide windows keep the content readable in the middle.
-                let width = ui.available_width().min(960.0);
+                let width = ui.available_width().min(1180.0);
                 let margin = (ui.available_width() - width) / 2.0;
-                ui.horizontal(|ui| {
+                ui.horizontal_top(|ui| {
                     ui.add_space(margin);
                     ui.vertical(|ui| {
                         ui.set_width(width);
                         self.header(ui, &ctx);
-                        card(ui, |ui| self.step_videos(ui));
-                        card(ui, |ui| self.step_options(ui));
-                        card(ui, |ui| self.step_make(ui, &ctx));
-                        if !self.history.is_empty() {
-                            card(ui, |ui| self.history_list(ui));
+                        if width >= 820.0 {
+                            ui.horizontal_top(|ui| {
+                                let right = 350.0;
+                                let left = width - right - 8.0;
+                                ui.vertical(|ui| {
+                                    ui.set_width(left);
+                                    self.media_column(ui);
+                                });
+                                ui.vertical(|ui| {
+                                    ui.set_width(right);
+                                    self.settings_column(ui);
+                                });
+                            });
+                        } else {
+                            self.media_column(ui);
+                            self.settings_column(ui);
                         }
-                        self.details_list(ui);
                     });
                 });
             });
         });
+        self.drop_overlay(&ctx);
         self.show_dialog(&ctx);
+    }
+
+    fn media_column(&mut self, ui: &mut egui::Ui) {
+        card(ui, |ui| self.step_videos(ui));
+        if !self.history.is_empty() {
+            let label = self.t(Msg::Made(self.history.len()));
+            switch(ui, &mut self.show_history, label);
+            if self.show_history {
+                card(ui, |ui| self.history_list(ui));
+            }
+        }
+    }
+
+    fn settings_column(&mut self, ui: &mut egui::Ui) {
+        card(ui, |ui| self.step_options(ui));
+        let idle = self.busy == Busy::Idle;
+        card(ui, |ui| self.music_options(ui, idle));
+        self.details_list(ui);
+    }
+
+    /// Shown while files are held above the window. Windows does not say where they are,
+    /// so the whole window accepts them.
+    fn drop_overlay(&self, ctx: &egui::Context) {
+        if ctx.input(|i| i.raw.hovered_files.is_empty()) || self.busy != Busy::Idle {
+            return;
+        }
+        let area = ctx.content_rect();
+        let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("drop")));
+        painter.rect_filled(area, 0, egui::Color32::from_rgba_unmultiplied(36, 80, 184, 225));
+        painter.text(area.center() - egui::vec2(0.0, 14.0), egui::Align2::CENTER_CENTER, self.t(Msg::DropNow),
+            egui::FontId::proportional(24.0), egui::Color32::WHITE);
+        painter.text(area.center() + egui::vec2(0.0, 18.0), egui::Align2::CENTER_CENTER, self.t(Msg::DropNowHint),
+            egui::FontId::proportional(14.0), egui::Color32::WHITE);
     }
 
     fn header(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let narrow = ui.available_width() < 700.0;
-        let title = egui::Label::new(egui::RichText::new(self.t(Msg::Title)).size(22.0).strong()).wrap();
+        let title = egui::Label::new(egui::RichText::new(self.t(Msg::Title)).size(20.0).strong()).wrap();
         let controls = |app: &mut App, ui: &mut egui::Ui| {
             let name = |l| if l == Lang::En { "English" } else { "Nederlands" };
             let label = app.t(Msg::Language);
@@ -826,13 +903,20 @@ impl App {
         let mut drag = None;
         let mut time = None;
         let count = self.files.len();
-        let narrow = ui.available_width() < 560.0;
-        // A taller window shows more lines.
-        let height = (ui.ctx().content_rect().height() * 0.32).clamp(210.0, 440.0);
+        let files = self.files.clone();
+        let pictures: Vec<_> = files.iter().map(|f| self.preview(ui.ctx(), f)).collect();
+        // The list uses the height of the window.
+        let height = (ui.ctx().content_rect().height() - 330.0).clamp(220.0, 900.0);
         egui::ScrollArea::vertical().id_salt("files").min_scrolled_height(height).max_height(height).show(ui, |ui| {
             let dragged = egui::DragAndDrop::payload::<usize>(ui.ctx()).map(|p| *p);
-            for (i, file) in self.files.iter().enumerate() {
-                let line = row(ui, i, idle.then_some(i), |ui| {
+            for (i, file) in files.iter().enumerate() {
+                let item = Item {
+                    name: convert::file_name(file),
+                    full: file.display().to_string(),
+                    date: self.dates.get(i).copied().flatten().map(|d| self.date(d)),
+                    picture: pictures[i].clone(),
+                };
+                let line = row(ui, i, idle.then_some(i), item, |ui| {
                     if ui.add_enabled(idle, egui::Button::new("×")).on_hover_text(self.t(Msg::Remove)).clicked() {
                         remove = Some(i);
                     }
@@ -856,10 +940,7 @@ impl App {
                             time = Some((i, seconds.saturating_sub(1)));
                         }
                     }
-                    if let (false, Some(Some(date))) = (narrow, self.dates.get(i)) {
-                        ui.label(egui::RichText::new(self.date(*date)).color(GREY));
-                    }
-                }, convert::file_name(file), file.display().to_string());
+                });
                 if let Some(from) = dragged {
                     if line.contains_pointer() && from != i {
                         // A line shows where the dragged one will end up.
@@ -916,41 +997,52 @@ impl App {
             if ui.checkbox(&mut self.combine, combine).changed() {
                 self.set_combine();
             }
+        });
+        if self.files.iter().any(|f| convert::is_photo(f)) {
+            ui.add_enabled_ui(idle, |ui| self.photo_time(ui));
+        }
+        let label = self.t(Msg::MoreSettings);
+        switch(ui, &mut self.more_settings, label);
+        if self.more_settings {
             ui.horizontal_wrapped(|ui| {
-                ui.label(self.t(Msg::PhotoTime));
-                let range = convert::PHOTO_SECONDS_RANGE;
-                if step(ui, self.photo_seconds > *range.start(), "-", self.t(Msg::AllShorter)) {
-                    self.photo_seconds -= 1;
-                }
-                ui.label(egui::RichText::new(self.t(Msg::Seconds(self.photo_seconds))).strong());
-                if step(ui, self.photo_seconds < *range.end(), "+", self.t(Msg::AllLonger)) {
-                    self.photo_seconds += 1;
+                ui.label(egui::RichText::new(self.t(Msg::SaveTo)).color(GREY));
+                ui.add(egui::Label::new(egui::RichText::new(&self.output).color(GREY)).wrap());
+                if ui.add_enabled(idle, egui::Button::new(self.t(Msg::Change))).clicked() {
+                    self.pick = Some(Pick::Output);
                 }
             });
-        });
+        }
+        self.format_options(ui, idle);
+    }
+
+    fn photo_time(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
-            ui.label(egui::RichText::new(self.t(Msg::SaveTo)).color(GREY));
-            ui.add(egui::Label::new(egui::RichText::new(&self.output).color(GREY)).wrap());
-            if ui.add_enabled(idle, egui::Button::new(self.t(Msg::Change))).clicked() {
-                self.pick = Some(Pick::Output);
+            ui.label(self.t(Msg::PhotoTime));
+            let range = convert::PHOTO_SECONDS_RANGE;
+            if step(ui, self.photo_seconds > *range.start(), "-", self.t(Msg::AllShorter)) {
+                self.photo_seconds -= 1;
+            }
+            ui.label(egui::RichText::new(self.t(Msg::Seconds(self.photo_seconds))).strong());
+            if step(ui, self.photo_seconds < *range.end(), "+", self.t(Msg::AllLonger)) {
+                self.photo_seconds += 1;
             }
         });
-        self.format_options(ui, idle);
-        self.music_options(ui, idle);
     }
 
     fn step_make(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let idle = self.busy == Busy::Idle;
-        heading(ui, self.t(Msg::Step3));
-        let available = ui.available_width();
-        let width = if available < 520.0 { available } else { (available - 10.0) / 2.0 };
-        ui.horizontal_wrapped(|ui| {
-            if self.big_button(ui, idle, Msg::Start, true, width) {
-                self.start(ctx);
-            }
-            if self.big_button(ui, idle, Msg::Copy, false, width) {
-                self.prepare_copy();
-            }
+        let available = ui.available_width().min(1180.0);
+        let width = ((available - 10.0) / 2.0).max(150.0);
+        ui.vertical_centered(|ui| {
+            ui.set_width(available);
+            ui.horizontal(|ui| {
+                if self.big_button(ui, idle, Msg::Start, true, width) {
+                    self.start(ctx);
+                }
+                if self.big_button(ui, idle, Msg::Copy, false, width) {
+                    self.prepare_copy();
+                }
+            });
         });
         if matches!(self.busy, Busy::Converting | Busy::Copying) {
             let fraction = if self.progress.1 == 0 { 0.0 } else { self.progress.0 as f32 / self.progress.1 as f32 };
@@ -972,14 +1064,22 @@ impl App {
             }
         });
         ui.add(egui::Label::new(egui::RichText::new(self.t(Msg::HistoryHint)).color(GREY)).wrap());
+        let files: Vec<PathBuf> = self.history.iter().take(30).map(|(f, _)| f.clone()).collect();
+        let mut pictures: Vec<_> = files.iter().map(|f| self.preview(ui.ctx(), f)).collect();
+        pictures.resize(self.history.len(), None);
         egui::ScrollArea::vertical().id_salt("history").min_scrolled_height(180.0).max_height(180.0).show(ui, |ui| {
             for (i, (file, date)) in self.history.iter().enumerate() {
-                row(ui, i, None, |ui| {
+                let item = Item {
+                    name: convert::file_name(file),
+                    full: file.display().to_string(),
+                    date: Some(self.date(*date)),
+                    picture: pictures[i].clone(),
+                };
+                row(ui, i, None, item, |ui| {
                     if ui.button(self.t(Msg::Play)).clicked() {
                         open = Some(file.clone());
                     }
-                    ui.label(egui::RichText::new(self.date(*date)).color(GREY));
-                }, convert::file_name(file), file.display().to_string());
+                });
             }
         });
         if let Some(path) = open {
@@ -989,7 +1089,7 @@ impl App {
 
     fn details_list(&mut self, ui: &mut egui::Ui) {
         let label = self.t(Msg::Details);
-        ui.toggle_value(&mut self.details, label);
+        switch(ui, &mut self.details, label);
         if !self.details {
             return;
         }
@@ -1114,38 +1214,80 @@ fn step(ui: &mut egui::Ui, enabled: bool, sign: &str, name: String) -> bool {
     response.on_hover_text(name).clicked()
 }
 
-/// A list line: the name on the left (shortened when needed), `right` added from the right edge.
+/// A button that opens and closes a part of the screen.
+fn switch(ui: &mut egui::Ui, open: &mut bool, label: String) {
+    if ui.add(egui::Button::new(label).selected(*open)).clicked() {
+        *open = !*open;
+    }
+}
+
+/// What one line of a list shows.
+struct Item {
+    name: String,
+    full: String,
+    date: Option<String>,
+    picture: Option<egui::TextureHandle>,
+}
+
+/// The small preview; pointing at it shows it larger.
+fn picture(ui: &mut egui::Ui, texture: Option<&egui::TextureHandle>) {
+    let (area, response) = ui.allocate_exact_size(egui::vec2(40.0, 40.0), egui::Sense::hover());
+    match texture {
+        Some(texture) => {
+            egui::Image::new(texture).corner_radius(4).paint_at(ui, area);
+            response.on_hover_ui(|ui| {
+                ui.add(egui::Image::new(texture).fit_to_exact_size(egui::vec2(thumbs::SIZE as f32, thumbs::SIZE as f32)));
+            });
+        }
+        None => {
+            ui.painter().rect_filled(area, 4, egui::Color32::from_rgb(210, 216, 228));
+        }
+    }
+}
+
+/// A list line: preview, name and date on the left, `right` added from the right edge.
 /// With `drag`, the line can be picked up by its name.
-fn row(ui: &mut egui::Ui, index: usize, drag: Option<usize>, right: impl FnOnce(&mut egui::Ui), name: String, full: String) -> egui::Response {
+fn row(ui: &mut egui::Ui, index: usize, drag: Option<usize>, item: Item, right: impl FnOnce(&mut egui::Ui)) -> egui::Response {
     let fill = if index.is_multiple_of(2) { egui::Color32::from_rgb(238, 242, 251) } else { egui::Color32::WHITE };
-    egui::Frame::NONE.fill(fill).corner_radius(6).inner_margin(egui::Margin::symmetric(8, 3)).show(ui, |ui| {
+    egui::Frame::NONE.fill(fill).corner_radius(6).inner_margin(egui::Margin::symmetric(6, 3)).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 26.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 42.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = 5.0;
             right(ui);
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                let Some(index) = drag else {
-                    ui.add(egui::Label::new(name).truncate()).on_hover_text(full);
-                    return;
-                };
-                let (grip, handle) = ui.allocate_exact_size(egui::vec2(12.0, 22.0), egui::Sense::drag());
-                for (x, y) in [(-2.5, -5.0), (2.5, -5.0), (-2.5, 0.0), (2.5, 0.0), (-2.5, 5.0), (2.5, 5.0)] {
-                    ui.painter().circle_filled(grip.center() + egui::vec2(x, y), 1.5, GREY);
-                }
-                let label = ui.add(egui::Label::new(name.as_str()).truncate().selectable(false).sense(egui::Sense::drag()));
-                let source = handle | label.on_hover_text(full);
-                source.dnd_set_drag_payload(index);
-                if source.dragged() {
-                    ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-                    if let Some(pointer) = ui.ctx().pointer_interact_pos() {
-                        egui::Area::new(egui::Id::unique("dragged")).order(egui::Order::Tooltip)
-                            .fixed_pos(pointer + egui::vec2(14.0, 0.0)).interactable(false)
-                            .show(ui.ctx(), |ui| {
-                                egui::Frame::popup(ui.style()).show(ui, |ui| ui.add(egui::Label::new(name.as_str()).extend()));
-                            });
+                let grip = drag.map(|_| {
+                    let (grip, handle) = ui.allocate_exact_size(egui::vec2(10.0, 30.0), egui::Sense::drag());
+                    for (x, y) in [(-2.5, -5.0), (2.5, -5.0), (-2.5, 0.0), (2.5, 0.0), (-2.5, 5.0), (2.5, 5.0)] {
+                        ui.painter().circle_filled(grip.center() + egui::vec2(x, y), 1.5, GREY);
                     }
-                } else if source.hovered() {
-                    ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
-                }
+                    handle
+                });
+                picture(ui, item.picture.as_ref());
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    ui.add_space(3.0);
+                    let sense = if drag.is_some() { egui::Sense::drag() } else { egui::Sense::hover() };
+                    let label = ui.add(egui::Label::new(item.name.as_str()).truncate().selectable(false).sense(sense))
+                        .on_hover_text(&item.full);
+                    if let Some(date) = &item.date {
+                        ui.add(egui::Label::new(egui::RichText::new(date).size(11.0).color(GREY)).truncate());
+                    }
+                    let (Some(index), Some(handle)) = (drag, grip) else { return };
+                    let source = handle | label;
+                    source.dnd_set_drag_payload(index);
+                    if source.dragged() {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                        if let Some(pointer) = ui.ctx().pointer_interact_pos() {
+                            egui::Area::new(egui::Id::unique("dragged")).order(egui::Order::Tooltip)
+                                .fixed_pos(pointer + egui::vec2(14.0, 0.0)).interactable(false)
+                                .show(ui.ctx(), |ui| {
+                                    egui::Frame::popup(ui.style()).show(ui, |ui| ui.add(egui::Label::new(item.name.as_str()).extend()));
+                                });
+                        }
+                    } else if source.hovered() {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+                    }
+                });
             });
         });
     }).response
