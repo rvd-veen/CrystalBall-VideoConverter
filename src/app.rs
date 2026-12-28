@@ -170,7 +170,7 @@ impl App {
             selected: None,
             manual_order: false,
             fill: false,
-            combine: false,
+            combine: true,
             busy: Busy::Idle,
             status: Msg::Ready,
             log: Vec::new(),
@@ -206,6 +206,10 @@ impl App {
             }
             self.files.push(path);
             added += 1;
+        }
+        if self.combine && !self.manual_order && added > 0 {
+            convert::sort_oldest_first(&mut self.files);
+            self.selected = None;
         }
         self.status = Msg::Added { total: self.files.len(), added };
     }
@@ -521,6 +525,7 @@ impl App {
                     }
                     if self.button(ui, idle, Msg::Clear) {
                         self.files.clear();
+                        self.manual_order = false;
                         self.selected = None;
                         self.status = Msg::Cleared;
                     }

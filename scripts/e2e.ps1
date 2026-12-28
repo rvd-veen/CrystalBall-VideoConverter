@@ -86,6 +86,8 @@ $before = (Get-FileHash -LiteralPath $a).Hash
 $p = Launch @($a, $b)
 Find $p "Video's toevoegen..." | Out-Null
 Screenshot '1-nederlands'
+# Combining is on by default; turn it off for the first run.
+Click $p "Geselecteerde video's samenvoegen tot $([char]0xE9)$([char]0xE9)n filmpje"
 Click $p 'Start conversie'
 Find $p 'OK' 120 | Out-Null
 Screenshot '2-klaar'

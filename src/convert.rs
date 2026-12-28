@@ -3,7 +3,7 @@
 use crate::i18n::Msg;
 use crate::platform;
 use std::ffi::OsString;
-use std::io::Read;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -54,9 +54,53 @@ pub fn file_name(path: &Path) -> String {
     path.file_name().unwrap_or_default().to_string_lossy().into_owned()
 }
 
-/// Oldest modification time first.
+/// Oldest first, so that the most recent video ends up last.
 pub fn sort_oldest_first(files: &mut [PathBuf]) {
-    files.sort_by_key(|f| std::fs::metadata(f).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH));
+    files.sort_by_cached_key(|f| {
+        recorded(f).or_else(|| std::fs::metadata(f).and_then(|m| m.modified()).ok()).unwrap_or(SystemTime::UNIX_EPOCH)
+    });
+}
+
+/// Recording time stored in MP4, MOV, M4V and 3GP files (`moov/mvhd`). It survives copying,
+/// unlike the file date. `None` for other formats or when the camera did not set it.
+pub fn recorded(path: &Path) -> Option<SystemTime> {
+    let mut file = std::fs::File::open(path).ok()?;
+    let end = file.metadata().ok()?.len();
+    let moov = find_box(&mut file, 0, end, b"moov")?;
+    let mvhd = find_box(&mut file, moov.0, moov.1, b"mvhd")?;
+    file.seek(SeekFrom::Start(mvhd.0)).ok()?;
+    let mut data = [0u8; 12];
+    file.read_exact(&mut data).ok()?;
+    let seconds = if data[0] == 1 {
+        u64::from_be_bytes(data[4..12].try_into().ok()?)
+    } else {
+        u64::from(u32::from_be_bytes(data[4..8].try_into().ok()?))
+    };
+    // The format counts from 1904; anything before 1970 means "not set".
+    SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs(seconds.checked_sub(2_082_844_800).filter(|s| *s > 0)?))
+}
+
+/// Start and end of the content of the first box of this kind between `from` and `to`.
+fn find_box(file: &mut std::fs::File, mut from: u64, to: u64, kind: &[u8; 4]) -> Option<(u64, u64)> {
+    while from.checked_add(8)? <= to {
+        file.seek(SeekFrom::Start(from)).ok()?;
+        let mut head = [0u8; 8];
+        file.read_exact(&mut head).ok()?;
+        let (mut size, mut header) = (u64::from(u32::from_be_bytes(head[..4].try_into().ok()?)), 8);
+        if size == 1 {
+            let mut large = [0u8; 8];
+            file.read_exact(&mut large).ok()?;
+            (size, header) = (u64::from_be_bytes(large), 16);
+        } else if size == 0 {
+            size = to - from;
+        }
+        let next = from.checked_add(size).filter(|n| size >= header && *n <= to)?;
+        if &head[4..] == kind {
+            return Some((from + header, next));
+        }
+        from = next;
+    }
+    None
 }
 
 pub fn safe_base_name(base: &str) -> String {

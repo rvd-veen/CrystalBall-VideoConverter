@@ -72,7 +72,7 @@ impl Msg {
             Fit => t!("Alles behouden (eventueel zwarte randen)", "Fit (keep the full image; add black bars if needed)"),
             Fill => t!("Beeld vullen (randen van video kunnen wegvallen)", "Fill (crop the edges if needed)"),
             Combine => t!("Geselecteerde video's samenvoegen tot één filmpje", "Combine selected videos into one movie"),
-            OrderHint => t!("Standaard: oudste eerst op basis van datum gewijzigd. Pas volgorde zelf aan met Omhoog/Omlaag.", "Default order: oldest modified first. Change the order with Move up / Move down."),
+            OrderHint => t!("Bij samenvoegen: oudste video eerst, nieuwste als laatste. Zelf aanpassen kan met Omhoog/Omlaag.", "When combining: oldest video first, newest last. Change it with Move up / Move down."),
             Up => t!("Omhoog", "Move up"),
             Down => t!("Omlaag", "Move down"),
             Start => t!("Start conversie", "Start conversion"),

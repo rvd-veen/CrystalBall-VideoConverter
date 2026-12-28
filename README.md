@@ -25,7 +25,7 @@ Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte
 ### Wat kan het?
 - Video's omzetten naar vierkante MP4's van 480 × 480 pixels (H.264, yuv420p, 30 fps, AAC).
 - Het hele beeld behouden met zwarte randen, of het vierkant vullen door randen weg te snijden.
-- Meerdere video's toevoegen (ook door ze in het venster te slepen), de volgorde aanpassen en samenvoegen tot één filmpje.
+- Meerdere video's toevoegen (ook door ze in het venster te slepen), de volgorde aanpassen. Ze worden standaard samengevoegd tot één filmpje, de oudste eerst (op opnamedatum, anders bestandsdatum). Dit kun je uitzetten.
 - Zelf een uitvoermap kiezen en de video's naar de map `VIDEO` op het apparaat kopiëren. Bestaande bestanden worden nooit overschreven.
 - Een conversie veilig stoppen. Voltooide video's blijven bewaard en tijdelijke bestanden worden opgeruimd.
 - Handmatig controleren op updates.
@@ -80,7 +80,7 @@ Not every model has been tested and sellers may differ. Try one short video firs
 ### What it does
 - Converts videos to square 480 × 480 MP4 (H.264, yuv420p, 30 fps, AAC).
 - Keeps the full image with black bars, or fills the square by cropping the edges.
-- Adds multiple videos (drag and drop works too), lets you change their order and combines them into one movie.
+- Adds multiple videos (drag and drop works too), and lets you change their order. By default they are combined into one movie, oldest first (by recording date, else file date). You can turn this off.
 - Lets you choose an output folder and copy the videos to the `VIDEO` folder on the device. Existing files are never overwritten.
 - Stops a conversion safely. Completed videos are kept and temporary files are removed.
 - Checks for updates when you ask it to.

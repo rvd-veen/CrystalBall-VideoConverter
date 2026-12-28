@@ -10,6 +10,28 @@ fn temp(name: &str) -> PathBuf {
 }
 
 #[test]
+fn recording_date_in_the_file_wins_over_the_file_date() {
+    use crystalball_videoconverter::convert::{recorded, sort_oldest_first};
+    let movie = |unix: u64| {
+        let bx = |kind: &[u8], body: &[u8]| [&(body.len() as u32 + 8).to_be_bytes()[..], kind, body].concat();
+        let mvhd = [&[0u8; 4][..], &((unix + 2_082_844_800) as u32).to_be_bytes(), &[0; 4]].concat();
+        [bx(b"ftyp", b"isom"), bx(b"moov", &bx(b"mvhd", &mvhd))].concat()
+    };
+    let dir = std::env::temp_dir().join(format!("cbvc-date-{}", uuid::Uuid::new_v4().simple()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (newer, older, plain) = (dir.join("newer.mp4"), dir.join("older.mov"), dir.join("plain.avi"));
+    std::fs::write(&older, movie(1_000_000)).unwrap();
+    std::fs::write(&newer, movie(2_000_000)).unwrap();
+    std::fs::write(&plain, "x").unwrap();
+    assert_eq!(recorded(&plain), None);
+    // The file without a recording date counts with its file date, which is today.
+    let mut files = vec![plain.clone(), newer.clone(), older.clone()];
+    sort_oldest_first(&mut files);
+    assert_eq!(files, vec![older, newer, plain]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn names_are_sanitised_like_before() {
     assert_eq!(convert::safe_base_name("Mijn video (1)!"), "Mijn_video_1");
     assert_eq!(convert::safe_base_name("één-twee_3"), "één-twee_3");
