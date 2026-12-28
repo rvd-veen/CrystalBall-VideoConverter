@@ -541,7 +541,9 @@ impl App {
             if self.button(ui, running, if paused { Msg::Resume } else { Msg::Pause }) {
                 self.toggle_pause();
             }
-            if self.button(ui, running && !finishing && done < total, Msg::FinishAndKeep) {
+            let keep = egui::Button::new(self.t(Msg::FinishAndKeep)).min_size(egui::vec2(120.0, 34.0));
+            let why = if done < total { Msg::Finishing } else { Msg::SavingHint };
+            if ui.add_enabled(running && !finishing && done < total, keep).on_disabled_hover_text(self.t(why)).clicked() {
                 self.finish_early();
             }
             if self.button(ui, running, Msg::Cancel) {
@@ -796,7 +798,7 @@ impl App {
     }
 
     /// One of the two large buttons of step 3.
-    fn big_button(&self, ui: &mut egui::Ui, enabled: bool, text: Msg, primary: bool, width: f32) -> bool {
+    fn big_button(&self, ui: &mut egui::Ui, enabled: bool, text: Msg, primary: bool, width: f32, why_off: Msg) -> bool {
         let mut label = egui::RichText::new(self.t(text)).size(17.0);
         if primary {
             label = label.color(egui::Color32::WHITE).strong();
@@ -805,7 +807,7 @@ impl App {
         if primary {
             button = button.fill(BLUE);
         }
-        ui.add_enabled(enabled, button).clicked()
+        ui.add_enabled(enabled, button).on_disabled_hover_text(self.t(why_off)).clicked()
     }
 
     fn date(&self, time: SystemTime) -> String {
@@ -1214,16 +1216,18 @@ impl App {
         ui.vertical_centered(|ui| {
             ui.set_width(available);
             ui.horizontal(|ui| {
-                if self.big_button(ui, idle, Msg::Start, true, width) {
+                if self.big_button(ui, idle, Msg::Start, true, width, Msg::BusyHint) {
                     self.start(ctx);
                 }
-                if self.big_button(ui, idle && self.device, Msg::Copy, false, width) {
+                if self.big_button(ui, idle && self.device, Msg::Copy, false, width, if idle { Msg::ConnectHint } else { Msg::BusyHint }) {
                     self.prepare_copy();
                 }
             });
         });
-        if idle && !self.device {
-            ui.add(egui::Label::new(egui::RichText::new(self.t(Msg::ConnectHint)).color(GREY)).wrap());
+        // Says why something is greyed out, also without pointing at it.
+        let why_off = if !idle { Some(Msg::BusyHint) } else if !self.device { Some(Msg::ConnectHint) } else { None };
+        if let Some(why) = why_off {
+            ui.add(egui::Label::new(egui::RichText::new(self.t(why)).color(GREY)).wrap());
         }
         if self.busy == Busy::Converting {
             self.converting(ui);
