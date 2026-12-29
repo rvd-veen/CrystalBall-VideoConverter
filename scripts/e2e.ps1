@@ -165,6 +165,11 @@ Write-Host '--- English'
 $p = Launch @() @('--lang', 'en')
 Find $p '+ Add' | Out-Null
 Screenshot '4-english'
+$second = Launch @($a)
+Assert ($second.WaitForExit(15000)) 'a second start closes again'
+Assert (-not $p.HasExited) 'the first window stays'
+Find $p (Split-Path -Leaf $a) | Out-Null
+Assert (@(Get-Process MomentReel).Count -eq 1) 'one instance'
 $p.CloseMainWindow() | Out-Null
 $p.WaitForExit(10000) | Out-Null
 

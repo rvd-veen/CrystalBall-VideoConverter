@@ -724,6 +724,15 @@ impl App {
                 if !self.files.is_empty() && wide(ui, idle, self.t(Msg::Sample), false).clicked() {
                     self.start_sample(ctx);
                 }
+                if !self.files.is_empty() {
+                    let totals = self.totals();
+                    if let Some((bytes, seconds)) = totals.result {
+                        let time = clock(seconds.round()).trim_end_matches(".0").to_string();
+                        small(ui, self.t(Msg::Estimate { size: self.size_text(bytes), time, one: self.combine }));
+                    } else if totals.measured < self.files.len() && self.meter.is_some() {
+                        small(ui, self.t(Msg::Measuring { done: totals.measured, total: self.files.len() }));
+                    }
+                }
                 if wide(ui, idle, self.t(Msg::Start), true).clicked() {
                     self.start(ctx);
                 }
@@ -830,6 +839,7 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             title_text(ui, self.t(Msg::Step1));
             small(ui, self.t(Msg::Added { total: self.files.len(), added: 0 }));
+            small(ui, self.t(Msg::NowSize(self.size_text(self.totals().bytes_now))));
         });
         ui.horizontal_wrapped(|ui| {
             if self.files.len() > 8 {

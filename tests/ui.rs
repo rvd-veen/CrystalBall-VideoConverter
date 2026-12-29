@@ -317,3 +317,40 @@ fn the_width_of_the_settings_column_is_remembered() {
     h.run();
     assert_eq!(h.state().settings.side, 440);
 }
+
+#[test]
+fn the_taskbar_follows_the_work_and_the_size_is_shown() {
+    use momentreel::platform::Taskbar;
+    let (mut a, dir) = app(Lang::Nl);
+    let photo = dir.join("foto.jpg");
+    std::fs::write(&photo, vec![0u8; 3 << 20]).unwrap();
+    a.add_files([photo]);
+    assert_eq!(a.progress_shown(), Taskbar::Off);
+    let totals = a.totals();
+    assert_eq!(totals.bytes_now, 3 << 20);
+    // One photo of four seconds at the memory ball's rate, picture and sound.
+    assert_eq!(totals.result, Some((664_000, 4.0)));
+    let mut h = harness(a);
+    h.run();
+    h.get_by_label("nu samen 3 MB");
+    h.get_by_label("Je video: ongeveer 1 MB, speelduur 0:04");
+}
+
+#[test]
+fn files_of_a_second_start_arrive_in_the_open_window() {
+    let (a, dir) = app(Lang::En);
+    let folders = Folders { temp: dir.join("temp"), output: dir.join("out"), old_outputs: Vec::new(), videos: None, install: dir.clone() };
+    let clip = dir.join("later.mp4");
+    std::fs::write(&clip, "x").unwrap();
+    momentreel::app::hand_over(&folders, std::slice::from_ref(&clip)).unwrap();
+    let mut h = harness(a);
+    for _ in 0..100 {
+        h.step();
+        if !h.state().files.is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert_eq!(h.state().files, vec![clip]);
+    assert!(std::fs::read_dir(dir.join("temp")).unwrap().flatten().all(|f| !f.file_name().to_string_lossy().starts_with("handover-")));
+}

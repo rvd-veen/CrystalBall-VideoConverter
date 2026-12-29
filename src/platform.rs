@@ -20,6 +20,16 @@ pub fn take_unguarded() -> bool {
     UNGUARDED.swap(false, std::sync::atomic::Ordering::Relaxed)
 }
 
+/// What the taskbar button of the window shows.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Taskbar {
+    Off,
+    /// Busy without knowing how far.
+    Waiting,
+    Running(u64, u64),
+    Paused(u64, u64),
+}
+
 #[cfg(windows)]
 mod imp {
     use super::{Drive, UNGUARDED};
@@ -124,6 +134,47 @@ mod imp {
         unsafe { (if paused { NtSuspendProcess(process) } else { NtResumeProcess(process) }) >= 0 }
     }
 
+    /// False when the app is already open. The first one keeps the name taken until it ends.
+    pub fn first_instance() -> bool {
+        use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+        use windows_sys::Win32::System::Threading::CreateMutexW;
+        let name = wide("Local\\MomentReel-A17C8E6B-6D71-4F91-9A2D-2A4B8F61B903");
+        // The handle is never closed: Windows releases it when the process ends.
+        let handle = unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) };
+        handle.is_null() || unsafe { GetLastError() } != ERROR_ALREADY_EXISTS
+    }
+
+    /// Lets the app that is already open come to the front; only the newest process may allow that.
+    pub fn allow_foreground() {
+        unsafe { windows_sys::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow(u32::MAX) };
+    }
+
+    /// Progress on the taskbar button. Failing only means that nothing is shown there.
+    pub fn taskbar(window: isize, state: super::Taskbar) {
+        use super::Taskbar;
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
+        use windows::Win32::UI::Shell::{ITaskbarList3, TaskbarList, TBPF_INDETERMINATE, TBPF_NOPROGRESS, TBPF_NORMAL, TBPF_PAUSED};
+        let window = HWND(window as *mut std::ffi::c_void);
+        // Called on the window thread, where the window library has started COM.
+        unsafe {
+            let Ok(list) = CoCreateInstance::<_, ITaskbarList3>(&TaskbarList, None, CLSCTX_INPROC_SERVER) else { return };
+            if list.HrInit().is_err() {
+                return;
+            }
+            let (flag, value) = match state {
+                Taskbar::Off => (TBPF_NOPROGRESS, None),
+                Taskbar::Waiting => (TBPF_INDETERMINATE, None),
+                Taskbar::Running(done, total) => (TBPF_NORMAL, Some((done, total))),
+                Taskbar::Paused(done, total) => (TBPF_PAUSED, Some((done, total))),
+            };
+            if let Some((done, total)) = value {
+                let _ = list.SetProgressValue(window, done, total);
+            }
+            let _ = list.SetProgressState(window, flag);
+        }
+    }
+
     pub fn hide_console(command: &mut Command) {
         command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
@@ -153,6 +204,14 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
+    pub fn taskbar(_window: isize, _state: super::Taskbar) {}
+
+    pub fn first_instance() -> bool {
+        true
+    }
+
+    pub fn allow_foreground() {}
+
     use super::*;
 
     pub fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {

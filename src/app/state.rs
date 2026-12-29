@@ -48,6 +48,53 @@ pub fn load(folders: &Folders) -> (Settings, Option<Lang>) {
     (settings, lang)
 }
 
+/// Passes the files of a second start to the app that is already open.
+pub fn hand_over(folders: &Folders, files: &[PathBuf]) -> std::io::Result<()> {
+    std::fs::create_dir_all(&folders.temp)?;
+    let id = uuid::Uuid::new_v4().simple().to_string();
+    let part = folders.temp.join(format!("handover-{id}.part"));
+    let lines: Vec<String> = files.iter()
+        .map(|f| std::path::absolute(f).unwrap_or_else(|_| f.clone()).to_string_lossy().into_owned())
+        .collect();
+    std::fs::write(&part, lines.join("\n"))?;
+    // Renamed when complete, so that the other process never reads half a list.
+    std::fs::rename(&part, folders.temp.join(format!("handover-{id}.txt")))
+}
+
+/// What second starts left behind; `None` when there was none.
+fn handed_over(temp: &std::path::Path) -> Option<Vec<PathBuf>> {
+    let mut found = None;
+    for entry in std::fs::read_dir(temp).ok()?.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !(name.starts_with("handover-") && name.ends_with(".txt")) {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(entry.path()) else { continue };
+        if std::fs::remove_file(entry.path()).is_ok() {
+            found.get_or_insert_with(Vec::new).extend(text.lines().map(PathBuf::from));
+        }
+    }
+    found
+}
+
+/// Asks FFprobe on one background thread how long each video is.
+pub(super) struct Meter {
+    requests: std::sync::mpsc::Sender<PathBuf>,
+    results: std::sync::mpsc::Receiver<(PathBuf, Option<f64>)>,
+    asked: std::collections::HashSet<PathBuf>,
+}
+
+/// Kilobits of sound per second in the videos that are made.
+const SOUND: u32 = 128;
+
+/// The list as it is now, and what will be made of it.
+pub struct Totals {
+    pub bytes_now: u64,
+    /// Bytes and seconds of the result, once every video has been measured.
+    pub result: Option<(u64, f64)>,
+    pub measured: usize,
+}
+
 pub struct View {
     pub player: Player,
     pub texture: Option<egui::TextureHandle>,
@@ -173,6 +220,99 @@ impl App {
         let length = self.folders.tools().and_then(|t| convert::length(&t, file));
         self.lengths.insert(file.to_path_buf(), length);
         length
+    }
+
+    /// A second start of the app comes here: show this window and take over its files.
+    pub(super) fn receive_handover(&mut self, ctx: &egui::Context) {
+        if !std::mem::replace(&mut self.listening, true) {
+            let (temp, sender, ctx) = (self.folders.temp.clone(), self.sender.clone(), ctx.clone());
+            std::thread::spawn(move || loop {
+                if let Some(files) = handed_over(&temp) {
+                    if sender.send(Worker::Handover(files)).is_err() {
+                        break;
+                    }
+                    ctx.request_repaint();
+                }
+                std::thread::sleep(std::time::Duration::from_millis(400));
+            });
+        }
+        // Files that arrived while the app was busy wait until it is done.
+        if self.busy == Busy::Idle && !self.waiting.is_empty() {
+            let files = std::mem::take(&mut self.waiting);
+            self.stop_showing();
+            self.add_files(files);
+        }
+    }
+
+    /// Measures the videos in the list, without holding up the window.
+    pub(super) fn measure(&mut self, ctx: &egui::Context) {
+        if let Some(meter) = &self.meter {
+            for (file, length) in meter.results.try_iter() {
+                self.lengths.insert(file, length);
+            }
+        }
+        let wanted: Vec<PathBuf> = self.files.iter()
+            .filter(|f| !convert::is_photo(f) && !self.lengths.contains_key(*f))
+            .filter(|f| self.meter.as_ref().is_none_or(|m| !m.asked.contains(*f)))
+            .cloned().collect();
+        if wanted.is_empty() {
+            return;
+        }
+        if self.meter.is_none() {
+            let Some(tools) = self.folders.tools().filter(|t| t.ffprobe.is_some()) else { return };
+            let (requests, incoming) = std::sync::mpsc::channel::<PathBuf>();
+            let (done, results) = std::sync::mpsc::channel();
+            let ctx = ctx.clone();
+            std::thread::spawn(move || {
+                for file in incoming {
+                    let length = convert::length(&tools, &file);
+                    if done.send((file, length)).is_err() {
+                        break;
+                    }
+                    ctx.request_repaint();
+                }
+            });
+            self.meter = Some(Meter { requests, results, asked: Default::default() });
+        }
+        if let Some(meter) = &mut self.meter {
+            for file in wanted {
+                meter.asked.insert(file.clone());
+                let _ = meter.requests.send(file);
+            }
+        }
+    }
+
+    pub fn totals(&self) -> Totals {
+        let mut totals = Totals { bytes_now: 0, result: None, measured: 0 };
+        let mut seconds = 0.0;
+        for file in &self.files {
+            totals.bytes_now += self.sizes.get(file).copied().unwrap_or(0);
+            if convert::is_photo(file) {
+                seconds += f64::from(self.seconds(file));
+                totals.measured += 1;
+            } else if let Some(length) = self.lengths.get(file) {
+                let edit = self.edits.get(file).copied().unwrap_or_default();
+                let length = length.unwrap_or(0.0);
+                seconds += (edit.end.unwrap_or(length).min(length) - edit.start).max(0.0);
+                totals.measured += 1;
+            }
+        }
+        if totals.measured == self.files.len() && seconds > 0.0 {
+            let bytes = seconds * f64::from(self.format.bitrate() + SOUND) * 1000.0 / 8.0;
+            totals.result = Some((bytes as u64, seconds));
+        }
+        totals
+    }
+
+    /// "950 MB" or "12,4 GB", as Windows counts.
+    pub(super) fn size_text(&self, bytes: u64) -> String {
+        let megabytes = bytes as f64 / 1_048_576.0;
+        let text = if megabytes < 1000.0 {
+            format!("{:.0} MB", megabytes.max(1.0))
+        } else {
+            format!("{:.1} GB", megabytes / 1024.0)
+        };
+        if self.lang == Lang::Nl { text.replace('.', ",") } else { text }
     }
 
     pub(super) fn remove_checked(&mut self) {

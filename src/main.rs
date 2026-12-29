@@ -1,7 +1,7 @@
 // No console window in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use momentreel::{app, i18n::Lang};
+use momentreel::{app, i18n::Lang, platform};
 use eframe::egui;
 use eframe::egui_wgpu::WgpuSetup;
 use eframe::wgpu::Backends;
@@ -52,6 +52,13 @@ fn main() -> eframe::Result {
         Some(_) => Lang::Nl,
         None => app::load(&app::Folders::from_system()).1.unwrap_or(Lang::Nl),
     };
+    // One window at a time: a second start only brings the first one forward, with its files.
+    if !platform::first_instance() {
+        let files: Vec<std::path::PathBuf> = args.iter().skip(1).map(std::path::PathBuf::from).filter(|f| f.is_file()).collect();
+        platform::allow_foreground();
+        let _ = app::hand_over(&app::Folders::from_system(), &files);
+        return Ok(());
+    }
     let mut viewport = egui::ViewportBuilder::default()
         .with_title(app::title())
         .with_inner_size([1040.0, 720.0])

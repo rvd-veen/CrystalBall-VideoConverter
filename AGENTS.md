@@ -72,6 +72,8 @@ The app must write user data only to user-writable locations, not into Program F
 - FFmpeg runs inside a job object, so Windows ends it when the application ends.
 - Moves use `MoveFileExW` without the replace flag. Do not use `std::fs::rename`, which overwrites.
 - Videos given as command-line arguments are added to the list.
+- Only one instance runs (named mutex). A second start hands its files over through the temp folder and brings the first window forward.
+- The taskbar button shows progress (`ITaskbarList3`) and lights up when a question or the end of the work waits in a window that is not in front.
 - FFmpeg is pinned by version and SHA-256 in the workflow; update both together, and the build notice with them.
 - The installer must keep its `AppId`; see section 9 for its file names.
 

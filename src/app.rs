@@ -7,7 +7,7 @@ use crate::{platform, thumbs, update, usb};
 mod screen;
 mod state;
 pub use screen::setup_style;
-pub use state::{load, Settings, Shape, ThemeChoice};
+pub use state::{load, Settings, Shape, ThemeChoice, hand_over};
 use eframe::egui;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -153,6 +153,8 @@ enum Worker {
     Crashed,
     /// Whether a device with a VIDEO folder is connected.
     Device(bool),
+    /// The app was started again, possibly with files.
+    Handover(Vec<PathBuf>),
     Convert(convert::Event),
     Copy(usb::Event),
     Checked(Result<update::Release, String>),
@@ -229,6 +231,15 @@ pub struct App {
     pub showing: Option<PathBuf>,
     player: Option<state::View>,
     lengths: HashMap<PathBuf, Option<f64>>,
+    /// Bytes per file in the list.
+    sizes: HashMap<PathBuf, u64>,
+    meter: Option<state::Meter>,
+    /// Whether second starts of the app are being watched for.
+    listening: bool,
+    waiting: Vec<PathBuf>,
+    taskbar: platform::Taskbar,
+    /// Whether something waited for the user or work was going on, in the previous frame.
+    seen: (bool, bool),
     search: String,
     pub selecting: bool,
     pub checked: HashSet<PathBuf>,
@@ -255,6 +266,12 @@ impl App {
             showing: None,
             player: None,
             lengths: HashMap::new(),
+            sizes: HashMap::new(),
+            meter: None,
+            listening: false,
+            waiting: Vec::new(),
+            taskbar: platform::Taskbar::Off,
+            seen: (false, false),
             search: String::new(),
             selecting: false,
             checked: HashSet::new(),
@@ -325,6 +342,11 @@ impl App {
     /// Keeps the dates shown next to the videos in step with the list.
     fn list_changed(&mut self) {
         self.dates = self.files.iter().map(|f| convert::made(f)).collect();
+        for file in &self.files {
+            if !self.sizes.contains_key(file) {
+                self.sizes.insert(file.clone(), std::fs::metadata(file).map(|m| m.len()).unwrap_or(0));
+            }
+        }
         self.own_seconds.retain(|path, _| self.files.contains(path));
         self.edits.retain(|path, _| self.files.contains(path));
         self.checked.retain(|path| self.files.contains(path));
@@ -694,6 +716,8 @@ impl App {
     /// Handles everything the worker threads reported.
     pub fn poll(&mut self, ctx: &egui::Context) {
         self.receive_previews(ctx);
+        self.measure(ctx);
+        self.receive_handover(ctx);
         self.watch_devices(ctx);
         self.follow_slider(ctx);
         while let Ok(event) = self.receiver.try_recv() {
@@ -790,6 +814,12 @@ impl App {
                         },
                     }
                 }
+                Worker::Handover(files) => {
+                    self.waiting.extend(files.into_iter().filter(|f| f.is_file()));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                    ctx.request_repaint();
+                }
                 Worker::Downloaded(result) => {
                     self.busy = Busy::Idle;
                     match result.and_then(|p| platform::shell_open(&p).map_err(|e| Msg::UpdateFailed(e.to_string()))) {
@@ -801,6 +831,36 @@ impl App {
                     }
                 }
             }
+        }
+    }
+
+    /// How far the work is, for the taskbar button.
+    pub fn progress_shown(&self) -> platform::Taskbar {
+        let (done, total) = (self.progress.0 as u64, self.progress.1.max(1) as u64);
+        match self.busy {
+            Busy::Idle => platform::Taskbar::Off,
+            Busy::Converting if self.control.pause.load(Ordering::SeqCst) => platform::Taskbar::Paused(done, total),
+            Busy::Converting | Busy::Copying => platform::Taskbar::Running(done, total),
+            Busy::Updating | Busy::Sampling => platform::Taskbar::Waiting,
+        }
+    }
+
+    /// Lets the taskbar button follow the work, and light up when a question or the end of the
+    /// work waits in a window that is not in front.
+    fn tell_taskbar(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
+        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        let shown = self.progress_shown();
+        if shown != self.taskbar {
+            if let Ok(RawWindowHandle::Win32(window)) = frame.window_handle().map(|h| h.as_raw()) {
+                platform::taskbar(window.hwnd.get(), shown);
+                self.taskbar = shown;
+            }
+        }
+        let now = (self.dialog.is_some(), matches!(self.busy, Busy::Converting | Busy::Copying));
+        let attention = (now.0 && !self.seen.0) || (!now.1 && self.seen.1);
+        self.seen = now;
+        if attention && !ctx.input(|i| i.viewport().focused.unwrap_or(true)) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(egui::UserAttentionType::Informational));
         }
     }
 
@@ -1008,6 +1068,7 @@ impl eframe::App for App {
         }
         self.handle_window(ctx);
         self.poll(ctx);
+        self.tell_taskbar(ctx, frame);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
