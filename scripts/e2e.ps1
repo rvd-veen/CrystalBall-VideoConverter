@@ -86,16 +86,16 @@ $a = Sample "een $([char]0xE9).mp4" '640x360' 2
 $b = Sample 'twee.mp4' '360x640' 2
 $before = (Get-FileHash -LiteralPath $a).Hash
 $p = Launch @($a, $b)
-Find $p "+ Toevoegen" | Out-Null
+Find $p "+ Voeg toe" | Out-Null
 Screenshot '1-nederlands'
 # Combining is on by default; turn it off for the first run.
-Click $p "Maak er $([char]0xE9)$([char]0xE9)n video van"
+Click $p "Alles in $([char]0xE9)$([char]0xE9)n video"
 Click $p 'Maak video'
 Find $p 'OK' 120 | Out-Null
 Screenshot '2-klaar'
 Click $p 'OK'
 Assert ((Outputs).Count -eq 2) 'two converted videos'
-Click $p "Maak er $([char]0xE9)$([char]0xE9)n video van"
+Click $p "Alles in $([char]0xE9)$([char]0xE9)n video"
 Click $p 'Maak video'
 Find $p 'OK' 120 | Out-Null
 Click $p 'OK'
@@ -122,7 +122,7 @@ Assert (@(Outputs).Count -eq $before + 1) 'photo and video combined'
 
 
 Click $p 'Meer instellingen'
-foreach ($pair in @(@("+ Toevoegen", "Selecteer video's en foto's"), @('Wijzig', "Kies de map waarin de omgezette video's worden opgeslagen"))) {
+foreach ($pair in @(@("+ Voeg toe", "Selecteer video's en foto's"), @('Wijzig', "Kies de map waarin de omgezette video's worden opgeslagen"))) {
     Click $p $pair[0]
     $dialog = Find $p $pair[1]
     Screenshot "dialog-$($pair[0].Substring(0,6))"
@@ -153,6 +153,7 @@ try {
 } finally { subst X: /D }
 
 Write-Host '--- manual update check against GitHub'
+Click $p 'Meer'
 Click $p 'Zoek naar updates'
 $version = [regex]::Match((Split-Path $Installer -Leaf), '\d+\.\d+\.\d+').Value
 Find $p "Je gebruikt al de nieuwste versie ($version)." 40 | Out-Null

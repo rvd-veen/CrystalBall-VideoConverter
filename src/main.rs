@@ -46,9 +46,11 @@ fn main() -> eframe::Result {
         }
     }));
     let args: Vec<String> = std::env::args().collect();
+    // --lang wins over the language chosen last time.
     let lang = match args.iter().position(|a| a == "--lang").and_then(|i| args.get(i + 1)) {
         Some(v) if v == "en" => Lang::En,
-        _ => Lang::Nl,
+        Some(_) => Lang::Nl,
+        None => app::load(&app::Folders::from_system()).1.unwrap_or(Lang::Nl),
     };
     let mut viewport = egui::ViewportBuilder::default()
         .with_title(app::title())

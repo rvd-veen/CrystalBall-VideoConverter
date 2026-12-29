@@ -1,5 +1,5 @@
 //! Drives the real window logic through its accessibility tree.
-use crystalball_videoconverter::app::{App, Busy, Folders};
+use crystalball_videoconverter::app::{App, Busy, Folders, Shape};
 use crystalball_videoconverter::i18n::{Lang, Msg};
 use crystalball_videoconverter::usb::Target;
 use egui_kittest::kittest::Queryable;
@@ -11,7 +11,9 @@ fn app(lang: Lang) -> (App, std::path::PathBuf) {
     (App::new(lang, folders), dir)
 }
 
-fn harness(app: App) -> Harness<'static, App> {
+fn harness(mut app: App) -> Harness<'static, App> {
+    // Most tests look at lines; the pictures have their own test.
+    app.settings.shape = Shape::List;
     Harness::builder().with_size(egui::vec2(880.0, 700.0)).build_ui_state(
         |ui, app: &mut App| {
             let ctx = ui.ctx().clone();
@@ -28,8 +30,8 @@ fn every_control_is_shown_in_both_languages() {
         let mut h = harness(app(lang).0);
         h.get_by_label(&Msg::MoreSettings.text(lang)).click();
         h.run();
-        for msg in [Msg::Title, Msg::Subtitle, Msg::Step1, Msg::Step2, Msg::Music, Msg::AddVideos, Msg::Change,
-            Msg::Fit, Msg::Fill, Msg::Combine, Msg::Start, Msg::Copy, Msg::CheckUpdates, Msg::Details, Msg::Ready] {
+        for msg in [Msg::View, Msg::Help, Msg::YourVideo, Msg::Picture, Msg::Transition, Msg::OpeningTitle, Msg::Music,
+            Msg::AddVideos, Msg::Change, Msg::Fit, Msg::Fill, Msg::Combine, Msg::Start, Msg::Copy, Msg::DropHere, Msg::Ready] {
             h.get_by_label(&msg.text(lang));
         }
     }
@@ -40,7 +42,7 @@ fn start_without_videos_explains_why() {
     let mut h = harness(app(Lang::En).0);
     h.get_by_label("Make video").click();
     h.run();
-    h.get_by_label("First add a video or photo in step 1.");
+    h.get_by_label("First add a video or photo.");
     h.get_by_label("OK").click();
     h.run();
     assert!(h.state().dialog.is_none());
@@ -58,8 +60,10 @@ fn only_video_files_are_added_once_and_can_be_reordered() {
     a.add_files(names.clone());
     assert_eq!(a.files, vec![names[0].clone(), names[1].clone()]);
     let mut h = harness(a);
-    // The second row's "earlier" button.
-    h.get_all_by_label("Eerder afspelen").nth(1).unwrap().click();
+    // Choose the second file, then move it earlier.
+    h.get_by_label("b.mov").click();
+    h.run();
+    h.get_by_label("Eerder afspelen").click();
     h.run();
     assert_eq!(h.state().files, vec![names[1].clone(), names[0].clone()]);
 }
@@ -102,7 +106,7 @@ fn earlier_videos_are_listed_only_while_they_exist() {
     let mut h = harness(a);
     h.get_by_label("Made earlier (1)").click();
     h.run();
-    h.get_by_label("Play");
+    h.get_by_label("made.mp4");
     drop(h);
     let (mut b, dir) = app(Lang::En);
     assert!(b.history.is_empty());
@@ -125,7 +129,12 @@ fn photos_have_a_time_and_lines_can_be_dragged() {
     let mut h = harness(a);
     h.get_by_label("Show all photos longer").click();
     h.run();
-    h.get_all_by_label("Show this photo shorter").next().unwrap().click();
+    let first = order[0].file_name().unwrap().to_string_lossy().into_owned();
+    h.get_by_label(&first).click();
+    h.run();
+    h.get_by_label("Show this photo shorter").click();
+    h.run();
+    h.get_by_label("Done").click();
     h.run();
     assert_eq!(h.state().photo_seconds, 5);
     assert_eq!(h.state().own_seconds.len(), 1);
@@ -157,7 +166,6 @@ fn the_ball_format_is_the_default_and_can_be_restored() {
     h.state_mut().format.width = 1280;
     h.state_mut().format.height = 720;
     h.run();
-    h.get_by_label(&Msg::Subtitle.text(Lang::En));
     h.get_by_label("Back to Crystal Ball").click();
     h.run();
     assert_eq!(h.state().format, Output::BALL);
@@ -174,4 +182,99 @@ fn skipped_and_removed_files_are_handled() {
     a.remove_file(0);
     a.remove_file(5);
     assert!(a.files.is_empty());
+}
+
+#[test]
+fn choosing_a_file_shows_its_own_choices_and_they_can_be_undone() {
+    let (mut a, dir) = app(Lang::En);
+    let video = dir.join("clip.mp4");
+    std::fs::write(&video, "x").unwrap();
+    a.add_files([video.clone()]);
+    let mut h = harness(a);
+    h.get_by_label("clip.mp4").click();
+    h.run();
+    assert_eq!(h.state().selected.as_ref(), Some(&video));
+    h.get_by_label("Turn a quarter").click();
+    h.run();
+    assert_eq!(h.state().edits[&video].turns, 1);
+    h.get_by_label("Put back as it was").click();
+    h.run();
+    assert!(h.state().edits.is_empty());
+    h.get_by_label("Remove from list").click();
+    h.run();
+    assert!(h.state().files.is_empty() && h.state().selected.is_none());
+}
+
+#[test]
+fn a_title_can_be_set_and_removed() {
+    let mut h = harness(app(Lang::En).0);
+    h.get_by_label("Add a title").click();
+    h.run();
+    h.state_mut().title = "Summer".into();
+    h.run();
+    h.get_by_label("Done").click();
+    h.run();
+    h.get_by_label("Summer").click();
+    h.run();
+    h.get_by_label("No title").click();
+    h.run();
+    assert!(h.state().title.is_empty() && !h.state().title_open);
+}
+
+#[test]
+fn several_files_can_be_removed_at_once() {
+    let (mut a, dir) = app(Lang::En);
+    let names = ["a.mp4", "b.mp4"].map(|n| dir.join(n));
+    for n in &names {
+        std::fs::write(n, "x").unwrap();
+    }
+    a.add_files(names);
+    let mut h = harness(a);
+    h.get_by_label("Select").click();
+    h.run();
+    h.get_by_label("All").click();
+    h.run();
+    h.get_by_label("Remove 2 from the list").click();
+    h.run();
+    assert!(h.state().files.is_empty());
+}
+
+#[test]
+fn theme_and_text_size_are_kept_for_the_next_start() {
+    use crystalball_videoconverter::app::{load, ThemeChoice};
+    let dir = std::env::temp_dir().join(format!("cbvc-ui-{}", uuid::Uuid::new_v4().simple()));
+    let folders = Folders { temp: dir.join("temp"), output: dir.join("out"), old_output: None, videos: None, install: dir.clone() };
+    let mut h = harness(App::new(Lang::En, folders.clone()));
+    h.run();
+    assert!(!dir.join("settings.json").exists(), "nothing is written without a change");
+    h.state_mut().settings.theme = ThemeChoice::Dark;
+    h.state_mut().settings.big = true;
+    h.run();
+    let (settings, lang) = load(&folders);
+    assert_eq!((settings.theme, settings.big, lang), (ThemeChoice::Dark, true, Some(Lang::En)));
+}
+
+#[test]
+fn pictures_can_be_dragged_too() {
+    let (mut a, dir) = app(Lang::En);
+    let names = ["a.mp4", "b.mp4"].map(|n| dir.join(n));
+    for n in &names {
+        std::fs::write(n, "x").unwrap();
+    }
+    a.add_files(names);
+    let order = a.files.clone();
+    let mut h = harness(a);
+    h.state_mut().settings.shape = Shape::Grid;
+    h.run();
+    let name = |p: &std::path::PathBuf| p.file_name().unwrap().to_string_lossy().into_owned();
+    let picture = |h: &Harness<'static, App>, n: &str| h.get_by_role_and_label(egui::Role::Button, n).rect().center();
+    let from = picture(&h, &name(&order[0]));
+    let to = picture(&h, &name(&order[1]));
+    h.drag_at(from);
+    h.run();
+    h.hover_at(to);
+    h.run();
+    h.drop_at(to);
+    h.run();
+    assert_eq!(h.state().files, vec![order[1].clone(), order[0].clone()]);
 }

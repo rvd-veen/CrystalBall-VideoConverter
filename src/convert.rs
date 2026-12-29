@@ -126,6 +126,111 @@ pub struct Job {
     pub control: Control,
     /// Let the graphics card read the videos (Windows only).
     pub gpu: bool,
+    /// Changes per source; missing means unchanged.
+    pub edits: Vec<Edit>,
+    /// Fade every part in from black and out to black.
+    pub fade: bool,
+    /// Shown before the first part of a combined video.
+    pub title: Option<Title>,
+    /// Cuts every part to at most this many seconds; used for the sample.
+    pub limit: Option<f64>,
+}
+
+/// What the user changed in one file. The file itself is never touched.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Edit {
+    /// Quarter turns clockwise.
+    pub turns: u8,
+    /// Seconds left out at the start of a video.
+    pub start: f64,
+    /// Where a video stops, in seconds from its start.
+    pub end: Option<f64>,
+}
+
+/// A short opening with a text.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Title {
+    pub text: String,
+    /// On a dimmed first picture instead of black.
+    pub on_picture: bool,
+}
+
+pub const TITLE_SECONDS: u32 = 3;
+pub const TITLE_LENGTH: usize = 40;
+const FADE: f64 = 0.4;
+
+/// The filter for a number of quarter turns clockwise.
+pub fn quarter_turns(turns: u8) -> &'static str {
+    match turns % 4 {
+        1 => "transpose=1,",
+        2 => "hflip,vflip,",
+        3 => "transpose=2,",
+        _ => "",
+    }
+}
+
+/// The part of one source that ends up in the video.
+struct Part {
+    turns: u8,
+    start: f64,
+    /// Seconds in the result, when known.
+    length: Option<f64>,
+    cut: bool,
+}
+
+fn part(job: &Job, tools: &Tools, i: usize) -> Part {
+    let source = &job.sources[i];
+    let edit = job.edits.get(i).copied().unwrap_or_default();
+    let photo = is_photo(source);
+    let full = if photo { Some(f64::from(seconds_for(job, i))) } else { length(tools, source) };
+    let (mut start, mut length, mut cut) = (0.0, full, false);
+    if !photo {
+        start = edit.start.max(0.0);
+        if let Some(full) = full {
+            start = start.min((full - 0.5).max(0.0));
+        }
+        let end = edit.end.filter(|e| *e > start && full.is_none_or(|f| *e < f));
+        if start > 0.0 || end.is_some() {
+            cut = true;
+            length = end.or(full).map(|e| e - start);
+        }
+    }
+    if let Some(limit) = job.limit {
+        if length.is_none_or(|l| l > limit) {
+            (length, cut) = (Some(limit), true);
+        }
+    }
+    Part { turns: edit.turns, start, length, cut }
+}
+
+/// Adds turning, cutting and fading to the FFmpeg arguments of one part.
+fn adjust(mut args: Vec<OsString>, part: &Part, fade: bool) -> Vec<OsString> {
+    let mut extra: Vec<OsString> = Vec::new();
+    if let Some(i) = args.iter().position(|a| a == "-vf") {
+        let mut filter = args[i + 1].to_string_lossy().replacen("scale=", &format!("{}scale=", quarter_turns(part.turns)), 1);
+        if let Some(length) = part.length.filter(|_| fade) {
+            let (d, out) = fade_times(length);
+            filter.push_str(&format!(",fade=t=in:st=0:d={d:.3},fade=t=out:st={out:.3}:d={d:.3}"));
+            extra.extend(os(&["-af", &format!("afade=t=in:st=0:d={d:.3},afade=t=out:st={out:.3}:d={d:.3}")]));
+        }
+        args[i + 1] = filter.into();
+    }
+    if let Some(length) = part.length.filter(|_| part.cut) {
+        extra.extend(os(&["-t", &format!("{length:.3}")]));
+    }
+    let output = args.len() - 1;
+    args.splice(output..output, extra);
+    if part.start > 0.0 {
+        let input = args.iter().position(|a| a == "-i").unwrap_or(0);
+        args.splice(input..input, os(&["-ss", &format!("{:.3}", part.start)]));
+    }
+    args
+}
+
+/// Length of one fade and where the fade out starts.
+fn fade_times(length: f64) -> (f64, f64) {
+    let d = FADE.min(length / 3.0);
+    (d, length - d)
 }
 
 /// What to do with a file that cannot be converted while making one video.
@@ -285,7 +390,7 @@ pub fn clean_temp(temp: &Path, older_than: Duration) {
     }
 }
 
-fn video_filter(fill: bool, output: &Output) -> String {
+pub(crate) fn video_filter(fill: bool, output: &Output) -> String {
     let (w, h) = (output.width, output.height);
     if fill {
         format!("scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,fps=30")
@@ -294,22 +399,25 @@ fn video_filter(fill: bool, output: &Output) -> String {
     }
 }
 
-fn os(items: &[&str]) -> Vec<OsString> {
+pub(crate) fn os(items: &[&str]) -> Vec<OsString> {
     items.iter().map(OsString::from).collect()
 }
 
 /// Runs FFmpeg and kills it when cancellation is requested.
 fn run(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool, pause: &AtomicBool) -> Result<(), Failure> {
-    execute(ffmpeg, args, cancel, pause, None).map(|_| ())
+    execute(ffmpeg, args, cancel, pause, None, None).map(|_| ())
 }
 
 /// Like `run`, and returns what FFmpeg reported. With `stall`, FFmpeg is stopped when it
 /// makes no progress for that long; pauses do not count.
-fn execute(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool, pause: &AtomicBool, stall: Option<Duration>) -> Result<String, Failure> {
+fn execute(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool, pause: &AtomicBool, stall: Option<Duration>, folder: Option<&Path>) -> Result<String, Failure> {
     if cancel.load(Ordering::SeqCst) {
         return Err(Failure::Cancelled);
     }
     let mut command = Command::new(ffmpeg);
+    if let Some(folder) = folder {
+        command.current_dir(folder);
+    }
     if stall.is_some() {
         command.args(["-nostats", "-progress", "pipe:1"]);
     }
@@ -401,7 +509,7 @@ pub fn complete(source: Option<f64>, made: Option<f64>) -> bool {
 /// Stops the process when it makes no progress; for the tests of the watchdog.
 pub fn run_with_limit(ffmpeg: &Path, args: &[OsString], limit: Duration) -> Result<(), Msg> {
     let never = AtomicBool::new(false);
-    match execute(ffmpeg, args, &never, &never, Some(limit)) {
+    match execute(ffmpeg, args, &never, &never, Some(limit), None) {
         Ok(_) => Ok(()),
         Err(Failure::Message(m)) => Err(m),
         Err(Failure::Cancelled) => Ok(()),
@@ -419,15 +527,15 @@ impl Gpu {
     /// fails, hangs or gives a video that is too short.
     #[allow(clippy::too_many_arguments)]
     fn convert(&mut self, tools: &Tools, args: &[OsString], source: &Path, target: &Path,
-        cancel: &AtomicBool, pause: &AtomicBool, send: &dyn Fn(Event)) -> Result<(), Failure> {
+        cancel: &AtomicBool, pause: &AtomicBool, send: &dyn Fn(Event), expected: Option<f64>) -> Result<(), Failure> {
         if !self.on {
             return run(&tools.ffmpeg, args, cancel, pause);
         }
         let name = file_name(source);
-        let problem = match execute(&tools.ffmpeg, &gpu_decode(args), cancel, pause, Some(STALL)) {
+        let problem = match execute(&tools.ffmpeg, &gpu_decode(args), cancel, pause, Some(STALL), None) {
             Err(Failure::Cancelled) => return Err(Failure::Cancelled),
             Err(Failure::Message(e)) => e,
-            Ok(report) if has_content(target) && complete(length(tools, source), length(tools, target)) => {
+            Ok(report) if has_content(target) && complete(expected, length(tools, target)) => {
                 self.failed_in_a_row = 0;
                 // FFmpeg itself goes back to the processor when the card cannot start.
                 if report.contains("hwaccel") || report.contains("Device creation failed") {
@@ -462,7 +570,7 @@ pub fn has_audio(tools: &Tools, source: &Path) -> bool {
 }
 
 /// Length in seconds, when ffprobe can tell.
-fn length(tools: &Tools, video: &Path) -> Option<f64> {
+pub fn length(tools: &Tools, video: &Path) -> Option<f64> {
     let mut command = Command::new(tools.ffprobe.as_ref()?);
     command.args(["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0"]).arg(video);
     platform::hide_console(&mut command);
@@ -615,6 +723,7 @@ fn combine(job: &Job, tools: &Tools, work: &Path, gpu: &mut Gpu, cancel: &Atomic
     let mut used = Vec::new();
     let mut skip_all = false;
     let mut left = 0;
+    let mut first: Option<PathBuf> = None;
     for (i, source) in job.sources.iter().enumerate() {
         job.control.hold(cancel);
         if job.control.finishing() && !used.is_empty() {
@@ -623,15 +732,17 @@ fn combine(job: &Job, tools: &Tools, work: &Path, gpu: &mut Gpu, cancel: &Atomic
         }
         send(Event::Status(Msg::Preparing { i: i + 1, n: job.sources.len(), name: file_name(source) }));
         let segment = work.join(format!("segment_{}.mp4", random_id()));
+        let part = part(job, tools, i);
         let args = if is_photo(source) {
             photo_args(source, &segment, job.fill, seconds_for(job, i), &job.output)
         } else {
             segment_args(source, &segment, job.fill, has_audio(tools, source), &job.output)
         };
+        let args = adjust(args, &part, job.fade);
         let result = if is_photo(source) {
             run(&tools.ffmpeg, &args, cancel, &job.control.pause)
         } else {
-            gpu.convert(tools, &args, source, &segment, cancel, &job.control.pause, send)
+            gpu.convert(tools, &args, source, &segment, cancel, &job.control.pause, send, part.length)
         };
         let problem = match result {
             Err(Failure::Cancelled) => return Err(Failure::Cancelled),
@@ -655,10 +766,21 @@ fn combine(job: &Job, tools: &Tools, work: &Path, gpu: &mut Gpu, cancel: &Atomic
         used.push(file_name(source));
         let escaped = segment.to_string_lossy().replace('\\', "/").replace('\'', "'\\''");
         list.push_str(&format!("file '{escaped}'\n"));
+        first.get_or_insert(segment);
         send(Event::Progress(i + 1));
     }
     if used.is_empty() {
         return Err(Failure::Message(Msg::NothingLeft));
+    }
+    if let Some(title) = job.title.as_ref().filter(|t| !t.text.trim().is_empty()) {
+        match title_segment(job, tools, work, title, first.as_deref(), cancel) {
+            Ok(segment) => {
+                let escaped = segment.to_string_lossy().replace('\\', "/").replace('\'', "'\\''");
+                list.insert_str(0, &format!("file '{escaped}'\n"));
+            }
+            Err(Failure::Cancelled) => return Err(Failure::Cancelled),
+            Err(Failure::Message(e)) => send(Event::Log(Msg::TitleFailed(Box::new(explain(e))))),
+        }
     }
     let concat = work.join("concat.txt");
     std::fs::write(&concat, list).map_err(fail)?;
@@ -741,15 +863,17 @@ pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Even
             let base = source.file_stem().unwrap_or_default().to_string_lossy().into_owned();
             let target = unique_video_path(&job.destination, &format!("{base}{}", job.output.suffix()));
             let partial = job.temp.join(format!("{}.partial.mp4", random_id()));
+            let part = part(job, tools, i);
             let args = if is_photo(source) {
                 photo_args(source, &partial, job.fill, seconds_for(job, i), &job.output)
             } else {
                 single_args(source, &partial, job.fill, &job.output)
             };
+            let args = adjust(args, &part, job.fade);
             let converted = if is_photo(source) {
                 run(&tools.ffmpeg, &args, cancel, &job.control.pause)
             } else {
-                gpu.convert(tools, &args, source, &partial, cancel, &job.control.pause, send)
+                gpu.convert(tools, &args, source, &partial, cancel, &job.control.pause, send, part.length)
             };
             let result = converted.and_then(|()| {
                 if has_content(&partial) { add_music(job, tools, &partial, cancel) } else { Ok(()) }
@@ -788,4 +912,107 @@ pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Even
         send(Event::Log(Msg::NoProcessGuard));
     }
     send(Event::Finished { ok, failed, cancelled: cancel.load(Ordering::SeqCst) });
+}
+
+/// The font for the title: the one of Windows, or a common one elsewhere (for the tests).
+fn title_font() -> Option<&'static Path> {
+    ["C:\\Windows\\Fonts\\segoeui.ttf", "C:\\Windows\\Fonts\\arial.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
+        .into_iter().map(Path::new).find(|p| p.is_file())
+}
+
+/// Breaks a title into short lines, so that it stays inside the picture.
+pub fn title_lines(text: &str) -> Vec<String> {
+    const WIDTH: usize = 18;
+    let text: String = text.trim().chars().take(TITLE_LENGTH).collect();
+    let mut lines: Vec<String> = Vec::new();
+    for word in text.split_whitespace() {
+        let chars: Vec<char> = word.chars().collect();
+        for piece in chars.chunks(WIDTH) {
+            let piece: String = piece.iter().collect();
+            match lines.last_mut() {
+                Some(line) if line.chars().count() + 1 + piece.chars().count() <= WIDTH => {
+                    line.push(' ');
+                    line.push_str(&piece);
+                }
+                _ => lines.push(piece),
+            }
+        }
+    }
+    lines
+}
+
+/// Makes the opening in the same format as the other parts. FFmpeg runs inside `work`, so
+/// that the filter needs no paths (and no escaping of them).
+fn title_segment(job: &Job, tools: &Tools, work: &Path, title: &Title, first: Option<&Path>, cancel: &AtomicBool) -> Result<PathBuf, Failure> {
+    let font = title_font().ok_or_else(|| raw("font"))?;
+    std::fs::copy(font, work.join("font.ttf")).map_err(raw)?;
+    let (w, h) = (job.output.width, job.output.height);
+    let size = w.min(h) / 14;
+    let line_height = f64::from(size) * 1.35;
+    let lines = title_lines(&title.text);
+    let top = (f64::from(h) - line_height * lines.len() as f64) / 2.0;
+    let mut filters = Vec::new();
+    let picture = first.filter(|_| title.on_picture);
+    if let Some(segment) = picture {
+        let mut args = os(&["-hide_banner", "-loglevel", "error", "-y", "-ss", "0.5", "-i"]);
+        args.push(segment.into());
+        args.extend(os(&["-frames:v", "1", "background.png"]));
+        execute(&tools.ffmpeg, &args, cancel, &job.control.pause, None, Some(work))?;
+        filters.push("colorlevels=romax=0.55:gomax=0.55:bomax=0.55".to_string());
+    }
+    for (i, line) in lines.iter().enumerate() {
+        std::fs::write(work.join(format!("line{i}.txt")), line).map_err(raw)?;
+        filters.push(format!("drawtext=fontfile=font.ttf:textfile=line{i}.txt:expansion=none:fontcolor=white:fontsize={size}:x=(w-text_w)/2:y={:.0}",
+            top + line_height * i as f64));
+    }
+    filters.push("setsar=1,fps=30,format=yuv420p".to_string());
+    if job.fade {
+        let (d, out) = fade_times(f64::from(TITLE_SECONDS));
+        filters.push(format!("fade=t=in:st=0:d={d:.3},fade=t=out:st={out:.3}:d={d:.3}"));
+    }
+    let mut args = os(&["-hide_banner", "-loglevel", "error", "-y"]);
+    if picture.is_some() && work.join("background.png").is_file() {
+        args.extend(os(&["-loop", "1", "-framerate", "30", "-i", "background.png"]));
+    } else {
+        args.extend(os(&["-f", "lavfi", "-i", &format!("color=c=black:s={w}x{h}:r=30")]));
+    }
+    args.extend(os(&["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100", "-vf", &filters.join(",")]));
+    args.extend(os(&["-map", "0:v:0", "-map", "1:a:0"]));
+    args.extend(job.output.video_codec());
+    args.extend(os(&["-r", "30", "-c:a", "aac", "-b:a", "128k", "-t", &TITLE_SECONDS.to_string(), "title.mp4"]));
+    execute(&tools.ffmpeg, &args, cancel, &job.control.pause, None, Some(work))?;
+    let target = work.join("title.mp4");
+    if !has_content(&target) {
+        return Err(raw("FFmpeg"));
+    }
+    Ok(target)
+}
+
+/// A short sample of the video: the title and the start of the first two files, made the same
+/// way as the real video. It stays in the temp folder.
+pub fn sample(job: &Job, tools: &Tools, cancel: &AtomicBool) -> Result<PathBuf, Msg> {
+    let folder = job.temp.join("sample");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).map_err(|e| Msg::Raw(e.to_string()))?;
+    let mut job = job.clone();
+    job.sources.truncate(2);
+    job.destination = folder.clone();
+    job.combine = true;
+    job.limit = Some(4.0);
+    job.control = Default::default();
+    let work = job.temp.join(random_id());
+    // A file that cannot be read is left out of the sample without asking.
+    let send = |event| {
+        if let Event::Ask { reply, .. } = event {
+            let _ = reply.send(Answer::Skip);
+        }
+    };
+    let mut gpu = Gpu { on: false, failed_in_a_row: 0 };
+    let result = combine(&job, tools, &work, &mut gpu, cancel, &send);
+    let _ = std::fs::remove_dir_all(&work);
+    match result {
+        Ok((target, _, _)) => Ok(target),
+        Err(Failure::Message(e)) => Err(explain(e)),
+        Err(Failure::Cancelled) => Err(Msg::CopyCancelled),
+    }
 }

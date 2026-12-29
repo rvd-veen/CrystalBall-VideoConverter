@@ -51,7 +51,7 @@ fn files(dir: &Path) -> Vec<PathBuf> {
 fn job(dir: &Path, sources: Vec<PathBuf>, fill: bool, combine: bool) -> Job {
     let destination = dir.join("out");
     std::fs::create_dir_all(&destination).unwrap();
-    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None, output: Output::BALL, control: Default::default(), gpu: true }
+    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None, output: Output::BALL, control: Default::default(), gpu: true, edits: Vec::new(), fade: false, title: None, limit: None }
 }
 
 /// `rate` is empty for combined files: at each joint one frame lasts a few milliseconds longer
@@ -341,7 +341,7 @@ fn a_broken_file_can_be_skipped_or_stops_the_combined_video() {
             music: None,
             output: convert::Output::BALL,
             control: Default::default(),
-            gpu: true,
+            gpu: true, edits: Vec::new(), fade: false, title: None, limit: None,
         };
         let mut asked = Vec::new();
         let events = Mutex::new(Vec::new());
@@ -435,4 +435,87 @@ fn ffmpeg_without_progress_is_stopped() {
     assert!(started.elapsed() < Duration::from_secs(15));
     let normal = os(&["-loglevel", "error", "-re", "-f", "lavfi", "-i", "testsrc=rate=10:duration=5", "-f", "null", "-"]);
     assert!(convert::run_with_limit(&exe("ffmpeg"), &normal, Duration::from_secs(3)).is_ok());
+}
+
+fn seconds(path: &Path) -> f64 {
+    convert::length(&tools(), path).unwrap()
+}
+
+#[test]
+fn turning_cutting_and_fading_change_only_the_result() {
+    for combine in [false, true] {
+        let dir = temp();
+        let source = dir.join("long.mp4");
+        sample(&source, "640x360", 6, true);
+        let before = std::fs::read(&source).unwrap();
+        let mut job = job(&dir, vec![source.clone()], false, combine);
+        job.edits = vec![convert::Edit { turns: 1, start: 1.0, end: Some(3.0) }];
+        job.fade = true;
+        let events = run(&job, &AtomicBool::new(false));
+        assert!(matches!(events.last(), Some(Event::Finished { ok: 1, failed: 0, .. })), "{events:?}");
+        let made = &files(&job.destination)[0];
+        assert_device_format(made, "");
+        assert!((seconds(made) - 2.0).abs() < 0.3, "{}", seconds(made));
+        assert_eq!(std::fs::read(&source).unwrap(), before);
+    }
+}
+
+#[test]
+fn a_title_comes_first_and_keeps_the_format() {
+    for on_picture in [false, true] {
+        let dir = temp();
+        let source = dir.join("clip.mp4");
+        sample(&source, "640x360", 2, false);
+        let mut job = job(&dir, vec![source], false, true);
+        job.title = Some(convert::Title { text: "Zomer: 100% 'leuk' \u{e9}".into(), on_picture });
+        job.fade = true;
+        let events = run(&job, &AtomicBool::new(false));
+        assert!(!events.iter().any(|e| matches!(e, Event::Log(crystalball_videoconverter::i18n::Msg::TitleFailed(_)))), "{events:?}");
+        let made = &files(&job.destination)[0];
+        assert_device_format(made, "");
+        assert!((seconds(made) - 5.0).abs() < 0.4, "{}", seconds(made));
+        assert!(files(&job.temp).is_empty());
+    }
+}
+
+#[test]
+fn the_sample_is_short_and_stays_in_the_temp_folder() {
+    let dir = temp();
+    let sources: Vec<PathBuf> = ["a.mp4", "b.mp4", "c.mp4"].map(|n| dir.join(n)).to_vec();
+    for s in &sources {
+        sample(s, "320x240", 6, true);
+    }
+    let job = job(&dir, sources, false, false);
+    let made = convert::sample(&job, &tools(), &AtomicBool::new(false)).unwrap();
+    assert!(made.starts_with(&job.temp));
+    assert!((seconds(&made) - 8.0).abs() < 0.4, "{}", seconds(&made));
+    assert!(files(&job.destination).is_empty());
+}
+
+#[test]
+fn long_titles_are_broken_into_short_lines() {
+    let lines = convert::title_lines("Onze zomervakantie in Zuid-Frankrijk met opa en oma");
+    assert!(lines.iter().all(|l| l.chars().count() <= 18), "{lines:?}");
+    assert!(lines.len() <= 4);
+}
+
+#[test]
+fn the_player_gives_pictures_of_the_chosen_part() {
+    use crystalball_videoconverter::player::{Player, Request};
+    let dir = temp();
+    let source = dir.join("clip.mp4");
+    sample(&source, "640x360", 3, true);
+    let request = Request { ffmpeg: exe("ffmpeg"), source, turns: 1, fill: false, shape: (480, 480), from: 1.0, until: Some(1.5), playing: true };
+    assert_eq!(request.size(), (360, 360));
+    let mut player = Player::open(request, || {}).unwrap();
+    let (started, mut pictures) = (Instant::now(), 0);
+    while !player.ended() && started.elapsed() < Duration::from_secs(20) {
+        if let Some(frame) = player.frame() {
+            assert_eq!(frame.len(), 360 * 360 * 4);
+            pictures += 1;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(player.ended() && pictures > 5, "{pictures}");
+    assert!(player.position() < 2.5);
 }

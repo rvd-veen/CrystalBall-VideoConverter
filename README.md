@@ -19,7 +19,7 @@ Je hebt geen memory ball nodig. Je kunt de app ook gebruiken om gewoon video's o
 - Video's omzetten naar MP4 (MP4, MOV, AVI, MKV, WMV, WEBM, M4V en 3GP als invoer), elk apart of samengevoegd tot één film.
 - Foto's ertussen zetten en zelf de volgorde en de tijd per foto bepalen.
 - Achtergrondmuziek toevoegen en het volume instellen.
-- Liggend, staand of vierkant, tot Full HD, in drie kwaliteiten (onder **Aanpassen**).
+- Liggend, staand of vierkant, tot Full HD, in drie kwaliteiten (onder **Meer instellingen**).
 - De video's in een eigen map bewaren en daar afspelen. Kopiëren naar een bol hoeft niet.
 
 ### Voor welke bol?
@@ -40,9 +40,12 @@ Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte
 - Video's (en foto's: JPG, PNG, BMP, WEBP; nog geen HEIC) omzetten naar vierkante MP4's van 480 × 480 pixels (H.264, yuv420p, 30 fps, AAC).
 - Het hele beeld behouden met zwarte randen, of het vierkant vullen door randen weg te snijden.
 - Video's en foto's door elkaar toevoegen (ook door ze in het venster te slepen) en de volgorde bepalen door regels te verslepen. Ze worden standaard samengevoegd tot één filmpje, de oudste eerst (op opnamedatum, anders bestandsdatum). Dit kun je uitzetten.
-- Een miniatuur van elke video en foto in de lijst; klik erop om de video af te spelen of de foto groot te bekijken.
+- Klik op een video of foto om hem in de app te bekijken en te bewerken: een kwartslag draaien, begin en eind kiezen, of de tijd van een foto. Je eigen bestanden veranderen nooit.
+- Een rustige overgang via zwart en een titel aan het begin (maximaal 40 tekens).
+- **Bekijk een proefje**: een kort filmpje van het begin, in de app.
+- Licht of donker (of zoals Windows), grotere tekst, en bestanden als lijst of als plaatjes (onder **Weergave**).
 - Instellen hoe lang een foto te zien is: standaard 4 seconden, voor alle foto's samen of per foto (1 tot 60).
-- Standaard het formaat van de Crystal Ball (480 × 480). Voor andere apparaten of apps kun je onder **Aanpassen** een ander formaat (tot 1920 × 1080 of staand 1080 × 1920) en een hogere kwaliteit kiezen.
+- Standaard het formaat van de Crystal Ball (480 × 480). Voor andere apparaten of apps kun je onder **Meer instellingen** een ander formaat (tot 1920 × 1080 of staand 1080 × 1920) en een hogere kwaliteit kiezen.
 - Optioneel achtergrondmuziek toevoegen (MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA) en het volume van de muziek en van je video's apart instellen. Beveiligde muziek van streamingdiensten werkt niet.
 - Zelf een uitvoermap kiezen en de video's naar de map `VIDEO` op het apparaat kopiëren. Bestaande bestanden worden nooit overschreven.
 - Kan een bestand niet worden omgezet tijdens het samenvoegen, dan zie je de reden en kies je overslaan of stoppen.
@@ -91,7 +94,7 @@ You do not need a memory ball. You can also use the app just to convert videos t
 - Convert videos to MP4 (MP4, MOV, AVI, MKV, WMV, WEBM, M4V and 3GP as input), one by one or joined into one movie.
 - Put photos in between and choose the order and the time per photo.
 - Add background music and set the volume.
-- Landscape, portrait or square, up to Full HD, in three qualities (under **Adjust**).
+- Landscape, portrait or square, up to Full HD, in three qualities (under **More settings**).
 - Keep the videos in your own folder and play them there. Copying to a ball is optional.
 
 ### Which ball?
@@ -112,9 +115,12 @@ Not every model has been tested and sellers may differ. Try one short video firs
 - Converts videos (and photos: JPG, PNG, BMP, WEBP; no HEIC yet) to square 480 × 480 MP4 (H.264, yuv420p, 30 fps, AAC).
 - Keeps the full image with black bars, or fills the square by cropping the edges.
 - Adds videos and photos in any mix (drag and drop works too); drag lines to set the order. By default they are combined into one movie, oldest first (by recording date, else file date). You can turn this off.
-- A preview of every video and photo in the list; click it to play the video or view the photo large.
+- Click a video or photo to watch and edit it in the app: turn it a quarter, choose where it starts and stops, or set the time of a photo. Your own files are never changed.
+- A gentle transition through black and a title at the start (at most 40 characters).
+- **Watch a sample**: a short video of the start, inside the app.
+- Light or dark (or like Windows), larger text, and files as a list or as pictures (under **View**).
 - Sets how long a photo is shown: 4 seconds by default, for all photos at once or per photo (1 to 60).
-- Uses the Crystal Ball format (480 × 480) by default. For other devices or apps, **Adjust** offers other sizes (up to 1920 × 1080 or portrait 1080 × 1920) and higher quality.
+- Uses the Crystal Ball format (480 × 480) by default. For other devices or apps, **More settings** offers other sizes (up to 1920 × 1080 or portrait 1080 × 1920) and higher quality.
 - Optionally adds background music (MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA), with separate volumes for the music and for your videos. Protected music from streaming services does not work.
 - Lets you choose an output folder and copy the videos to the `VIDEO` folder on the device. Existing files are never overwritten.
 - If a file cannot be converted while combining, you see the reason and choose to skip it or stop.
