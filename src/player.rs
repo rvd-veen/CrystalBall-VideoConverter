@@ -244,6 +244,10 @@ mod audio {
     /// A tenth of a second of 44.1 kHz stereo.
     const CHUNK: usize = 17640;
 
+    /// The Windows header is packed; this keeps its fields aligned.
+    #[repr(C, align(8))]
+    struct Header(WAVEHDR);
+
     /// Plays 16 bit stereo from `input` while the state allows it.
     pub fn play(mut input: impl Read, state: &AtomicU8) {
         while state.load(Ordering::SeqCst) == super::WAIT {
@@ -266,7 +270,7 @@ mod audio {
         let size = std::mem::size_of::<WAVEHDR>() as u32;
         // Buffers and headers stay in place until the device is closed.
         let mut buffers: Vec<Box<[u8; CHUNK]>> = (0..4).map(|_| Box::new([0; CHUNK])).collect();
-        let mut headers: Vec<Box<WAVEHDR>> = (0..4).map(|_| Box::new(unsafe { std::mem::zeroed() })).collect();
+        let mut headers: Vec<Box<Header>> = (0..4).map(|_| Box::new(Header(unsafe { std::mem::zeroed() }))).collect();
         let mut used = [false; 4];
         let (mut next, mut paused, mut over) = (0, false, false);
         loop {
@@ -282,7 +286,8 @@ mod audio {
                 }
                 _ => {}
             }
-            let done = |h: &WAVEHDR| unsafe { std::ptr::read_volatile(&h.dwFlags) } & WHDR_DONE != 0;
+            // Windows changes the flags while it plays, so they are read anew each time.
+            let done = |h: &Header| unsafe { std::ptr::addr_of!(h.0.dwFlags).read_volatile() } & WHDR_DONE != 0;
             let free = !used[next] || done(&headers[next]);
             if paused || over || !free {
                 if over && (0..4).all(|i| !used[i] || done(&headers[i])) {
@@ -292,7 +297,7 @@ mod audio {
                 continue;
             }
             if used[next] {
-                unsafe { waveOutUnprepareHeader(device, &mut *headers[next], size) };
+                unsafe { waveOutUnprepareHeader(device, &mut headers[next].0, size) };
                 used[next] = false;
             }
             let mut filled = 0;
@@ -306,12 +311,12 @@ mod audio {
             if filled == 0 {
                 continue;
             }
-            *headers[next] = unsafe { std::mem::zeroed() };
-            headers[next].lpData = buffers[next].as_mut_ptr();
-            headers[next].dwBufferLength = filled as u32;
+            headers[next].0 = unsafe { std::mem::zeroed() };
+            headers[next].0.lpData = buffers[next].as_mut_ptr();
+            headers[next].0.dwBufferLength = filled as u32;
             unsafe {
-                if waveOutPrepareHeader(device, &mut *headers[next], size) != 0
-                    || waveOutWrite(device, &mut *headers[next], size) != 0
+                if waveOutPrepareHeader(device, &mut headers[next].0, size) != 0
+                    || waveOutWrite(device, &mut headers[next].0, size) != 0
                 {
                     break;
                 }
@@ -323,7 +328,7 @@ mod audio {
             waveOutReset(device);
             for i in 0..4 {
                 if used[i] {
-                    waveOutUnprepareHeader(device, &mut *headers[i], size);
+                    waveOutUnprepareHeader(device, &mut headers[i].0, size);
                 }
             }
             waveOutClose(device);
