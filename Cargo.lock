@@ -708,23 +708,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "crystalball-videoconverter"
-version = "3.0.0"
-dependencies = [
- "chrono",
- "eframe",
- "egui",
- "egui_kittest",
- "rfd",
- "serde_json",
- "sha2",
- "ureq",
- "uuid",
- "windows-sys 0.59.0",
- "winresource",
-]
-
-[[package]]
 name = "cursor-icon"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1778,6 +1761,23 @@ checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
 dependencies = [
  "adler2",
  "simd-adler32",
+]
+
+[[package]]
+name = "momentreel"
+version = "3.0.0"
+dependencies = [
+ "chrono",
+ "eframe",
+ "egui",
+ "egui_kittest",
+ "rfd",
+ "serde_json",
+ "sha2",
+ "ureq",
+ "uuid",
+ "windows-sys 0.59.0",
+ "winresource",
 ]
 
 [[package]]

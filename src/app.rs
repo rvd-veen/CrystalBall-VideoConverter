@@ -32,7 +32,7 @@ pub fn title() -> String {
 
 pub fn window_icon() -> Option<egui::IconData> {
     // The .ico holds PNG or bitmap images; on Windows the icon embedded in the exe is used too.
-    let data = include_bytes!("../assets/CrystalBall.ico");
+    let data = include_bytes!("../assets/MomentReel.ico");
     eframe::icon_data::from_png_bytes(largest_png(data)?).ok()
 }
 
@@ -64,8 +64,9 @@ impl Folders {
         let env = |name: &str| std::env::var_os(name).map(PathBuf::from);
         let local = env("LOCALAPPDATA").unwrap_or_else(std::env::temp_dir);
         let videos = videos_folder();
+        migrate(&local);
         Folders {
-            temp: local.join("CrystalBallVideoConverter").join("Temp"),
+            temp: local.join("MomentReel").join("Temp"),
             output: videos.clone().unwrap_or_else(std::env::temp_dir).join("MomentReel"),
             old_outputs: videos.iter().flat_map(|v| ["Memory Ball Video Maker", "CrystalBallVideoConverter"].map(|n| v.join(n))).collect(),
             videos,
@@ -86,6 +87,28 @@ impl Folders {
         };
         Some(convert::Tools { ffmpeg: find("ffmpeg")?, ffprobe: find("ffprobe") })
     }
+}
+
+/// Takes the settings over from the app data folder that earlier versions used, and clears what
+/// they left behind there. A file that already exists in the new folder is never replaced.
+pub fn migrate(local: &std::path::Path) {
+    let old = local.join("CrystalBallVideoConverter");
+    if !old.is_dir() {
+        return;
+    }
+    let (from, to) = (old.join("settings.json"), local.join("MomentReel").join("settings.json"));
+    if let Ok(settings) = std::fs::read(&from) {
+        let _ = std::fs::create_dir_all(local.join("MomentReel"));
+        if let Ok(mut file) = std::fs::File::create_new(&to) {
+            if std::io::Write::write_all(&mut file, &settings).is_ok() {
+                let _ = std::fs::remove_file(&from);
+            }
+        }
+    }
+    convert::clean_temp(&old.join("Temp"), Duration::from_secs(48 * 3600));
+    // Both only succeed when nothing is left in them.
+    let _ = std::fs::remove_dir(old.join("Temp"));
+    let _ = std::fs::remove_dir(&old);
 }
 
 #[cfg(windows)]

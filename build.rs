@@ -1,8 +1,8 @@
 fn main() {
-    println!("cargo:rerun-if-changed=assets/CrystalBall.ico");
+    println!("cargo:rerun-if-changed=assets/MomentReel.ico");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let mut res = winresource::WindowsResource::new();
-        res.set_icon("assets/CrystalBall.ico")
+        res.set_icon("assets/MomentReel.ico")
             .set("ProductName", "MomentReel")
             .set("FileDescription", "MomentReel")
             .set("CompanyName", "MomentReel");

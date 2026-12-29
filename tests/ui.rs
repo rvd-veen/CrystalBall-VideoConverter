@@ -1,7 +1,7 @@
 //! Drives the real window logic through its accessibility tree.
-use crystalball_videoconverter::app::{App, Busy, Folders, Shape};
-use crystalball_videoconverter::i18n::{Lang, Msg};
-use crystalball_videoconverter::usb::Target;
+use momentreel::app::{App, Busy, Folders, Shape};
+use momentreel::i18n::{Lang, Msg};
+use momentreel::usb::Target;
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 
@@ -156,7 +156,7 @@ fn photos_have_a_time_and_lines_can_be_dragged() {
 
 #[test]
 fn the_ball_format_is_the_default_and_can_be_restored() {
-    use crystalball_videoconverter::convert::Output;
+    use momentreel::convert::Output;
     let mut h = harness(app(Lang::En).0);
     assert_eq!(h.state().format, Output::BALL);
     h.get_by_label("More settings").click();
@@ -250,7 +250,7 @@ fn several_files_can_be_removed_at_once() {
 
 #[test]
 fn theme_and_text_size_are_kept_for_the_next_start() {
-    use crystalball_videoconverter::app::{load, ThemeChoice};
+    use momentreel::app::{load, ThemeChoice};
     let dir = std::env::temp_dir().join(format!("cbvc-ui-{}", uuid::Uuid::new_v4().simple()));
     let folders = Folders { temp: dir.join("temp"), output: dir.join("out"), old_outputs: Vec::new(), videos: None, install: dir.clone() };
     let mut h = harness(App::new(Lang::En, folders.clone()));

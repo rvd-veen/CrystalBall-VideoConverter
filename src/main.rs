@@ -1,7 +1,7 @@
 // No console window in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use crystalball_videoconverter::{app, i18n::Lang};
+use momentreel::{app, i18n::Lang};
 use eframe::egui;
 use eframe::egui_wgpu::WgpuSetup;
 use eframe::wgpu::Backends;

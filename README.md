@@ -59,8 +59,8 @@ Maak van losse video's en foto's één filmpje, met muziek, een titel en rustige
 
 ### 📦 Installeren
 
-1. Download `MemoryBall-VideoMaker-Setup-X.Y.Z.exe` van de [releasepagina](https://github.com/rvd-veen/MemoryBall-VideoMaker/releases).
-2. Start het bestand (de bestandsnaam gebruikt nog de oude naam) en volg de stappen. FFmpeg zit erbij, je hoeft niets anders te installeren.
+1. Download `MomentReel-Setup-X.Y.Z.exe` van de [releasepagina](https://github.com/rvd-veen/MemoryBall-VideoMaker/releases).
+2. Start het bestand en volg de stappen. Een eerdere versie wordt bijgewerkt en verhuist naar de map `MomentReel`; een vastgezet taakbalkpictogram moet je opnieuw vastzetten. FFmpeg zit erbij, je hoeft niets anders te installeren.
 
 Heb je al een oudere versie? Installeer de nieuwe er gewoon overheen, of kies **Zoek naar updates**. Je video's blijven staan. Een snelkoppeling die je zelf naar versie 1.x hebt gemaakt, moet je opnieuw maken.
 
@@ -92,7 +92,7 @@ Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte
 - **Updates:** alleen als je erom vraagt. Een gedownloade installer wordt alleen gestart als de SHA-256 klopt met die op GitHub.
 - **Eerder gemaakt:** je video's in de bewaarmap terugzien en afspelen.
 - **Programma:** `%ProgramFiles%\MomentReel` (een update blijft in de map waar de app al staat)
-- **Tijdelijke bestanden:** `%LOCALAPPDATA%\CrystalBallVideoConverter\Temp`
+- **Tijdelijke bestanden:** `%LOCALAPPDATA%\MomentReel\Temp`
 - **Je video's:** standaard `MomentReel` in je map Video's (video's uit `Memory Ball Video Maker` en `CrystalBallVideoConverter` van eerdere versies blijven staan en worden nog getoond)
 
 </details>
@@ -146,8 +146,8 @@ Turn loose videos and photos into one movie, with music, a title and gentle tran
 
 ### 📦 Install
 
-1. Download `MemoryBall-VideoMaker-Setup-X.Y.Z.exe` from the [releases page](https://github.com/rvd-veen/MemoryBall-VideoMaker/releases).
-2. Run it (the file name still uses the old name) and follow the steps. FFmpeg is included; nothing else is needed.
+1. Download `MomentReel-Setup-X.Y.Z.exe` from the [releases page](https://github.com/rvd-veen/MemoryBall-VideoMaker/releases).
+2. Run it and follow the steps. An earlier version is updated and moves to the `MomentReel` folder; pin the app to the taskbar again if you had pinned it. FFmpeg is included; nothing else is needed.
 
 Already have an older version? Just install the new one over it, or choose **Check for updates**. Your videos are kept. A shortcut you made yourself to version 1.x has to be created again.
 
@@ -179,7 +179,7 @@ Not every model has been tested and sellers may differ. Try one short video firs
 - **Updates:** only when you ask. A downloaded installer is only started when its SHA-256 matches the one on GitHub.
 - **Made earlier:** see and play the videos in your save folder.
 - **Program:** `%ProgramFiles%\MomentReel` (an update stays in the folder the app is already in)
-- **Temporary files:** `%LOCALAPPDATA%\CrystalBallVideoConverter\Temp`
+- **Temporary files:** `%LOCALAPPDATA%\MomentReel\Temp`
 - **Your videos:** by default `MomentReel` in your Videos folder (videos in `Memory Ball Video Maker` and `CrystalBallVideoConverter` from earlier versions stay there and are still listed)
 
 </details>

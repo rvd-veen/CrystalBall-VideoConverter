@@ -5,9 +5,9 @@ This file is the project handoff for maintainers, coding assistants, and other A
 ## 1. Project at a glance
 
 - Repository: https://github.com/rvd-veen/MemoryBall-VideoMaker
-- Product: Windows desktop utility for preparing videos for the 4GB Crystal Ball device.
-- Implementation (2.x): Rust with an egui/eframe window, in `src/`. A native `CrystalBall-VideoConverter.exe`.
-- Installer: `installer/CrystalBall-VideoConverter.iss` (Inno Setup).
+- Product: Windows desktop utility for making one movie from videos, photos and music, for a TV, phone or 4GB memory ball (Crystal Ball).
+- Implementation (2.x): Rust with an egui/eframe window, in `src/`. A native `MomentReel.exe`.
+- Installer: `installer/MomentReel.iss` (Inno Setup).
 - CI/release workflow: `.github/workflows/windows-release.yml`.
 - Version: `Cargo.toml` is the single source.
 - The 1.x PowerShell version was removed after 2.2.2; it remains in the git history. The installer still removes its files when upgrading.
@@ -49,8 +49,8 @@ Preserve these unless the project owner explicitly asks to change them:
 
 ## 5. Important paths and data locations
 
-- Installed application: `%ProgramFiles%\\MomentReel`; upgrades stay in the folder they are in
-- User temporary files: `%LOCALAPPDATA%\\CrystalBallVideoConverter\\Temp`
+- Installed application: `%ProgramFiles%\\MomentReel`; an upgrade moves here and the installer removes its own files from the old folder
+- User temporary files: `%LOCALAPPDATA%\\MomentReel\\Temp` (settings.json next to it is taken over from the old `CrystalBallVideoConverter` folder)
 - Converted videos default folder: the user's Videos folder, `MomentReel` subfolder (the old `Memory Ball Video Maker` and `CrystalBallVideoConverter` subfolders are still listed and copied from, never moved)
 - USB destination: `VIDEO` directly under the selected drive root.
 
@@ -91,7 +91,7 @@ Not covered by automation, so test by hand: playback on the Crystal Ball device,
 - Use semantic versioning; the tag is `vX.Y.Z`.
 - Keep the `v1.0.6` tag: the workflow builds the old installer from it for the upgrade test.
 - Do not create or push a release tag unless explicitly authorized by the owner.
-- The installer is `MemoryBall-VideoMaker-Setup-X.Y.Z.exe`. The release job also attaches a copy named `CrystalBall-Video-Converter-Setup-X.Y.Z.exe`, because versions up to 2.2.2 only update from that name. Removing the copy needs the owner's decision.
+- The installer is `MomentReel-Setup-X.Y.Z.exe`. The release job also attaches copies named `MemoryBall-VideoMaker-Setup-` (2.2.x) and `CrystalBall-Video-Converter-Setup-` (2.2.2 and older), because installed versions only update from a name they know. Removing a copy needs the owner's decision.
 
 ## 10. AI-agent working protocol
 
@@ -114,4 +114,4 @@ When acting on this repository:
 
 ## Name
 
-The visible name is MomentReel (earlier Memory Ball Video Maker, before that Crystal Ball Video Converter). The exe, AppId, temp folder, installer file names and repository keep the old technical names, as do upgraded installations, so that updating and pinned shortcuts keep working.
+MomentReel (earlier Memory Ball Video Maker, before that Crystal Ball Video Converter). The AppId stays, so that upgrades work. The repository keeps its old name until the owner renames it. The icon source is `assets/icon.svg`; sizes up to 32 px in `assets/MomentReel.ico` leave out the sun and mountains.

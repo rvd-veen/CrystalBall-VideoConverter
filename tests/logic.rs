@@ -1,4 +1,4 @@
-use crystalball_videoconverter::{convert, i18n::*, platform, update, usb};
+use momentreel::{convert, i18n::*, platform, update, usb};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::Mutex;
@@ -11,7 +11,7 @@ fn temp(name: &str) -> PathBuf {
 
 #[test]
 fn recording_date_in_the_file_wins_over_the_file_date() {
-    use crystalball_videoconverter::convert::{recorded, sort_oldest_first};
+    use momentreel::convert::{recorded, sort_oldest_first};
     let movie = |unix: u64| {
         let bx = |kind: &[u8], body: &[u8]| [&(body.len() as u32 + 8).to_be_bytes()[..], kind, body].concat();
         let mvhd = [&[0u8; 4][..], &((unix + 2_082_844_800) as u32).to_be_bytes(), &[0; 4]].concat();
@@ -149,4 +149,21 @@ fn the_new_installer_name_wins_over_the_copy_with_the_old_name() {
         {"name":"CrystalBall-Video-Converter-Setup-9.0.0.exe","size":5,"browser_download_url":"https://x/old.exe"},
         {"name":"MemoryBall-VideoMaker-Setup-9.0.0.exe","size":5,"browser_download_url":"https://x/new.exe"}]}"#).unwrap();
     assert_eq!(r.installer.unwrap().url, "https://x/new.exe");
+}
+
+#[test]
+fn settings_move_from_the_old_app_folder_without_replacing_anything() {
+    let local = std::env::temp_dir().join(format!("mr-migrate-{}", uuid::Uuid::new_v4().simple()));
+    let (old, new) = (local.join("CrystalBallVideoConverter"), local.join("MomentReel"));
+    std::fs::create_dir_all(old.join("Temp")).unwrap();
+    std::fs::write(old.join("settings.json"), "old").unwrap();
+    momentreel::app::migrate(&local);
+    assert_eq!(std::fs::read_to_string(new.join("settings.json")).unwrap(), "old");
+    assert!(!old.exists());
+    std::fs::create_dir_all(&old).unwrap();
+    std::fs::write(old.join("settings.json"), "older").unwrap();
+    momentreel::app::migrate(&local);
+    assert_eq!(std::fs::read_to_string(new.join("settings.json")).unwrap(), "old");
+    assert!(old.join("settings.json").exists());
+    std::fs::remove_dir_all(local).unwrap();
 }

@@ -1,5 +1,5 @@
 //! Real conversions. Needs ffmpeg and ffprobe (on PATH or via FFMPEG_DIR).
-use crystalball_videoconverter::convert::{self, Event, Job, Music, Output, Quality, Tools};
+use momentreel::convert::{self, Event, Job, Music, Output, Quality, Tools};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -137,7 +137,7 @@ fn a_photo_is_turned_upright_and_shown_for_the_chosen_time() {
     // "%" must not be read as a file name pattern.
     let source = dir.join("100%d zomer.jpg");
     photo(&source, 6);
-    assert_eq!(crystalball_videoconverter::photo::exif(&source).taken.as_deref(), Some("2001:02:03 04:05:06"));
+    assert_eq!(momentreel::photo::exif(&source).taken.as_deref(), Some("2001:02:03 04:05:06"));
     let mut job = job(&dir, vec![source], false, false);
     job.seconds = vec![3];
     let events = run(&job, &AtomicBool::new(false));
@@ -271,7 +271,7 @@ fn another_size_and_quality_is_used_for_videos_and_photos() {
 
 #[test]
 fn previews_are_made_for_videos_and_photos_only_when_readable() {
-    use crystalball_videoconverter::thumbs;
+    use momentreel::thumbs;
     let dir = temp();
     let (long, short, still, broken) = (dir.join("long.mp4"), dir.join("short.mp4"), dir.join("still.jpg"), dir.join("broken.mp4"));
     sample(&long, "320x240", 3, false);
@@ -409,10 +409,10 @@ fn the_graphics_card_option_goes_before_the_input() {
 fn a_running_ffmpeg_can_be_suspended_and_resumed() {
     let mut child = Command::new(exe("ffmpeg"))
         .args(["-loglevel", "quiet", "-re", "-f", "lavfi", "-i", "testsrc=duration=1", "-f", "null", "-"]).spawn().unwrap();
-    assert!(crystalball_videoconverter::platform::set_paused(&child, true));
+    assert!(momentreel::platform::set_paused(&child, true));
     std::thread::sleep(Duration::from_millis(1800));
     assert!(child.try_wait().unwrap().is_none(), "a suspended process does not finish");
-    assert!(crystalball_videoconverter::platform::set_paused(&child, false));
+    assert!(momentreel::platform::set_paused(&child, false));
     assert!(child.wait().unwrap().success());
 }
 
@@ -470,7 +470,7 @@ fn a_title_comes_first_and_keeps_the_format() {
         job.title = Some(convert::Title { text: "Zomer: 100% 'leuk' \u{e9}".into(), on_picture });
         job.fade = true;
         let events = run(&job, &AtomicBool::new(false));
-        assert!(!events.iter().any(|e| matches!(e, Event::Log(crystalball_videoconverter::i18n::Msg::TitleFailed(_)))), "{events:?}");
+        assert!(!events.iter().any(|e| matches!(e, Event::Log(momentreel::i18n::Msg::TitleFailed(_)))), "{events:?}");
         let made = &files(&job.destination)[0];
         assert_device_format(made, "");
         assert!((seconds(made) - 5.0).abs() < 0.4, "{}", seconds(made));
@@ -501,7 +501,7 @@ fn long_titles_are_broken_into_short_lines() {
 
 #[test]
 fn the_player_gives_pictures_of_the_chosen_part() {
-    use crystalball_videoconverter::player::{Player, Request};
+    use momentreel::player::{Player, Request};
     let dir = temp();
     let source = dir.join("clip.mp4");
     sample(&source, "640x360", 3, true);

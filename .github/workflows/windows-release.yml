@@ -45,9 +45,9 @@ jobs:
       - name: Collect files and licenses
         shell: pwsh
         run: |
-          Copy-Item target/release/crystalball-videoconverter.exe publish/CrystalBall-VideoConverter.exe
+          Copy-Item target/release/momentreel.exe publish/MomentReel.exe
           Copy-Item third-party/GPL-3.0.txt publish/LICENSES/GPL-3.0.txt
-          Copy-Item LICENSE publish/LICENSES/MemoryBall-VideoMaker-MIT.txt
+          Copy-Item LICENSE publish/LICENSES/MomentReel-MIT.txt
           python scripts/notices.py publish/LICENSES/Rust-components.txt
           if ($LASTEXITCODE -ne 0) { throw "License collection failed." }
           @"
@@ -61,13 +61,13 @@ jobs:
       - name: Compile installer
         shell: pwsh
         run: |
-          iscc "/DMyAppVersion=${{ steps.version.outputs.version }}" installer/CrystalBall-VideoConverter.iss
+          iscc "/DMyAppVersion=${{ steps.version.outputs.version }}" installer/MomentReel.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
       - name: Upload installer artifact
         uses: actions/upload-artifact@v5
         with:
-          name: MemoryBall-VideoMaker-Setup-${{ steps.version.outputs.version }}
-          path: output/MemoryBall-VideoMaker-Setup-${{ steps.version.outputs.version }}.exe
+          name: MomentReel-Setup-${{ steps.version.outputs.version }}
+          path: output/MomentReel-Setup-${{ steps.version.outputs.version }}.exe
       # Built from its tag, so that the upgrade test does not depend on an old release being kept.
       - name: Build the 1.0.6 installer
         shell: pwsh
@@ -83,7 +83,7 @@ jobs:
       - name: End-to-end test (install, upgrade, use, uninstall)
         shell: pwsh
         run: |
-          ./scripts/e2e.ps1 -Installer "$pwd\output\MemoryBall-VideoMaker-Setup-${{ steps.version.outputs.version }}.exe" -OldInstaller "$pwd\old106\output\CrystalBall-Video-Converter-Setup-1.0.6.exe" -FfmpegDir "$pwd\publish\ffmpeg\bin"
+          ./scripts/e2e.ps1 -Installer "$pwd\output\MomentReel-Setup-${{ steps.version.outputs.version }}.exe" -OldInstaller "$pwd\old106\output\CrystalBall-Video-Converter-Setup-1.0.6.exe" -FfmpegDir "$pwd\publish\ffmpeg\bin"
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v5
@@ -101,14 +101,20 @@ jobs:
     steps:
       - uses: actions/download-artifact@v5
         with:
-          pattern: MemoryBall-VideoMaker-Setup-*
+          pattern: MomentReel-Setup-*
           merge-multiple: true
-      # Versions up to 2.2.2 only update from a file with the old name.
-      - name: Copy under the old installer name
-        run: for f in MemoryBall-VideoMaker-Setup-*.exe; do cp "$f" "${f/MemoryBall-VideoMaker/CrystalBall-Video-Converter}"; done
+      # Installed versions only update from a file with the name they know:
+      # 2.2.x looks for MemoryBall-VideoMaker, 2.2.2 and older for CrystalBall-Video-Converter.
+      - name: Copy under the old installer names
+        run: |
+          for f in MomentReel-Setup-*.exe; do
+            cp "$f" "${f/MomentReel/MemoryBall-VideoMaker}"
+            cp "$f" "${f/MomentReel/CrystalBall-Video-Converter}"
+          done
       - uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
+            MomentReel-Setup-*.exe
             MemoryBall-VideoMaker-Setup-*.exe
             CrystalBall-Video-Converter-Setup-*.exe

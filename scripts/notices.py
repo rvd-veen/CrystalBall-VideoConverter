@@ -11,7 +11,7 @@ used = {node["id"] for node in meta["resolve"]["nodes"]}
 with open(sys.argv[1], "w", encoding="utf-8") as out:
     out.write("Third-party Rust components in MomentReel\n")
     for package in sorted(meta["packages"], key=lambda p: p["name"]):
-        if package["id"] not in used or package["name"] == "crystalball-videoconverter":
+        if package["id"] not in used or package["name"] == "momentreel":
             continue
         out.write(f"\n{'=' * 70}\n{package['name']} {package['version']} - {package.get('license')}\n")
         root = pathlib.Path(package["manifest_path"]).parent

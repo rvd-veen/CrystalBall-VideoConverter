@@ -5,10 +5,11 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.For
 
 $shots = New-Item -ItemType Directory -Force screenshots
 $work = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP "e2e Jos$([char]0xE9)")
-$app = Join-Path $env:ProgramFiles 'CrystalBallVideoConverter'
-$exe = Join-Path $app 'CrystalBall-VideoConverter.exe'
+$app = Join-Path $env:ProgramFiles 'MomentReel'
+$oldApp = Join-Path $env:ProgramFiles 'CrystalBallVideoConverter'
+$exe = Join-Path $app 'MomentReel.exe'
 $output = Join-Path ([Environment]::GetFolderPath('MyVideos')) 'MomentReel'
-$temp = Join-Path $env:LOCALAPPDATA 'CrystalBallVideoConverter\Temp'
+$temp = Join-Path $env:LOCALAPPDATA 'MomentReel\Temp'
 
 function Assert($condition, $message) { if (-not $condition) { throw "FAILED: $message" } else { Write-Host "ok   $message" } }
 function Install($setup) {
@@ -65,11 +66,10 @@ function Launch($files, $extra = @()) {
 
 Write-Host '--- upgrade from 1.0.6'
 Install $OldInstaller
-Assert (Test-Path "$app\CrystalBall-VideoConverter.ps1") '1.0.6 is installed'
+Assert (Test-Path "$oldApp\CrystalBall-VideoConverter.ps1") '1.0.6 is installed'
 Install $Installer
 Assert (Test-Path $exe) 'exe is installed'
-Assert (-not (Test-Path "$app\CrystalBall-VideoConverter.ps1")) 'old script is removed'
-Assert (-not (Test-Path "$app\CrystalBall-Launcher.vbs")) 'old launcher is removed'
+Assert (-not (Test-Path $oldApp)) 'old program folder is removed'
 Assert (Test-Path "$app\ffmpeg\bin\ffmpeg.exe") 'ffmpeg is installed'
 Assert (Test-Path "$app\LICENSES\GPL-3.0.txt") 'licenses are installed'
 $entries = @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'Crystal Ball*' -or $_.DisplayName -like 'Memory Ball*' -or $_.DisplayName -like 'MomentReel*' })
