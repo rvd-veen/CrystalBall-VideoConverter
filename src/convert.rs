@@ -626,12 +626,16 @@ impl Gpu {
             if job.card_fails_at == Some(i) {
                 card.insert(card.len() - 1, "-no_such_option".into());
             }
-            if self.on && !photo {
-                card = gpu_decode(&card);
-            }
-            match execute(&tools.ffmpeg, &card, cancel, pause, Some(STALL), None) {
+            // Reading with the card may fail while making works, so videos go the usual way:
+            // first with both on the card, then reading on the processor.
+            let made = if photo {
+                execute(&tools.ffmpeg, &card, cancel, pause, Some(STALL), None).map(drop)
+            } else {
+                self.convert(tools, &card, source, target, cancel, pause, send, expected, Some(STALL))
+            };
+            match made {
                 Err(Failure::Cancelled) => return Err(Failure::Cancelled),
-                Ok(_) if has_content(target) && (photo || complete(expected, length(tools, target))) => return Ok(true),
+                Ok(()) if has_content(target) && (photo || complete(expected, length(tools, target))) => return Ok(true),
                 _ => {
                     let _ = std::fs::remove_file(target);
                 }
@@ -640,7 +644,7 @@ impl Gpu {
         if photo {
             run(&tools.ffmpeg, args, cancel, pause)?;
         } else {
-            self.convert(tools, args, source, target, cancel, pause, send, expected)?;
+            self.convert(tools, args, source, target, cancel, pause, send, expected, None)?;
         }
         if self.encoder.is_some() && has_content(target) {
             self.card_lost(file_name(source), send);
@@ -658,9 +662,10 @@ impl Gpu {
     /// fails, hangs or gives a video that is too short.
     #[allow(clippy::too_many_arguments)]
     fn convert(&mut self, tools: &Tools, args: &[OsString], source: &Path, target: &Path,
-        cancel: &AtomicBool, pause: &AtomicBool, send: &dyn Fn(Event), expected: Option<f64>) -> Result<(), Failure> {
+        cancel: &AtomicBool, pause: &AtomicBool, send: &dyn Fn(Event), expected: Option<f64>, stall: Option<Duration>) -> Result<(), Failure> {
+        let plain = || execute(&tools.ffmpeg, args, cancel, pause, stall, None).map(drop);
         if !self.on {
-            return run(&tools.ffmpeg, args, cancel, pause);
+            return plain();
         }
         let name = file_name(source);
         let problem = match execute(&tools.ffmpeg, &gpu_decode(args), cancel, pause, Some(STALL), None) {
@@ -676,7 +681,7 @@ impl Gpu {
             }
             Ok(_) => Msg::GpuShort,
         };
-        run(&tools.ffmpeg, args, cancel, pause)?;
+        plain()?;
         // Only now it is clear that the card was the problem, not the file.
         send(Event::Log(Msg::GpuFallback { name, reason: Box::new(problem) }));
         self.failed_in_a_row += 1;
