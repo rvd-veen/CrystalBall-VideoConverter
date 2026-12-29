@@ -73,6 +73,7 @@ The app must write user data only to user-writable locations, not into Program F
 - Moves use `MoveFileExW` without the replace flag. Do not use `std::fs::rename`, which overwrites.
 - Videos given as command-line arguments are added to the list.
 - The list, its order, edits, title and music are kept in `list.json` next to `settings.json` and restored at the next start. The format stays the memory ball at every start.
+- Optional, off by default: making the video with the graphics card (`h264_qsv`, `h264_nvenc`, `h264_amf`). Each encoder is tried first and, for small sizes, must give a Baseline profile up to level 3.0. All parts of a combined video come from one encoder; when the card fails, the finished parts are made again with libx264. Not yet tested on real cards or on the memory ball.
 - Only one instance runs (named mutex). A second start hands its files over through the temp folder and brings the first window forward.
 - The taskbar button shows progress (`ITaskbarList3`) and lights up when a question or the end of the work waits in a window that is not in front.
 - FFmpeg is pinned by version and SHA-256 in the workflow; update both together, and the build notice with them.

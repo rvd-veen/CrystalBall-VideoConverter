@@ -333,7 +333,7 @@ impl App {
             "files": files, "own_order": self.manual_order, "photo_seconds": self.photo_seconds,
             "music": self.music.as_ref().map(path), "music_volume": self.music_volume, "video_volume": self.video_volume,
             "title": self.title, "title_on_picture": self.title_on_picture, "fade": self.fade,
-            "fill": self.fill, "combine": self.combine,
+            "fill": self.fill, "combine": self.combine, "card_encode": self.card_encode,
         }).to_string()
     }
 
@@ -368,6 +368,7 @@ impl App {
         self.fade = flag(&value["fade"], false);
         self.fill = flag(&value["fill"], false);
         self.combine = flag(&value["combine"], true);
+        self.card_encode = flag(&value["card_encode"], false);
         self.list_changed();
         if !self.files.is_empty() {
             self.status = Msg::Restored(self.files.len());

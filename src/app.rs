@@ -209,6 +209,10 @@ pub struct App {
     device: bool,
     /// Let the graphics card read the videos.
     pub gpu: bool,
+    /// Let the graphics card make the video too.
+    pub card_encode: bool,
+    /// What makes the video now, when the card was asked for.
+    made_by: Option<Msg>,
     watching: bool,
     clock: Clock,
     cancel: Arc<AtomicBool>,
@@ -319,6 +323,8 @@ impl App {
             clock: Clock::new(),
             device: false,
             gpu: true,
+            card_encode: false,
+            made_by: None,
             watching: false,
             cancel: Arc::new(AtomicBool::new(false)),
             close_after: false,
@@ -582,6 +588,7 @@ impl App {
         self.cancel.store(false, Ordering::SeqCst);
         self.details = !missing.is_empty();
         self.log = missing;
+        self.made_by = None;
         self.progress = (0, job.sources.len() + usize::from(job.combine));
         self.spawn(ctx, move |send, cancel| {
             convert::process(&job, &tools, cancel, &|e| send(Worker::Convert(e)));
@@ -605,6 +612,8 @@ impl App {
             seconds: sources.iter().map(|f| self.seconds(f)).collect(),
             control: Default::default(),
             gpu: self.gpu,
+            encoders: if self.card_encode { convert::CARD_ENCODERS.to_vec() } else { Vec::new() },
+            card_fails_at: None,
             edits: sources.iter().map(|f| self.edits.get(f).copied().unwrap_or_default()).collect(),
             fade: self.fade,
             title: (self.combine && !self.title.trim().is_empty())
@@ -769,6 +778,7 @@ impl App {
                         self.status = m;
                     }
                 }
+                Worker::Convert(convert::Event::Encoder(m)) => self.made_by = Some(m),
                 Worker::Convert(convert::Event::Log(m)) | Worker::Copy(usb::Event::Log(m)) => self.log.push(m),
                 Worker::Convert(convert::Event::Progress(p)) => {
                     self.progress.0 = p;

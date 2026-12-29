@@ -55,6 +55,29 @@ impl Output {
         (1200.0 * pixels.powf(0.75) * factor).round() as u32
     }
 
+    fn small(&self) -> bool {
+        self.width * self.height <= 720 * 576
+    }
+
+    /// The same settings for an encoder of the graphics card.
+    fn card_codec(&self, encoder: &str) -> Vec<OsString> {
+        let rate = format!("{}k", self.bitrate());
+        let mut args = os(&["-c:v", encoder]);
+        if self.small() {
+            // What the Crystal Ball needs; the encoders spell it differently.
+            let (profile, level) = match encoder {
+                "h264_qsv" => ("baseline", "30"),
+                "h264_amf" => ("constrained_baseline", "30"),
+                _ => ("baseline", "3.0"),
+            };
+            args.extend(os(&["-profile:v", profile, "-level", level, "-bf", "0"]));
+        } else {
+            args.extend(os(&["-profile:v", "high"]));
+        }
+        args.extend(os(&["-pix_fmt", "nv12", "-b:v", &rate]));
+        args
+    }
+
     /// Added to the file name when the size is not the Crystal Ball's.
     fn suffix(&self) -> String {
         if (self.width, self.height) == SIZES[0] { String::new() } else { format!("_formaat-{}x{}", self.width, self.height) }
@@ -63,7 +86,7 @@ impl Output {
     /// Encoder settings. Small pictures keep the profile that the Crystal Ball needs.
     fn video_codec(&self) -> Vec<OsString> {
         let mut args = os(&["-c:v", "libx264"]);
-        if self.width * self.height <= 720 * 576 {
+        if self.small() {
             args.extend(os(&["-profile:v", "baseline", "-level", "3.0"]));
         } else {
             args.extend(os(&["-profile:v", "high"]));
@@ -126,6 +149,10 @@ pub struct Job {
     pub control: Control,
     /// Let the graphics card read the videos (Windows only).
     pub gpu: bool,
+    /// Encoders of graphics cards to try for making the video; empty leaves it to the processor.
+    pub encoders: Vec<&'static str>,
+    /// For the tests: the card fails at this source.
+    pub card_fails_at: Option<usize>,
     /// Changes per source; missing means unchanged.
     pub edits: Vec<Edit>,
     /// Fade every part in from black and out to black.
@@ -247,6 +274,8 @@ pub enum Event {
     Ask { name: String, reason: Msg, reply: Sender<Answer> },
     Status(Msg),
     Log(Msg),
+    /// What makes the video now.
+    Encoder(Msg),
     Progress(usize),
     Finished { ok: usize, failed: usize, cancelled: bool },
 }
@@ -521,13 +550,110 @@ pub fn run_with_limit(ffmpeg: &Path, args: &[OsString], limit: Duration) -> Resu
     }
 }
 
+/// The encoders of Intel, NVIDIA and AMD, in the order they are tried.
+pub const CARD_ENCODERS: [&str; 3] = ["h264_qsv", "h264_nvenc", "h264_amf"];
+
+/// The same command with the video made by the graphics card.
+fn with_encoder(args: &[OsString], output: &Output, encoder: &str) -> Vec<OsString> {
+    let mut args = args.to_vec();
+    if let Some(at) = args.iter().position(|a| a == "-c:v") {
+        let old = output.video_codec().len();
+        args.splice(at..at + old, output.card_codec(encoder));
+    }
+    args
+}
+
+/// The first encoder that really makes a small video with the wanted profile. FFmpeg lists
+/// encoders for cards that are not there, so each one is tried.
+fn find_encoder(job: &Job, tools: &Tools, cancel: &AtomicBool) -> Option<&'static str> {
+    let test = job.temp.join(format!("{}.probe.mp4", random_id()));
+    let size = format!("color=c=gray:s={}x{}:r=30:d=0.3", job.output.width, job.output.height);
+    let found = job.encoders.iter().copied().find(|encoder| {
+        let mut args = os(&["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", &size]);
+        args.extend(job.output.card_codec(encoder));
+        args.push(test.clone().into());
+        let made = execute(&tools.ffmpeg, &args, cancel, &job.control.pause, Some(Duration::from_secs(20)), None).is_ok();
+        let good = made && has_content(&test) && (!job.output.small() || fits_the_ball(tools, &test));
+        let _ = std::fs::remove_file(&test);
+        good
+    });
+    found
+}
+
+/// Whether a video has the profile and level that small devices need.
+fn fits_the_ball(tools: &Tools, video: &Path) -> bool {
+    let Some(ffprobe) = &tools.ffprobe else { return false };
+    let mut command = Command::new(ffprobe);
+    command.args(["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=profile,level", "-of", "csv=p=0"]).arg(video);
+    platform::hide_console(&mut command);
+    let Ok(out) = command.output() else { return false };
+    let text = String::from_utf8_lossy(&out.stdout);
+    let mut parts = text.trim().split(',');
+    let profile = parts.next().unwrap_or_default();
+    let level: u32 = parts.next().and_then(|l| l.parse().ok()).unwrap_or(99);
+    profile.contains("Baseline") && level <= 30
+}
+
+/// What the card is called for the user.
+fn card_name(encoder: &str) -> &'static str {
+    match encoder {
+        "h264_qsv" => "Intel Quick Sync",
+        "h264_nvenc" => "NVIDIA NVENC",
+        "h264_amf" => "AMD AMF",
+        _ => "GPU",
+    }
+}
+
 /// Use of the graphics card during one job.
 struct Gpu {
     on: bool,
     failed_in_a_row: u32,
+    /// Makes the video, until it fails once.
+    encoder: Option<&'static str>,
 }
 
 impl Gpu {
+    /// Makes one part, with the encoder of the card while that works. Returns whether the card
+    /// made it. When the processor can do what the card could not, the card is not used again.
+    #[allow(clippy::too_many_arguments)]
+    fn make(&mut self, job: &Job, tools: &Tools, i: usize, args: &[OsString], target: &Path,
+        cancel: &AtomicBool, send: &dyn Fn(Event), expected: Option<f64>) -> Result<bool, Failure> {
+        let source = &job.sources[i];
+        let photo = is_photo(source);
+        let pause = &job.control.pause;
+        if let Some(encoder) = self.encoder {
+            let mut card = with_encoder(args, &job.output, encoder);
+            if job.card_fails_at == Some(i) {
+                card.insert(card.len() - 1, "-no_such_option".into());
+            }
+            if self.on && !photo {
+                card = gpu_decode(&card);
+            }
+            match execute(&tools.ffmpeg, &card, cancel, pause, Some(STALL), None) {
+                Err(Failure::Cancelled) => return Err(Failure::Cancelled),
+                Ok(_) if has_content(target) && (photo || complete(expected, length(tools, target))) => return Ok(true),
+                _ => {
+                    let _ = std::fs::remove_file(target);
+                }
+            }
+        }
+        if photo {
+            run(&tools.ffmpeg, args, cancel, pause)?;
+        } else {
+            self.convert(tools, args, source, target, cancel, pause, send, expected)?;
+        }
+        if self.encoder.is_some() && has_content(target) {
+            self.card_lost(file_name(source), send);
+        }
+        Ok(false)
+    }
+
+    fn card_lost(&mut self, name: String, send: &dyn Fn(Event)) {
+        self.encoder = None;
+        send(Event::Log(Msg::CardEncodeFailed(name)));
+        send(Event::Encoder(Msg::MadeByProcessor));
+    }
+
     /// Reads the video with the graphics card when allowed; the processor takes over when that
     /// fails, hangs or gives a video that is too short.
     #[allow(clippy::too_many_arguments)]
@@ -720,6 +846,17 @@ fn ask(name: String, reason: Msg, cancel: &AtomicBool, send: &dyn Fn(Event)) -> 
     }
 }
 
+/// Makes the parts of the card again with the processor.
+fn remake(job: &Job, tools: &Tools, parts: &mut Vec<(PathBuf, Vec<OsString>)>, cancel: &AtomicBool, send: &dyn Fn(Event)) -> Result<(), Failure> {
+    let n = parts.len();
+    for (i, (_, args)) in parts.drain(..).enumerate() {
+        job.control.hold(cancel);
+        send(Event::Status(Msg::Remaking { i: i + 1, n }));
+        run(&tools.ffmpeg, &args, cancel, &job.control.pause)?;
+    }
+    Ok(())
+}
+
 /// Returns the video, the sources that are in it and how many were not reached.
 fn combine(job: &Job, tools: &Tools, work: &Path, gpu: &mut Gpu, cancel: &AtomicBool, send: &dyn Fn(Event)) -> Result<(PathBuf, Vec<String>, usize), Failure> {
     let fail = |e: std::io::Error| raw(e);
@@ -729,6 +866,9 @@ fn combine(job: &Job, tools: &Tools, work: &Path, gpu: &mut Gpu, cancel: &Atomic
     let mut skip_all = false;
     let mut left = 0;
     let mut first: Option<PathBuf> = None;
+    // Parts made by the card, with how the processor makes them. All parts of one video must
+    // come from the same encoder, so they are made again when the card gives up.
+    let mut by_card: Vec<(PathBuf, Vec<OsString>)> = Vec::new();
     for (i, source) in job.sources.iter().enumerate() {
         job.control.hold(cancel);
         if job.control.finishing() && !used.is_empty() {
@@ -744,16 +884,19 @@ fn combine(job: &Job, tools: &Tools, work: &Path, gpu: &mut Gpu, cancel: &Atomic
             segment_args(source, &segment, job.fill, has_audio(tools, source), &job.output)
         };
         let args = adjust(args, &part, job.fade);
-        let result = if is_photo(source) {
-            run(&tools.ffmpeg, &args, cancel, &job.control.pause)
-        } else {
-            gpu.convert(tools, &args, source, &segment, cancel, &job.control.pause, send, part.length)
-        };
+        let result = gpu.make(job, tools, i, &args, &segment, cancel, send, part.length);
         let problem = match result {
             Err(Failure::Cancelled) => return Err(Failure::Cancelled),
-            Ok(()) if has_content(&segment) => None,
+            Ok(card) if has_content(&segment) => {
+                if card {
+                    by_card.push((segment.clone(), args));
+                } else if gpu.encoder.is_none() {
+                    remake(job, tools, &mut by_card, cancel, send)?;
+                }
+                None
+            }
             Err(Failure::Message(e)) => Some(reason(e)),
-            Ok(()) => Some(Msg::Damaged),
+            Ok(_) => Some(Msg::Damaged),
         };
         if let Some(problem) = problem {
             let name = file_name(source);
@@ -778,7 +921,13 @@ fn combine(job: &Job, tools: &Tools, work: &Path, gpu: &mut Gpu, cancel: &Atomic
         return Err(Failure::Message(Msg::NothingLeft));
     }
     if let Some(title) = job.title.as_ref().filter(|t| !t.text.trim().is_empty()) {
-        match title_segment(job, tools, work, title, first.as_deref(), cancel) {
+        let mut made = title_segment(job, tools, work, title, first.as_deref(), gpu.encoder, cancel);
+        if let (Some(_), Err(Failure::Message(_))) = (gpu.encoder, &made) {
+            gpu.card_lost(title.text.clone(), send);
+            remake(job, tools, &mut by_card, cancel, send)?;
+            made = title_segment(job, tools, work, title, first.as_deref(), None, cancel);
+        }
+        match made {
             Ok(segment) => {
                 let escaped = segment.to_string_lossy().replace('\\', "/").replace('\'', "'\\''");
                 list.insert_str(0, &format!("file '{escaped}'\n"));
@@ -827,8 +976,18 @@ pub fn explain(message: Msg) -> Msg {
 /// Converts all sources. Blocks; run it on a worker thread.
 pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Event)) {
     let (mut ok, mut failed) = (0, 0);
-    let mut gpu = Gpu { on: job.gpu && cfg!(windows), failed_in_a_row: 0 };
+    let mut gpu = Gpu { on: job.gpu && cfg!(windows), failed_in_a_row: 0, encoder: None };
     let _ = std::fs::create_dir_all(&job.temp);
+    if !job.encoders.is_empty() {
+        gpu.encoder = find_encoder(job, tools, cancel);
+        match gpu.encoder {
+            Some(encoder) => send(Event::Encoder(Msg::MadeByCard(card_name(encoder).into()))),
+            None => {
+                send(Event::Log(Msg::NoCardEncoder));
+                send(Event::Encoder(Msg::MadeByProcessor));
+            }
+        }
+    }
     if job.combine {
         let work = job.temp.join(random_id());
         let result = combine(job, tools, &work, &mut gpu, cancel, send);
@@ -875,12 +1034,8 @@ pub fn process(job: &Job, tools: &Tools, cancel: &AtomicBool, send: &dyn Fn(Even
                 single_args(source, &partial, job.fill, &job.output)
             };
             let args = adjust(args, &part, job.fade);
-            let converted = if is_photo(source) {
-                run(&tools.ffmpeg, &args, cancel, &job.control.pause)
-            } else {
-                gpu.convert(tools, &args, source, &partial, cancel, &job.control.pause, send, part.length)
-            };
-            let result = converted.and_then(|()| {
+            let converted = gpu.make(job, tools, i, &args, &partial, cancel, send, part.length);
+            let result = converted.and_then(|_| {
                 if has_content(&partial) { add_music(job, tools, &partial, cancel) } else { Ok(()) }
             });
             match result {
@@ -948,7 +1103,7 @@ pub fn title_lines(text: &str) -> Vec<String> {
 
 /// Makes the opening in the same format as the other parts. FFmpeg runs inside `work`, so
 /// that the filter needs no paths (and no escaping of them).
-fn title_segment(job: &Job, tools: &Tools, work: &Path, title: &Title, first: Option<&Path>, cancel: &AtomicBool) -> Result<PathBuf, Failure> {
+fn title_segment(job: &Job, tools: &Tools, work: &Path, title: &Title, first: Option<&Path>, encoder: Option<&str>, cancel: &AtomicBool) -> Result<PathBuf, Failure> {
     let font = title_font().ok_or_else(|| raw("font"))?;
     std::fs::copy(font, work.join("font.ttf")).map_err(raw)?;
     let (w, h) = (job.output.width, job.output.height);
@@ -987,7 +1142,10 @@ fn title_segment(job: &Job, tools: &Tools, work: &Path, title: &Title, first: Op
     args.extend(os(&["-map", "0:v:0", "-map", "1:a:0"]));
     args.extend(job.output.video_codec());
     args.extend(os(&["-r", "30", "-c:a", "aac", "-b:a", "128k", "-t", &TITLE_SECONDS.to_string(), "title.mp4"]));
-    execute(&tools.ffmpeg, &args, cancel, &job.control.pause, None, Some(work))?;
+    if let Some(encoder) = encoder {
+        args = with_encoder(&args, &job.output, encoder);
+    }
+    execute(&tools.ffmpeg, &args, cancel, &job.control.pause, encoder.map(|_| STALL), Some(work))?;
     let target = work.join("title.mp4");
     if !has_content(&target) {
         return Err(raw("FFmpeg"));
@@ -1014,7 +1172,7 @@ pub fn sample(job: &Job, tools: &Tools, cancel: &AtomicBool) -> Result<PathBuf, 
             let _ = reply.send(Answer::Skip);
         }
     };
-    let mut gpu = Gpu { on: false, failed_in_a_row: 0 };
+    let mut gpu = Gpu { on: false, failed_in_a_row: 0, encoder: None };
     let result = combine(&job, tools, &work, &mut gpu, cancel, &send);
     let _ = std::fs::remove_dir_all(&work);
     match result {

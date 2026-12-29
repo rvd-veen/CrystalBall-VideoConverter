@@ -461,6 +461,9 @@ impl App {
         let (label, hint) = (self.t(Msg::UseGpu), self.t(Msg::GpuHint));
         ui.checkbox(&mut self.gpu, label);
         small(ui, hint);
+        let (label, hint) = (self.t(Msg::CardEncode), self.t(Msg::CardEncodeHint));
+        ui.checkbox(&mut self.card_encode, label);
+        small(ui, hint);
     }
 
     fn music_part(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
@@ -786,6 +789,9 @@ impl App {
             busy: self.clock.busy().as_secs(),
         };
         small(ui, self.t(speed));
+        if let Some(made_by) = self.made_by.clone() {
+            small(ui, self.t(made_by));
+        }
         let running = !self.cancel.load(Ordering::SeqCst);
         if wide(ui, running, self.t(if paused { Msg::Resume } else { Msg::Pause }), false).clicked() {
             self.toggle_pause();

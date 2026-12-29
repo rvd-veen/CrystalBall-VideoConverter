@@ -51,7 +51,7 @@ fn files(dir: &Path) -> Vec<PathBuf> {
 fn job(dir: &Path, sources: Vec<PathBuf>, fill: bool, combine: bool) -> Job {
     let destination = dir.join("out");
     std::fs::create_dir_all(&destination).unwrap();
-    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None, output: Output::BALL, control: Default::default(), gpu: true, edits: Vec::new(), fade: false, title: None, limit: None }
+    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None, output: Output::BALL, control: Default::default(), gpu: true, encoders: Vec::new(), card_fails_at: None, edits: Vec::new(), fade: false, title: None, limit: None }
 }
 
 /// `rate` is empty for combined files: at each joint one frame lasts a few milliseconds longer
@@ -341,7 +341,7 @@ fn a_broken_file_can_be_skipped_or_stops_the_combined_video() {
             music: None,
             output: convert::Output::BALL,
             control: Default::default(),
-            gpu: true, edits: Vec::new(), fade: false, title: None, limit: None,
+            gpu: true, encoders: Vec::new(), card_fails_at: None, edits: Vec::new(), fade: false, title: None, limit: None,
         };
         let mut asked = Vec::new();
         let events = Mutex::new(Vec::new());
@@ -518,4 +518,30 @@ fn the_player_gives_pictures_of_the_chosen_part() {
     }
     assert!(player.ended() && pictures > 5, "{pictures}");
     assert!(player.position() < 2.5);
+}
+
+/// libx264 stands in for the encoder of a graphics card, so that the fallback can be tested.
+#[test]
+fn when_the_card_fails_halfway_all_parts_come_from_the_processor() {
+    let dir = temp();
+    let out = dir.join("out");
+    std::fs::create_dir_all(&out).unwrap();
+    let sources: Vec<_> = ["a.mp4", "b.mp4", "c.mp4"].iter().map(|n| {
+        let path = dir.join(n);
+        sample(&path, "640x360", 2, true);
+        path
+    }).collect();
+    for (fails_at, encoders) in [(None, vec!["libx264"]), (Some(1), vec!["libx264"]), (None, vec!["no_such_encoder"])] {
+        let mut work = job(&dir, sources.clone(), false, true);
+        work.encoders = encoders.clone();
+        work.card_fails_at = fails_at;
+        let events = Mutex::new(Vec::new());
+        convert::process(&work, &tools(), &AtomicBool::new(false), &|e| events.lock().unwrap().push(format!("{e:?}")));
+        let events = events.into_inner().unwrap().join("\n");
+        assert!(events.contains("ok: 1, failed: 0"), "{events}");
+        assert_eq!(events.contains("MadeByCard"), encoders[0] == "libx264", "{events}");
+        assert_eq!(events.contains("CardEncodeFailed(\"b.mp4\")"), fails_at.is_some(), "{events}");
+        assert_eq!(events.contains("Remaking { i: 1, n: 1 }"), fails_at.is_some(), "{events}");
+        assert_eq!(events.contains("NoCardEncoder"), encoders[0] != "libx264", "{events}");
+    }
 }
