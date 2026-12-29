@@ -4,4 +4,4 @@ ffmpeg.zip
 ffmpeg-unpacked/
 *.user
 target/
-screenshots/
+/screenshots/
