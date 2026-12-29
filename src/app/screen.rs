@@ -751,7 +751,15 @@ impl App {
         };
         // The number of files is already above the list.
         if !matches!(status, Msg::Added { .. }) {
+            let skipped = matches!(status, Msg::Skipped(_));
             small(ui, self.t(status));
+            let color = link(ui);
+            if skipped && text_button(ui, self.t(Msg::WhichSkipped), color) {
+                const SHOWN: usize = 12;
+                let names = self.skipped.iter().take(SHOWN).cloned().collect::<Vec<_>>().join("\n");
+                let more = self.skipped.len().saturating_sub(SHOWN);
+                self.info(Msg::SkippedTitle, Msg::SkippedList { names, more });
+            }
         }
     }
 
@@ -921,12 +929,27 @@ impl App {
                 return;
             }
             let dragged = egui::DragAndDrop::payload::<usize>(ui.ctx()).map(|p| *p);
+            // Months above the files, as long as the list is in order of date.
+            let dates: Vec<SystemTime> = wanted.iter().filter_map(|&i| self.dates.get(i).copied().flatten()).collect();
+            let by_date = wanted.len() > 8 && (dates.is_sorted() || dates.is_sorted_by(|a, b| a >= b));
+            let mut month = None;
             for &i in &wanted {
+                if let Some(date) = self.dates.get(i).copied().flatten().filter(|_| by_date) {
+                    let this = self.month(date);
+                    if month.as_ref() != Some(&this) {
+                        ui.add_space(4.0);
+                        ui.label(egui::RichText::new(&this).strong());
+                        month = Some(this);
+                    }
+                }
                 let file = &files[i];
                 let photo = convert::is_photo(file);
                 let mut note = self.dates.get(i).copied().flatten().map(|d| self.date(d)).unwrap_or_default();
                 if photo {
                     note = format!("{} · {note}", self.t(Msg::Seconds(self.seconds(file))));
+                }
+                if self.missing.contains(file) {
+                    note = self.t(Msg::NotFound);
                 }
                 if self.edits.contains_key(file) {
                     note = format!("{} · {note}", self.t(Msg::Changed));
@@ -981,10 +1004,7 @@ impl App {
             small(ui, self.t(if self.manual_order { Msg::DropHintOwn } else { Msg::ClickToEdit }));
             let color = link(ui);
             if idle && text_button(ui, self.t(Msg::Clear), color) {
-                self.files.clear();
-                self.list_changed();
-                self.manual_order = false;
-                self.status = Msg::Cleared;
+                self.dialog = Some(Dialog::ConfirmClear);
             }
         });
     }

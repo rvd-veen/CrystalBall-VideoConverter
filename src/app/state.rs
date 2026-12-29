@@ -29,6 +29,11 @@ pub struct Settings {
     pub side: u32,
 }
 
+/// The list and what was done with it, so that closing the app loses nothing.
+fn list_file(folders: &Folders) -> PathBuf {
+    folders.temp.parent().unwrap_or(&folders.temp).join("list.json")
+}
+
 fn settings_file(folders: &Folders) -> PathBuf {
     folders.temp.parent().unwrap_or(&folders.temp).join("settings.json")
 }
@@ -313,6 +318,92 @@ impl App {
             format!("{:.1} GB", megabytes / 1024.0)
         };
         if self.lang == Lang::Nl { text.replace('.', ",") } else { text }
+    }
+
+    fn list_json(&self) -> String {
+        let path = |p: &PathBuf| p.to_string_lossy().into_owned();
+        let files: Vec<_> = self.files.iter().map(|file| {
+            let edit = self.edits.get(file).copied().unwrap_or_default();
+            serde_json::json!({
+                "path": path(file), "turns": edit.turns, "start": edit.start, "end": edit.end,
+                "seconds": self.own_seconds.get(file),
+            })
+        }).collect();
+        serde_json::json!({
+            "files": files, "own_order": self.manual_order, "photo_seconds": self.photo_seconds,
+            "music": self.music.as_ref().map(path), "music_volume": self.music_volume, "video_volume": self.video_volume,
+            "title": self.title, "title_on_picture": self.title_on_picture, "fade": self.fade,
+            "fill": self.fill, "combine": self.combine,
+        }).to_string()
+    }
+
+    /// Brings back the list of the previous time. What cannot be read is left out.
+    pub(super) fn restore_list(&mut self) {
+        let value: serde_json::Value = std::fs::read(list_file(&self.folders)).ok()
+            .and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let number = |v: &serde_json::Value, or: u32| v.as_u64().map_or(or, |n| n.min(600) as u32);
+        let flag = |v: &serde_json::Value, or: bool| v.as_bool().unwrap_or(or);
+        for item in value["files"].as_array().into_iter().flatten() {
+            let Some(file) = item["path"].as_str().map(PathBuf::from) else { continue };
+            let edit = convert::Edit {
+                turns: (number(&item["turns"], 0) % 4) as u8,
+                start: item["start"].as_f64().unwrap_or(0.0).max(0.0),
+                end: item["end"].as_f64(),
+            };
+            if edit != Default::default() {
+                self.edits.insert(file.clone(), edit);
+            }
+            if item["seconds"].is_u64() {
+                self.own_seconds.insert(file.clone(), number(&item["seconds"], convert::PHOTO_SECONDS));
+            }
+            self.files.push(file);
+        }
+        self.manual_order = flag(&value["own_order"], false);
+        self.photo_seconds = number(&value["photo_seconds"], self.photo_seconds);
+        self.music = value["music"].as_str().map(PathBuf::from).filter(|m| m.is_file());
+        self.music_volume = number(&value["music_volume"], self.music_volume);
+        self.video_volume = number(&value["video_volume"], self.video_volume);
+        self.title = value["title"].as_str().unwrap_or_default().to_string();
+        self.title_on_picture = flag(&value["title_on_picture"], false);
+        self.fade = flag(&value["fade"], false);
+        self.fill = flag(&value["fill"], false);
+        self.combine = flag(&value["combine"], true);
+        self.list_changed();
+        if !self.files.is_empty() {
+            self.status = Msg::Restored(self.files.len());
+        }
+        self.stored = self.list_json();
+    }
+
+    /// Writes the list when it changed.
+    pub fn keep_list(&mut self) {
+        let text = self.list_json();
+        if text == self.stored {
+            return;
+        }
+        let file = list_file(&self.folders);
+        let new = file.with_extension("new");
+        // This is the app's own file; replacing it in one step never leaves half a list.
+        if std::fs::write(&new, &text).and_then(|_| std::fs::rename(&new, &file)).is_ok() {
+            self.stored = text;
+        }
+    }
+
+    pub(super) fn keep_list_now_and_then(&mut self, ctx: &egui::Context) {
+        if self.stored_at.elapsed() >= std::time::Duration::from_secs(1) {
+            self.stored_at = Instant::now();
+            self.keep_list();
+        } else if ctx.input(|i| !i.events.is_empty()) {
+            // Look once more when the user has stopped doing things.
+            ctx.request_repaint_after(std::time::Duration::from_secs(1));
+        }
+    }
+
+    pub(super) fn clear_list(&mut self) {
+        self.files.clear();
+        self.list_changed();
+        self.manual_order = false;
+        self.status = Msg::Cleared;
     }
 
     pub(super) fn remove_checked(&mut self) {

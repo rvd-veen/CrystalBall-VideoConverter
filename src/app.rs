@@ -171,6 +171,7 @@ pub enum Dialog {
     ConfirmUpdate { version: String, url: String, size: u64, sha256: String },
     ConfirmClose,
     ConfirmStop,
+    ConfirmClear,
     AskSkip { name: String, reason: Msg, reply: Sender<convert::Answer> },
 }
 
@@ -237,6 +238,13 @@ pub struct App {
     /// Whether second starts of the app are being watched for.
     listening: bool,
     waiting: Vec<PathBuf>,
+    /// The list as last written to disk.
+    stored: String,
+    stored_at: Instant,
+    /// Files in the list that are not there (any more).
+    missing: HashSet<PathBuf>,
+    /// Names that could not be added the last time.
+    skipped: Vec<String>,
     taskbar: platform::Taskbar,
     /// Whether something waited for the user or work was going on, in the previous frame.
     seen: (bool, bool),
@@ -270,6 +278,10 @@ impl App {
             meter: None,
             listening: false,
             waiting: Vec::new(),
+            stored: String::new(),
+            stored_at: Instant::now(),
+            missing: HashSet::new(),
+            skipped: Vec::new(),
             taskbar: platform::Taskbar::Off,
             seen: (false, false),
             search: String::new(),
@@ -316,6 +328,7 @@ impl App {
             sender,
             receiver,
         };
+        app.restore_list();
         app.refresh_history();
         app
     }
@@ -342,6 +355,7 @@ impl App {
     /// Keeps the dates shown next to the videos in step with the list.
     fn list_changed(&mut self) {
         self.dates = self.files.iter().map(|f| convert::made(f)).collect();
+        self.missing = self.files.iter().filter(|f| !f.is_file()).cloned().collect();
         for file in &self.files {
             if !self.sizes.contains_key(file) {
                 self.sizes.insert(file.clone(), std::fs::metadata(file).map(|m| m.len()).unwrap_or(0));
@@ -439,7 +453,8 @@ impl App {
 
     pub fn add_files(&mut self, paths: impl IntoIterator<Item = PathBuf>) {
         let key = |p: &PathBuf| p.to_string_lossy().to_lowercase();
-        let (mut added, mut skipped) = (0, 0);
+        let mut added = 0;
+        self.skipped.clear();
         for path in paths {
             // A dropped song becomes the background music.
             if path.is_file() && convert::is_music(&path) {
@@ -447,7 +462,8 @@ impl App {
                 continue;
             }
             if !path.is_file() || !(convert::is_video(&path) || convert::is_photo(&path)) {
-                skipped += 1;
+                // Options on the command line are not files.
+                self.skipped.push(convert::file_name(&path));
                 continue;
             }
             let path = std::path::absolute(&path).unwrap_or(path);
@@ -461,6 +477,7 @@ impl App {
             convert::sort_oldest_first(&mut self.files);
         }
         self.list_changed();
+        let skipped = self.skipped.len();
         if added == 0 && skipped == 0 && self.music.is_some() && matches!(self.status, Msg::MusicSet(_)) {
             return;
         }
@@ -900,6 +917,14 @@ impl App {
         format!("{} {} {}", local.day(), months[local.month0() as usize], local.year())
     }
 
+    /// "Januari 2023".
+    fn month(&self, time: SystemTime) -> String {
+        let full = self.date(time);
+        let text = full.split_once(' ').map_or(full.as_str(), |(_, rest)| rest);
+        let mut letters = text.chars();
+        letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
+    }
+
     fn pick_files(&mut self, frame: &eframe::Frame) {
         let mut dialog = rfd::FileDialog::new()
             .set_parent(frame)
@@ -951,6 +976,7 @@ impl App {
             Dialog::ConfirmCopy { folder, files } => (Msg::ConfirmCopyTitle, Msg::ConfirmCopy { n: files.len(), folder: folder.display().to_string(), other: files.iter().filter(|f| convert::other_size(f)).count() }),
             Dialog::ConfirmUpdate { version, .. } => (Msg::UpdateAvailableTitle, Msg::UpdateAvailable { latest: version.clone(), current: VERSION.into() }),
             Dialog::AskSkip { name, reason, .. } => (Msg::AskSkipTitle, Msg::AskSkip { name: name.clone(), reason: Box::new(reason.clone()) }),
+            Dialog::ConfirmClear => (Msg::ConfirmClearTitle, Msg::ConfirmClear(self.files.len())),
             Dialog::ConfirmStop => (Msg::ConfirmStopTitle, Msg::ConfirmStop(self.progress.0)),
             Dialog::ConfirmClose => (Msg::BusyTitle, if self.busy == Busy::Copying { Msg::BusyCopy } else { Msg::BusyConvert }),
         };
@@ -1007,6 +1033,7 @@ impl App {
                 Dialog::ConfirmCopy { folder, files } => self.start_copy(ctx, folder, files),
                 Dialog::ConfirmUpdate { version, url, size, sha256 } => self.start_download(ctx, version, url, size, sha256),
                 Dialog::ConfirmStop => self.stop(),
+                Dialog::ConfirmClear => self.clear_list(),
                 Dialog::ConfirmClose => {
                     self.close_after = true;
                     self.cancel.store(true, Ordering::SeqCst);
@@ -1058,6 +1085,10 @@ impl Clock {
 }
 
 impl eframe::App for App {
+    fn on_exit(&mut self) {
+        self.keep_list();
+    }
+
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         // File dialogs are opened here, where the window is known, so that they stay on top of it.
         match self.pick.take() {
@@ -1069,6 +1100,7 @@ impl eframe::App for App {
         self.handle_window(ctx);
         self.poll(ctx);
         self.tell_taskbar(ctx, frame);
+        self.keep_list_now_and_then(ctx);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {

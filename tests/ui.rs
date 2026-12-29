@@ -354,3 +354,71 @@ fn files_of_a_second_start_arrive_in_the_open_window() {
     assert_eq!(h.state().files, vec![clip]);
     assert!(std::fs::read_dir(dir.join("temp")).unwrap().flatten().all(|f| !f.file_name().to_string_lossy().starts_with("handover-")));
 }
+
+#[test]
+fn the_list_and_what_was_done_with_it_survive_closing() {
+    let (mut a, dir) = app(Lang::Nl);
+    let folders = Folders { temp: dir.join("temp"), output: dir.join("out"), old_outputs: Vec::new(), videos: None, install: dir.clone() };
+    let names = ["a.mp4", "b.mp4"].map(|n| dir.join(n));
+    for n in &names {
+        std::fs::write(n, "x").unwrap();
+    }
+    a.add_files(names.clone());
+    a.sort(momentreel::app::Order::Newest);
+    a.edits.insert(names[0].clone(), momentreel::convert::Edit { turns: 1, start: 2.0, end: Some(5.0) });
+    a.title = "Zomer".into();
+    let order = a.files.clone();
+    a.keep_list();
+    drop(a);
+    std::fs::remove_file(&names[1]).unwrap();
+    let again = App::new(Lang::Nl, folders);
+    assert_eq!(again.files, order);
+    assert_eq!(again.edits[&names[0]].turns, 1);
+    assert_eq!(again.edits[&names[0]].end, Some(5.0));
+    assert_eq!(again.title, "Zomer");
+    let mut h = harness(again);
+    h.run();
+    h.get_by_label("Je vorige lijst staat klaar (2 bestanden).");
+}
+
+#[test]
+fn clearing_asks_first_and_skipped_files_are_named() {
+    let (mut a, dir) = app(Lang::Nl);
+    let names = ["a.mp4", "notitie.txt"].map(|n| dir.join(n));
+    for n in &names {
+        std::fs::write(n, "x").unwrap();
+    }
+    a.add_files(names);
+    let mut h = harness(a);
+    h.run();
+    h.get_by_label("Welke bestanden?").click();
+    h.run();
+    h.get_by_label("notitie.txt");
+    h.get_by_label("OK").click();
+    h.run();
+    h.get_by_label("Lijst leegmaken").click();
+    h.run();
+    h.get_by_label("Nee").click();
+    h.run();
+    assert_eq!(h.state().files.len(), 1);
+    h.get_by_label("Lijst leegmaken").click();
+    h.run();
+    h.get_by_label("Ja").click();
+    h.run();
+    assert!(h.state().files.is_empty());
+}
+
+#[test]
+fn a_long_list_has_months() {
+    let (mut a, dir) = app(Lang::Nl);
+    let names: Vec<_> = (0..9).map(|i| dir.join(format!("{i}.mp4"))).collect();
+    for n in &names {
+        std::fs::write(n, "x").unwrap();
+    }
+    a.add_files(names);
+    let now: chrono::DateTime<chrono::Local> = std::time::SystemTime::now().into();
+    let months = ["Januari", "Februari", "Maart", "April", "Mei", "Juni", "Juli", "Augustus", "September", "Oktober", "November", "December"];
+    let mut h = harness(a);
+    h.run();
+    h.get_by_label(&format!("{} {}", months[chrono::Datelike::month0(&now) as usize], chrono::Datelike::year(&now)));
+}

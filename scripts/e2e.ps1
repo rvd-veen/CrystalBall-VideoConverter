@@ -59,7 +59,9 @@ function Sample($name, $size, $seconds) {
 }
 function Outputs { @(Get-ChildItem -LiteralPath $output -Filter *.mp4 -ErrorAction SilentlyContinue) }
 function TempFiles { @(Get-ChildItem -LiteralPath $temp -Recurse -File -ErrorAction SilentlyContinue) }
-function Launch($files, $extra = @()) {
+function Launch($files, $extra = @(), [switch]$keep) {
+    # Each part of this test starts with an empty list, unless it is about keeping it.
+    if (-not $keep) { Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'MomentReel\list.json') -ErrorAction SilentlyContinue }
     $arguments = @($extra) + @($files | ForEach-Object { "`"$_`"" })
     if ($arguments.Count) { Start-Process $exe -ArgumentList $arguments -PassThru } else { Start-Process $exe -PassThru }
 }
@@ -170,6 +172,11 @@ Assert ($second.WaitForExit(15000)) 'a second start closes again'
 Assert (-not $p.HasExited) 'the first window stays'
 Find $p (Split-Path -Leaf $a) | Out-Null
 Assert (@(Get-Process MomentReel).Count -eq 1) 'one instance'
+$p.CloseMainWindow() | Out-Null
+$p.WaitForExit(10000) | Out-Null
+$p = Launch @() @('--lang', 'en') -keep
+Find $p (Split-Path -Leaf $a) | Out-Null
+Assert $true 'the list is back after closing'
 $p.CloseMainWindow() | Out-Null
 $p.WaitForExit(10000) | Out-Null
 
