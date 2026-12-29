@@ -482,7 +482,12 @@ fn execute(ffmpeg: &Path, args: &[OsString], cancel: &AtomicBool, pause: &Atomic
     match status {
         _ if cancel.load(Ordering::SeqCst) => Err(Failure::Cancelled),
         Some(s) if s.success() => Ok(errors),
-        _ => Err(raw(errors.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("FFmpeg error").trim())),
+        Some(s) => Err(raw(match errors.lines().rev().find(|l| !l.trim().is_empty()) {
+            Some(line) => line.trim().to_string(),
+            // A crash leaves no message; the exit code says what happened.
+            None => format!("FFmpeg error ({s})"),
+        })),
+        None => Err(raw("FFmpeg error")),
     }
 }
 
