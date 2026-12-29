@@ -133,6 +133,13 @@ fn videos_folder() -> Option<PathBuf> {
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Order {
+    Oldest,
+    Newest,
+    Name,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Busy {
     Idle,
     Converting,
@@ -349,8 +356,21 @@ impl App {
     }
 
     pub fn oldest_first(&mut self) {
-        self.manual_order = false;
-        convert::sort_oldest_first(&mut self.files);
+        self.sort(Order::Oldest);
+    }
+
+    /// The order of the list is the order in the video.
+    pub fn sort(&mut self, order: Order) {
+        match order {
+            Order::Oldest => convert::sort_oldest_first(&mut self.files),
+            Order::Newest => {
+                convert::sort_oldest_first(&mut self.files);
+                self.files.reverse();
+            }
+            Order::Name => self.files.sort_by_cached_key(|f| convert::file_name(f).to_lowercase()),
+        }
+        // Oldest first is what happens by itself; anything else must be kept.
+        self.manual_order = order != Order::Oldest;
         self.list_changed();
     }
 

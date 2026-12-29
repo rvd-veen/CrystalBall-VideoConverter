@@ -63,7 +63,7 @@ fn only_video_files_are_added_once_and_can_be_reordered() {
     // Choose the second file, then move it earlier.
     h.get_by_label("b.mov").click();
     h.run();
-    h.get_by_label("Eerder afspelen").click();
+    h.get_by_label("Eerder in de video").click();
     h.run();
     assert_eq!(h.state().files, vec![names[1].clone(), names[0].clone()]);
 }
@@ -149,6 +149,8 @@ fn photos_have_a_time_and_lines_can_be_dragged() {
     h.drop_at(to);
     h.run();
     assert_eq!(h.state().files, vec![order[1].clone(), order[2].clone(), order[0].clone()]);
+    h.get_by_label("Sort").click();
+    h.run();
     h.get_by_label("Oldest first").click();
     h.run();
     assert_eq!(h.state().files, order);
@@ -286,4 +288,32 @@ fn pictures_can_be_dragged_too() {
     h.drop_at(to);
     h.run();
     assert_eq!(h.state().files, vec![order[1].clone(), order[0].clone()]);
+}
+
+#[test]
+fn the_list_can_be_sorted_and_the_order_is_kept() {
+    let (mut a, dir) = app(Lang::Nl);
+    let names = ["b.mp4", "a.mp4", "c.mp4"].map(|n| dir.join(n));
+    for n in &names {
+        std::fs::write(n, "x").unwrap();
+    }
+    a.add_files(names.clone());
+    let mut h = harness(a);
+    h.get_by_label("Sorteren").click();
+    h.run();
+    h.get_by_label("Op naam").click();
+    h.run();
+    assert_eq!(h.state().files, vec![names[1].clone(), names[0].clone(), names[2].clone()]);
+}
+
+#[test]
+fn the_width_of_the_settings_column_is_remembered() {
+    let (a, dir) = app(Lang::Nl);
+    std::fs::write(dir.join("settings.json"), r#"{"side_width":440}"#).unwrap();
+    let folders = Folders { temp: dir.join("temp"), output: dir.join("out"), old_outputs: Vec::new(), videos: None, install: dir.clone() };
+    drop(a);
+    assert_eq!(momentreel::app::load(&folders).0.side, 440);
+    let mut h = harness(App::new(Lang::Nl, folders));
+    h.run();
+    assert_eq!(h.state().settings.side, 440);
 }

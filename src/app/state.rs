@@ -25,6 +25,8 @@ pub struct Settings {
     pub theme: ThemeChoice,
     pub big: bool,
     pub shape: Shape,
+    /// Width of the settings column; 0 until the user drags it.
+    pub side: u32,
 }
 
 fn settings_file(folders: &Folders) -> PathBuf {
@@ -39,6 +41,7 @@ pub fn load(folders: &Folders) -> (Settings, Option<Lang>) {
     let settings = Settings {
         theme: match text("theme").as_str() { "light" => ThemeChoice::Light, "dark" => ThemeChoice::Dark, _ => ThemeChoice::System },
         big: value.get("large_text").and_then(|v| v.as_bool()).unwrap_or(false),
+        side: value.get("side_width").and_then(|v| v.as_u64()).unwrap_or(0).min(4000) as u32,
         shape: match text("files").as_str() { "list" => Shape::List, "pictures" => Shape::Grid, _ => Shape::Auto },
     };
     let lang = match text("language").as_str() { "en" => Some(Lang::En), "nl" => Some(Lang::Nl), _ => None };
@@ -61,6 +64,7 @@ impl App {
             let value = serde_json::json!({
                 "theme": match now.0.theme { ThemeChoice::System => "system", ThemeChoice::Light => "light", ThemeChoice::Dark => "dark" },
                 "large_text": now.0.big,
+                "side_width": now.0.side,
                 "files": match now.0.shape { Shape::Auto => "auto", Shape::List => "list", Shape::Grid => "pictures" },
                 "language": if now.1 == Lang::En { "en" } else { "nl" },
             });

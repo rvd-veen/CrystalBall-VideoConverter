@@ -2,7 +2,9 @@
 
 use super::*;
 
+/// The settings column: as narrow as it gets, and how much room the list always keeps.
 const SIDE: f32 = 320.0;
+const LIST: f32 = 400.0;
 const ACCENT: egui::Color32 = egui::Color32::from_rgb(31, 95, 214);
 
 fn dark(ui: &egui::Ui) -> bool {
@@ -218,17 +220,28 @@ impl App {
         let frame = egui::Frame::NONE.fill(page(ui)).inner_margin(egui::Margin::same(16));
         let side = egui::Frame::NONE.fill(side_fill(ui)).inner_margin(egui::Margin::same(16));
         if ctx.content_rect().width() >= 700.0 {
-            egui::Panel::right("side").exact_size(SIDE).resizable(false).frame(side).show(ui, |ui| {
+            // The line between the list and the settings can be dragged.
+            let widest = (ctx.content_rect().width() - LIST).max(SIDE);
+            let shown = egui::Panel::right("side").resizable(true).default_size((self.settings.side as f32).clamp(SIDE, widest))
+                .size_range(SIDE..=widest).frame(side).show(ui, |ui| {
                 if self.dialog.is_some() {
                     ui.disable();
                 }
-                ui.set_width(SIDE - 32.0);
+                ui.set_width(ui.available_width());
                 self.controls(ui, &ctx);
                 egui::Panel::bottom("actions").frame(egui::Frame::NONE.inner_margin(egui::Margin { top: 8, ..Default::default() })).show(ui, |ui| {
                     self.actions(ui, &ctx);
                 });
                 egui::ScrollArea::vertical().id_salt("choices").auto_shrink(false).show(ui, |ui| self.choices(ui, &ctx));
             });
+            // Kept for the next start, once the mouse button is released.
+            if !ctx.input(|i| i.pointer.any_down()) {
+                let width = shown.response.rect.width().round() as u32;
+                // A window that was made smaller for a moment does not change what was chosen.
+                if width < widest.round() as u32 {
+                    self.settings.side = width;
+                }
+            }
             egui::CentralPanel::default().frame(frame).show(ui, |ui| {
                 if self.dialog.is_some() {
                     ui.disable();
@@ -495,8 +508,13 @@ impl App {
 
     /// The picture of the player with play and pause under it.
     fn player_view(&mut self, ui: &mut egui::Ui) {
-        let width = ui.available_width().min(300.0);
-        let height = 200.0;
+        // As wide as the column, in the shape of the video, but never more than half the window high.
+        let width = ui.available_width();
+        let shape = self.player.as_ref().map_or(1.5, |v| {
+            let (w, h) = v.player.request.size();
+            w as f32 / h as f32
+        });
+        let height = (width / shape).min(ui.ctx().content_rect().height() * 0.5).max(200.0);
         let (area, response) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::click());
         ui.painter().rect_filled(area, 12, egui::Color32::BLACK);
         let Some(view) = &mut self.player else { return };
@@ -819,8 +837,17 @@ impl App {
             } else {
                 self.search.clear();
             }
-            if self.manual_order && self.files.len() > 1 && ui.add_enabled(idle, egui::Button::new(self.t(Msg::OldestFirst))).clicked() {
-                self.oldest_first();
+            if self.files.len() > 1 {
+                ui.add_enabled_ui(idle, |ui| {
+                    ui.menu_button(self.t(Msg::Sort), |ui| {
+                        for (message, order) in [(Msg::OldestFirst, Order::Oldest), (Msg::NewestFirst, Order::Newest), (Msg::ByName, Order::Name)] {
+                            if ui.button(self.t(message)).clicked() {
+                                self.sort(order);
+                                ui.close();
+                            }
+                        }
+                    });
+                });
             }
             if self.selecting {
                 if ui.button(self.t(Msg::SelectAll)).clicked() {

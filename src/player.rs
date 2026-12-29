@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 pub const FPS: f64 = 30.0;
 /// The picture fits in a square of this many pixels.
-pub const BOX: u32 = 360;
+pub const BOX: u32 = 640;
 
 const WAIT: u8 = 0;
 const PLAY: u8 = 1;

@@ -506,12 +506,12 @@ fn the_player_gives_pictures_of_the_chosen_part() {
     let source = dir.join("clip.mp4");
     sample(&source, "640x360", 3, true);
     let request = Request { ffmpeg: exe("ffmpeg"), source, turns: 1, fill: false, shape: (480, 480), from: 1.0, until: Some(1.5), playing: true };
-    assert_eq!(request.size(), (360, 360));
+    assert_eq!(request.size(), (640, 640));
     let mut player = Player::open(request, || {}).unwrap();
     let (started, mut pictures) = (Instant::now(), 0);
     while !player.ended() && started.elapsed() < Duration::from_secs(20) {
         if let Some(frame) = player.frame() {
-            assert_eq!(frame.len(), 360 * 360 * 4);
+            assert_eq!(frame.len(), 640 * 640 * 4);
             pictures += 1;
         }
         std::thread::sleep(Duration::from_millis(10));
