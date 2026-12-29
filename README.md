@@ -28,6 +28,22 @@ Heb je zo'n lichtgevende videobol (*Crystal Ball*, *Memory Sphere*, *videobol*)?
 3. Klik op **Maak video**. Nieuwsgierig? Doe eerst **Bekijk een proefje**.
 4. Sluit je bol aan met USB en klik op **Zet op apparaat**. (Grijs? Dan is er nog geen apparaat met een map `VIDEO` gevonden.)
 
+### 📸 Zo ziet het eruit
+
+**1. Je overzicht.** Links je video's en foto's, rechts hoe de video wordt. Sleep om de volgorde te veranderen. Onderaan maak je eerst een proefje of meteen de video.
+
+<p align="center"><img src="docs/screenshots/nl-overview.png" width="760" alt="Hoofdscherm met vier video's en foto's en rechts de keuzes"></p>
+
+**2. Even bijwerken.** Klik op een bestand. Kijk het terug, draai een kwartslag en kies met twee schuiven welk stuk je houdt. Je eigen bestand blijft zoals het was.
+
+<p align="center"><img src="docs/screenshots/nl-edit.png" width="760" alt="Een video bewerken: speler, draaien, begin en eind kiezen"></p>
+
+**3. Een titel erbij.** Typ bijvoorbeeld *Onze zomer*, op zwart of op het eerste beeld. Ook te zien: het donkere thema.
+
+<p align="center"><img src="docs/screenshots/nl-title.png" width="760" alt="Een titel toevoegen, in het donkere thema"></p>
+
+<sub>De beelden zijn verzonnen voorbeelden. Op jouw pc kan het lettertype iets anders zijn.</sub>
+
 ### ✨ Wat kun je ermee?
 
 | | |
@@ -98,6 +114,22 @@ Got one of those glowing video globes (*Crystal Ball*, *Memory Sphere*, *video o
 2. **Make it nice**: order, music, title, transition.
 3. Click **Make video**. Curious? Try **Watch a sample** first.
 4. Connect your ball with USB and click **Put on device**. (Greyed out? No device with a `VIDEO` folder has been found yet.)
+
+### 📸 What it looks like
+
+**1. Your overview.** Videos and photos on the left, how your video will be made on the right. Drag to change the order. At the bottom, watch a sample first or make the video straight away.
+
+<p align="center"><img src="docs/screenshots/en-overview.png" width="760" alt="Main window with four videos and photos and the choices on the right"></p>
+
+**2. Quick fixes.** Click a file. Watch it, turn it a quarter and use the two sliders to choose which part to keep. Your own file stays as it was.
+
+<p align="center"><img src="docs/screenshots/en-edit.png" width="760" alt="Editing a video: player, turning, choosing start and end"></p>
+
+**3. Add a title.** Type something like *Our summer*, on black or on the first picture. Shown here in the dark theme.
+
+<p align="center"><img src="docs/screenshots/en-title.png" width="760" alt="Adding a title, in the dark theme"></p>
+
+<sub>The pictures are made-up examples. The font may look slightly different on your PC.</sub>
 
 ### ✨ What can it do?
 
