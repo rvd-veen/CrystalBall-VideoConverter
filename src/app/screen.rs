@@ -354,6 +354,11 @@ impl App {
 
     fn main_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         title_text(ui, self.t(Msg::YourVideo));
+        // The sizes most people need; the others are under more settings.
+        let choices = [((480, 480), "Memory ball".to_string()), ((1920, 1080), self.t(Msg::ForTv)), ((1080, 1920), self.t(Msg::ForPhone))];
+        if let Some((w, h)) = setting(ui, self.t(Msg::Purpose), (self.format.width, self.format.height), &choices) {
+            (self.format.width, self.format.height) = (w, h);
+        }
         let choices = [(false, self.t(Msg::Fit)), (true, self.t(Msg::Fill))];
         if let Some(v) = setting(ui, self.t(Msg::Picture), self.fill, &choices) {
             self.fill = v;

@@ -49,9 +49,9 @@ Preserve these unless the project owner explicitly asks to change them:
 
 ## 5. Important paths and data locations
 
-- Installed application: `%ProgramFiles%\\MemoryBallVideoMaker`; upgrades stay in `CrystalBallVideoConverter`
+- Installed application: `%ProgramFiles%\\MomentReel`; upgrades stay in the folder they are in
 - User temporary files: `%LOCALAPPDATA%\\CrystalBallVideoConverter\\Temp`
-- Converted videos default folder: the user's Videos folder, `Memory Ball Video Maker` subfolder (the old `CrystalBallVideoConverter` subfolder is still listed and copied from, never moved)
+- Converted videos default folder: the user's Videos folder, `MomentReel` subfolder (the old `Memory Ball Video Maker` and `CrystalBallVideoConverter` subfolders are still listed and copied from, never moved)
 - USB destination: `VIDEO` directly under the selected drive root.
 
 The app must write user data only to user-writable locations, not into Program Files.
@@ -114,4 +114,4 @@ When acting on this repository:
 
 ## Name
 
-The visible name is Memory Ball Video Maker (formerly Crystal Ball Video Converter). The exe, AppId and temp folder keep the old technical names, as do upgraded installations, so that updating and pinned shortcuts keep working.
+The visible name is MomentReel (earlier Memory Ball Video Maker, before that Crystal Ball Video Converter). The exe, AppId, temp folder, installer file names and repository keep the old technical names, as do upgraded installations, so that updating and pinned shortcuts keep working.

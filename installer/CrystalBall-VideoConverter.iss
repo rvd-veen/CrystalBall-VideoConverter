@@ -1,8 +1,8 @@
-#define MyAppName "Memory Ball Video Maker"
+#define MyAppName "MomentReel"
 #ifndef MyAppVersion
   #define MyAppVersion "2.2.4"
 #endif
-#define MyAppPublisher "Memory Ball Video Maker"
+#define MyAppPublisher "MomentReel"
 #define MyAppExeName "CrystalBall-VideoConverter.exe"
 
 [Setup]
@@ -12,7 +12,7 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 ; Only for new installations; an upgrade stays in the folder it is in.
-DefaultDirName={autopf}\MemoryBallVideoMaker
+DefaultDirName={autopf}\MomentReel
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 OutputDir=..\output
@@ -29,7 +29,7 @@ ChangesAssociations=yes
 RestartApplications=no
 VersionInfoVersion={#MyAppVersion}
 VersionInfoCompany={#MyAppPublisher}
-VersionInfoDescription=Videos, photos and music for memory balls and other screens
+VersionInfoDescription=Videos, photos and music for TVs, phones and memory balls
 VersionInfoProductName={#MyAppName}
 VersionInfoProductVersion={#MyAppVersion}
 SetupIconFile=..\assets\CrystalBall.ico
@@ -44,8 +44,8 @@ dutch.DesktopIconTask=Een snelkoppeling op het bureaublad maken
 english.DesktopIconTask=Create a desktop shortcut
 dutch.ExtraShortcuts=Extra snelkoppelingen:
 english.ExtraShortcuts=Additional shortcuts:
-dutch.LaunchApp=Memory Ball Video Maker starten
-english.LaunchApp=Launch Memory Ball Video Maker
+dutch.LaunchApp=MomentReel starten
+english.LaunchApp=Launch MomentReel
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIconTask}"; GroupDescription: "{cm:ExtraShortcuts}"; Flags: checkedonce
@@ -59,6 +59,8 @@ Type: files; Name: "{app}\LICENSES\CrystalBall-VideoConverter-MIT.txt"
 ; Shortcuts under the earlier name.
 Type: files; Name: "{autoprograms}\Crystal Ball Video Converter.lnk"
 Type: files; Name: "{autodesktop}\Crystal Ball Video Converter.lnk"
+Type: files; Name: "{autoprograms}\Memory Ball Video Maker.lnk"
+Type: files; Name: "{autodesktop}\Memory Ball Video Maker.lnk"
 
 [Files]
 Source: "..\publish\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion

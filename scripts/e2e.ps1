@@ -7,7 +7,7 @@ $shots = New-Item -ItemType Directory -Force screenshots
 $work = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP "e2e Jos$([char]0xE9)")
 $app = Join-Path $env:ProgramFiles 'CrystalBallVideoConverter'
 $exe = Join-Path $app 'CrystalBall-VideoConverter.exe'
-$output = Join-Path ([Environment]::GetFolderPath('MyVideos')) 'Memory Ball Video Maker'
+$output = Join-Path ([Environment]::GetFolderPath('MyVideos')) 'MomentReel'
 $temp = Join-Path $env:LOCALAPPDATA 'CrystalBallVideoConverter\Temp'
 
 function Assert($condition, $message) { if (-not $condition) { throw "FAILED: $message" } else { Write-Host "ok   $message" } }
@@ -72,12 +72,12 @@ Assert (-not (Test-Path "$app\CrystalBall-VideoConverter.ps1")) 'old script is r
 Assert (-not (Test-Path "$app\CrystalBall-Launcher.vbs")) 'old launcher is removed'
 Assert (Test-Path "$app\ffmpeg\bin\ffmpeg.exe") 'ffmpeg is installed'
 Assert (Test-Path "$app\LICENSES\GPL-3.0.txt") 'licenses are installed'
-$entries = @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'Crystal Ball*' -or $_.DisplayName -like 'Memory Ball*' })
+$entries = @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'Crystal Ball*' -or $_.DisplayName -like 'Memory Ball*' -or $_.DisplayName -like 'MomentReel*' })
 Assert ($entries.Count -eq 1) "one entry in installed programs ($($entries.Count))"
-Assert ($entries[0].DisplayName -like 'Memory Ball Video Maker*') 'listed under the new name'
+Assert ($entries[0].DisplayName -like 'MomentReel*') 'listed under the new name'
 Assert (-not (Test-Path "$env:PUBLIC\Desktop\Crystal Ball Video Converter.lnk")) 'old desktop shortcut is removed'
 $shell = New-Object -ComObject WScript.Shell
-foreach ($link in "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Memory Ball Video Maker.lnk", "$env:PUBLIC\Desktop\Memory Ball Video Maker.lnk") {
+foreach ($link in "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\MomentReel.lnk", "$env:PUBLIC\Desktop\MomentReel.lnk") {
     Assert ($shell.CreateShortcut($link).TargetPath -eq $exe) "shortcut points to the exe: $link"
 }
 
@@ -148,7 +148,7 @@ try {
     Assert (@(Get-ChildItem -LiteralPath $device -Filter *.mp4).Count -eq 4) 'four videos on the device'
     Click $p 'Zet op apparaat'
     Click $p 'Ja'
-    Find $p "Alle video's staan al op de kristallen bol. Er is niets gekopieerd." | Out-Null
+    Find $p "Alle video's staan al op je memory ball. Er is niets gekopieerd." | Out-Null
     Click $p 'OK'
 } finally { subst X: /D }
 

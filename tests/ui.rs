@@ -7,7 +7,7 @@ use egui_kittest::Harness;
 
 fn app(lang: Lang) -> (App, std::path::PathBuf) {
     let dir = std::env::temp_dir().join(format!("cbvc-ui-{}", uuid::Uuid::new_v4().simple()));
-    let folders = Folders { temp: dir.join("temp"), output: dir.join("out"), old_output: None, videos: None, install: dir.clone() };
+    let folders = Folders { temp: dir.join("temp"), output: dir.join("out"), old_outputs: Vec::new(), videos: None, install: dir.clone() };
     (App::new(lang, folders), dir)
 }
 
@@ -30,7 +30,7 @@ fn every_control_is_shown_in_both_languages() {
         let mut h = harness(app(lang).0);
         h.get_by_label(&Msg::MoreSettings.text(lang)).click();
         h.run();
-        for msg in [Msg::View, Msg::Help, Msg::YourVideo, Msg::Picture, Msg::Transition, Msg::OpeningTitle, Msg::Music,
+        for msg in [Msg::View, Msg::Help, Msg::YourVideo, Msg::Purpose, Msg::ForTv, Msg::ForPhone, Msg::Picture, Msg::Transition, Msg::OpeningTitle, Msg::Music,
             Msg::AddVideos, Msg::Change, Msg::Fit, Msg::Fill, Msg::Combine, Msg::Start, Msg::Copy, Msg::DropHere, Msg::Ready] {
             h.get_by_label(&msg.text(lang));
         }
@@ -166,7 +166,16 @@ fn the_ball_format_is_the_default_and_can_be_restored() {
     h.state_mut().format.width = 1280;
     h.state_mut().format.height = 720;
     h.run();
-    h.get_by_label("Back to Crystal Ball").click();
+    // Below the fold when more settings are open.
+    h.get_by_label("Back to memory ball").scroll_to_me();
+    h.run();
+    h.get_by_label("Back to memory ball").click();
+    h.run();
+    assert_eq!(h.state().format, Output::BALL);
+    h.get_by_label("TV").click();
+    h.run();
+    assert_eq!((h.state().format.width, h.state().format.height), (1920, 1080));
+    h.get_by_label("Memory ball").click();
     h.run();
     assert_eq!(h.state().format, Output::BALL);
 }
@@ -243,7 +252,7 @@ fn several_files_can_be_removed_at_once() {
 fn theme_and_text_size_are_kept_for_the_next_start() {
     use crystalball_videoconverter::app::{load, ThemeChoice};
     let dir = std::env::temp_dir().join(format!("cbvc-ui-{}", uuid::Uuid::new_v4().simple()));
-    let folders = Folders { temp: dir.join("temp"), output: dir.join("out"), old_output: None, videos: None, install: dir.clone() };
+    let folders = Folders { temp: dir.join("temp"), output: dir.join("out"), old_outputs: Vec::new(), videos: None, install: dir.clone() };
     let mut h = harness(App::new(Lang::En, folders.clone()));
     h.run();
     assert!(!dir.join("settings.json").exists(), "nothing is written without a change");

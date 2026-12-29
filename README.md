@@ -2,16 +2,16 @@
 
 <img src="assets/icon.png" width="96" alt="">
 
-# Memory Ball Video Maker
+# MomentReel
 
-**Stop je mooiste momenten in een bol.** Video's, foto's en muziek in één filmpje.<br>
-**Put your favourite moments in a ball.** Videos, photos and music in one movie.
+**Je mooiste momenten op één rol.** Video's, foto's en muziek in één filmpje, voor tv, telefoon of memory ball.<br>
+**Your favourite moments on one reel.** Videos, photos and music in one movie, for TV, phone or memory ball.
 
 [**⬇️ Download voor Windows / for Windows**](https://github.com/rvd-veen/MemoryBall-VideoMaker/releases/latest)
 
 **[🇳🇱 Nederlands](#nederlands)** · **[🇬🇧 English](#english)**
 
-<sub>Voorheen / formerly: Crystal Ball Video Converter</sub>
+<sub>Voorheen / formerly: Memory Ball Video Maker, Crystal Ball Video Converter</sub>
 
 </div>
 
@@ -19,12 +19,12 @@
 
 ## Nederlands
 
-Heb je zo'n lichtgevende videobol (*Crystal Ball*, *Memory Sphere*, *videobol*)? Die wil zijn filmpjes graag precies op maat. Daar zorgt dit Windows-programma voor. Geen bol? Dan is het gewoon een handige videomaker voor tv, telefoon, fotolijst of presentatie.
+Maak van losse video's en foto's één filmpje, met muziek, een titel en rustige overgangen. Kies waarvoor: **tv**, **telefoon** of een **memory ball** (*Crystal Ball*, *videobol*).
 
 ### 🎬 In vier stappen
 
 1. **Sleep** je video's en foto's in het venster, of klik op **+ Voeg toe**.
-2. **Maak het mooi**: volgorde, muziek, titel, overgang.
+2. **Kies waarvoor** en maak het mooi: volgorde, muziek, titel, overgang.
 3. Klik op **Maak video**. Nieuwsgierig? Doe eerst **Bekijk een proefje**.
 4. Sluit je bol aan met USB en klik op **Zet op apparaat**. (Grijs? Dan is er nog geen apparaat met een map `VIDEO` gevonden.)
 
@@ -60,7 +60,7 @@ Heb je zo'n lichtgevende videobol (*Crystal Ball*, *Memory Sphere*, *videobol*)?
 ### 📦 Installeren
 
 1. Download `MemoryBall-VideoMaker-Setup-X.Y.Z.exe` van de [releasepagina](https://github.com/rvd-veen/MemoryBall-VideoMaker/releases).
-2. Start het bestand en volg de stappen. FFmpeg zit erbij, je hoeft niets anders te installeren.
+2. Start het bestand (de bestandsnaam gebruikt nog de oude naam) en volg de stappen. FFmpeg zit erbij, je hoeft niets anders te installeren.
 
 Heb je al een oudere versie? Installeer de nieuwe er gewoon overheen, of kies **Zoek naar updates**. Je video's blijven staan. Een snelkoppeling die je zelf naar versie 1.x hebt gemaakt, moet je opnieuw maken.
 
@@ -91,9 +91,9 @@ Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte
 - **Videokaart:** helpt op Windows met het lezen van video's. Lukt dat niet, dan doet de processor het (zie **Details**). Uit te zetten onder **Meer instellingen**.
 - **Updates:** alleen als je erom vraagt. Een gedownloade installer wordt alleen gestart als de SHA-256 klopt met die op GitHub.
 - **Eerder gemaakt:** je video's in de bewaarmap terugzien en afspelen.
-- **Programma:** `%ProgramFiles%\MemoryBallVideoMaker` (bij een update van een eerdere versie blijft het `CrystalBallVideoConverter`)
+- **Programma:** `%ProgramFiles%\MomentReel` (een update blijft in de map waar de app al staat)
 - **Tijdelijke bestanden:** `%LOCALAPPDATA%\CrystalBallVideoConverter\Temp`
-- **Je video's:** standaard `Memory Ball Video Maker` in je map Video's (video's uit `CrystalBallVideoConverter` van eerdere versies blijven staan en worden nog getoond)
+- **Je video's:** standaard `MomentReel` in je map Video's (video's uit `Memory Ball Video Maker` en `CrystalBallVideoConverter` van eerdere versies blijven staan en worden nog getoond)
 
 </details>
 
@@ -106,12 +106,12 @@ De aanvraag bij het open-sourceprogramma van SignPath Foundation is niet geaccep
 
 ## English
 
-Got one of those glowing video globes (*Crystal Ball*, *Memory Sphere*, *video orb*)? It likes its movies cut exactly to size, and this Windows app takes care of that. No ball? It is simply a handy video maker for your TV, phone, photo frame or presentation.
+Turn loose videos and photos into one movie, with music, a title and gentle transitions. Pick what it is for: **TV**, **phone** or a **memory ball** (*Crystal Ball*, *video orb*).
 
 ### 🎬 Four steps
 
 1. **Drag** your videos and photos into the window, or click **+ Add**.
-2. **Make it nice**: order, music, title, transition.
+2. **Pick what it is for** and make it nice: order, music, title, transition.
 3. Click **Make video**. Curious? Try **Watch a sample** first.
 4. Connect your ball with USB and click **Put on device**. (Greyed out? No device with a `VIDEO` folder has been found yet.)
 
@@ -147,7 +147,7 @@ Got one of those glowing video globes (*Crystal Ball*, *Memory Sphere*, *video o
 ### 📦 Install
 
 1. Download `MemoryBall-VideoMaker-Setup-X.Y.Z.exe` from the [releases page](https://github.com/rvd-veen/MemoryBall-VideoMaker/releases).
-2. Run it and follow the steps. FFmpeg is included; nothing else is needed.
+2. Run it (the file name still uses the old name) and follow the steps. FFmpeg is included; nothing else is needed.
 
 Already have an older version? Just install the new one over it, or choose **Check for updates**. Your videos are kept. A shortcut you made yourself to version 1.x has to be created again.
 
@@ -178,9 +178,9 @@ Not every model has been tested and sellers may differ. Try one short video firs
 - **Graphics card:** helps reading videos on Windows. If that fails, the processor does it (see **Details**). It can be switched off under **More settings**.
 - **Updates:** only when you ask. A downloaded installer is only started when its SHA-256 matches the one on GitHub.
 - **Made earlier:** see and play the videos in your save folder.
-- **Program:** `%ProgramFiles%\MemoryBallVideoMaker` (an update of an earlier version stays in `CrystalBallVideoConverter`)
+- **Program:** `%ProgramFiles%\MomentReel` (an update stays in the folder the app is already in)
 - **Temporary files:** `%LOCALAPPDATA%\CrystalBallVideoConverter\Temp`
-- **Your videos:** by default `Memory Ball Video Maker` in your Videos folder (videos in `CrystalBallVideoConverter` from earlier versions stay there and are still listed)
+- **Your videos:** by default `MomentReel` in your Videos folder (videos in `Memory Ball Video Maker` and `CrystalBallVideoConverter` from earlier versions stay there and are still listed)
 
 </details>
 

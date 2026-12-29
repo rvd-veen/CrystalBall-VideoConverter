@@ -7,9 +7,9 @@ use std::time::Duration;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 pub const LATEST_URL: &str = "https://api.github.com/repos/rvd-veen/MemoryBall-VideoMaker/releases/latest";
-const AGENT: &str = "MemoryBallVideoMaker";
+const AGENT: &str = "MomentReel";
 /// Installer file names, preferred first. Releases carry the old one for versions up to 2.2.2.
-const INSTALLERS: [&str; 2] = ["MemoryBall-VideoMaker-Setup-", "CrystalBall-Video-Converter-Setup-"];
+const INSTALLERS: [&str; 3] = ["MomentReel-Setup-", "MemoryBall-VideoMaker-Setup-", "CrystalBall-Video-Converter-Setup-"];
 
 #[derive(Clone, Debug)]
 pub struct Release {

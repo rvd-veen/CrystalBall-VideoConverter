@@ -3,7 +3,7 @@ name = "crystalball-videoconverter"
 version = "3.0.0"
 edition = "2021"
 license = "MIT"
-description = "Videos, photos and music in one movie, for memory balls (Crystal Ball) and other screens"
+description = "Videos, photos and music in one movie, for memory balls, TVs and phones"
 repository = "https://github.com/rvd-veen/MemoryBall-VideoMaker"
 
 [dependencies]

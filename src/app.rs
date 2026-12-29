@@ -27,7 +27,7 @@ enum Pick {
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub fn title() -> String {
-    format!("Memory Ball Video Maker v{VERSION}")
+    format!("MomentReel v{VERSION}")
 }
 
 pub fn window_icon() -> Option<egui::IconData> {
@@ -53,8 +53,8 @@ fn largest_png(ico: &[u8]) -> Option<&[u8]> {
 pub struct Folders {
     pub temp: PathBuf,
     pub output: PathBuf,
-    /// Default save folder of earlier versions. Its videos stay there and are still listed.
-    pub old_output: Option<PathBuf>,
+    /// Default save folders of earlier versions. Their videos stay there and are still listed.
+    pub old_outputs: Vec<PathBuf>,
     pub videos: Option<PathBuf>,
     pub install: PathBuf,
 }
@@ -66,8 +66,8 @@ impl Folders {
         let videos = videos_folder();
         Folders {
             temp: local.join("CrystalBallVideoConverter").join("Temp"),
-            output: videos.clone().unwrap_or_else(std::env::temp_dir).join("Memory Ball Video Maker"),
-            old_output: videos.as_ref().map(|v| v.join("CrystalBallVideoConverter")),
+            output: videos.clone().unwrap_or_else(std::env::temp_dir).join("MomentReel"),
+            old_outputs: videos.iter().flat_map(|v| ["Memory Ball Video Maker", "CrystalBallVideoConverter"].map(|n| v.join(n))).collect(),
             videos,
             install: std::env::current_exe().ok().and_then(|p| p.parent().map(Into::into)).unwrap_or_default(),
         }
@@ -277,8 +277,8 @@ impl App {
     fn saved_videos(&self) -> Vec<PathBuf> {
         let folder = std::path::Path::new(self.output.trim());
         let mut files = usb::mp4_files(folder);
-        if let Some(old) = self.folders.old_output.as_ref().filter(|_| folder == self.folders.output) {
-            files.extend(usb::mp4_files(old));
+        if folder == self.folders.output {
+            files.extend(self.folders.old_outputs.iter().flat_map(|old| usb::mp4_files(old)));
         }
         files
     }
@@ -609,7 +609,7 @@ impl App {
     fn start_download(&mut self, ctx: &egui::Context, version: String, url: String, size: u64, sha256: String) {
         self.busy = Busy::Updating;
         self.status = Msg::Downloading;
-        let path = self.folders.temp.join(format!("MemoryBall-Setup-{version}.exe"));
+        let path = self.folders.temp.join(format!("MomentReel-Setup-{version}.exe"));
         self.spawn(ctx, move |send, _| {
             let result = match update::download(&url, size, &sha256, &path) {
                 Ok(None) => Ok(path),

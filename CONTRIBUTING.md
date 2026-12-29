@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for considering contributing to Memory Ball Video Maker.
+Thank you for considering contributing to MomentReel.
 
 ## Changes
 

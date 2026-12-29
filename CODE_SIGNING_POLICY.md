@@ -1,6 +1,6 @@
 # Code signing policy
 
-Memory Ball Video Maker distributes Windows installer packages built from
+MomentReel distributes Windows installer packages built from
 this public GitHub repository.
 
 ## Current status

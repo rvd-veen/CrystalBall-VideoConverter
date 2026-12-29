@@ -41,7 +41,7 @@ pub enum Msg {
     NoSpaceTitle, NoSpace { need: u64, free: u64 },
     ConfirmCopyTitle, ConfirmCopy { n: usize, folder: String, other: usize },
     Subtitle, Format, Adjust, SizeLabel, QualityLabel, SizeName(u32, u32), QualityNormal, QualityHigh, QualityBest,
-    FormatBall, FormatOther, BackToBall,
+    FormatBall, FormatOther, BackToBall, Purpose, ForTv, ForPhone,
     PlayFile(String), EnlargeFile(String), Pause, Resume, FinishAndKeep, Finishing, Paused, ConfirmStopTitle, ConfirmStop(usize),
     PartOnly { used: usize, left: usize, last: String }, Took(u64), WithDuration(Box<Msg>, u64),
     Speed { done: usize, total: usize, per_minute: String, left: Option<u64>, busy: u64 }, CannotRead(String), NothingLeft, AskSkipTitle, AskSkip { name: String, reason: Box<Msg> }, Skip, SkipAll,
@@ -78,7 +78,7 @@ impl Msg {
             };
         }
         match self {
-            Title => t!("Memory Ball Video Maker", "Memory Ball Video Maker"),
+            Title => t!("MomentReel", "MomentReel"),
             DropHint => t!("Sleep video's en foto's hierheen, of kies ze met de knop.", "Drag videos and photos here, or pick them with the button."),
             AddVideos => t!("+ Voeg toe", "+ Add"),
             Clear => t!("Lijst leegmaken", "Clear list"),
@@ -246,7 +246,7 @@ impl Msg {
             NoDevice => t!("Sluit de bol aan met de USB-kabel en probeer het nog eens.\\n\\nOp de bol moet een map VIDEO staan, direct op de schijf.", "Connect the ball with the USB cable and try again.\\n\\nThe ball needs a folder called VIDEO, directly on the drive."),
             DeviceFoundTitle => t!("Apparaat gevonden", "Device found"),
             DeviceFound { label, folder } => t!("Ik heb dit apparaat gevonden:\n\n{label}\n\nKopiëren naar {folder}?", "This device was found:\n\n{label}\n\nCopy to {folder}?"),
-            PickTitle => t!("Kies de kristallen bol", "Select your Crystal Ball"),
+            PickTitle => t!("Kies je memory ball", "Select your memory ball"),
             Pick => t!("Er zijn meerdere stations met een map VIDEO gevonden. Kies het juiste apparaat:", "Multiple drives with a VIDEO folder were found. Select the correct device:"),
             Continue => t!("Doorgaan", "Continue"),
             Cancel => t!("Annuleren", "Cancel"),
@@ -254,24 +254,24 @@ impl Msg {
             No => t!("Nee", "No"),
             Close => t!("OK", "OK"),
             AllPresentTitle => t!("Alles is al aanwezig", "Everything is already there"),
-            AllPresent => t!("Alle video's staan al op de kristallen bol. Er is niets gekopieerd.", "All videos are already on the Crystal Ball. Nothing was copied."),
+            AllPresent => t!("Alle video's staan al op je memory ball. Er is niets gekopieerd.", "All videos are already on your memory ball. Nothing was copied."),
             UnavailableTitle => t!("Apparaat niet beschikbaar", "Device unavailable"),
             Unavailable => t!("De VIDEO-map is niet meer bereikbaar. Controleer de USB-verbinding en probeer opnieuw.", "The VIDEO folder is no longer accessible. Check the USB connection and try again."),
             NoSpaceTitle => t!("Onvoldoende opslagruimte", "Not enough storage space"),
             NoSpace { need, free } => {
                 let (need, free) = (mb(*need), mb(*free));
-                t!("Waarschijnlijk onvoldoende vrije ruimte op de kristallen bol.\nNodig: {need} MB\nVrij: {free} MB\n\nMaak ruimte vrij of kies minder video's.", "Probably not enough free space on the Crystal Ball.\nRequired: {need} MB\nAvailable: {free} MB\n\nFree up space or select fewer videos.")
+                t!("Waarschijnlijk onvoldoende vrije ruimte op je memory ball.\nNodig: {need} MB\nVrij: {free} MB\n\nMaak ruimte vrij of kies minder video's.", "Probably not enough free space on your memory ball.\nRequired: {need} MB\nAvailable: {free} MB\n\nFree up space or select fewer videos.")
             }
             ConfirmCopyTitle => t!("Kopiëren bevestigen", "Confirm copy"),
             ConfirmCopy { n, folder, other } => {
                 let warning = match (*other, lang) {
                     (0, _) => String::new(),
-                    (k, Lang::Nl) => format!("Let op: {k} daarvan heeft een ander formaat dan de Crystal Ball en speelt misschien niet.\n\n"),
-                    (k, Lang::En) => format!("Note: {k} of these is not in the Crystal Ball format and may not play.\n\n"),
+                    (k, Lang::Nl) => format!("Let op: {k} daarvan heeft een ander formaat dan die van een memory ball en speelt misschien niet.\n\n"),
+                    (k, Lang::En) => format!("Note: {k} of these is not in the memory ball format and may not play.\n\n"),
                 };
                 t!("{n} nieuwe video('s) worden gekopieerd naar:\n{folder}\n\n{warning}Bestaande bestanden blijven staan. Doorgaan?", "{n} new video(s) will be copied to:\n{folder}\n\n{warning}Existing files will be kept. Continue?")
             }
-            Subtitle => t!("Video's, foto's en muziek in één filmpje, voor je memory ball of elk ander scherm.", "Videos, photos and music in one movie, for your memory ball or any other screen."),
+            Subtitle => t!("Video's, foto's en muziek in één filmpje, voor tv, telefoon of memory ball.", "Videos, photos and music in one movie, for TV, phone or memory ball."),
             Format => t!("Formaat en kwaliteit:", "Format and quality:"),
             Adjust => t!("Aanpassen", "Adjust"),
             SizeLabel => t!("Formaat", "Size"),
@@ -285,15 +285,18 @@ impl Msg {
                 (1080, 1920) => t!("Staand (1080 × 1920)", "Portrait (1080 × 1920)"),
                 _ => format!("{w} × {h}"),
             },
+            Purpose => t!("Waarvoor?", "What is it for?"),
+            ForTv => t!("Tv", "TV"),
+            ForPhone => t!("Telefoon", "Phone"),
             QualityNormal => t!("Normaal", "Normal"),
             QualityHigh => t!("Hoog (groter bestand)", "High (larger file)"),
             QualityBest => t!("Hoogste (grootste bestand)", "Highest (largest file)"),
-            FormatBall => t!("Goed voor de Crystal Ball", "Right for the Crystal Ball"),
-            FormatOther => t!("Aangepast: dit speelt misschien niet op je Crystal Ball.", "Changed: this may not play on your Crystal Ball."),
-            BackToBall => t!("Terug naar Crystal Ball", "Back to Crystal Ball"),
+            FormatBall => t!("Goed voor je memory ball", "Right for your memory ball"),
+            FormatOther => t!("Aangepast: dit speelt misschien niet op een memory ball.", "Changed: this may not play on a memory ball."),
+            BackToBall => t!("Terug naar memory ball", "Back to memory ball"),
             CopyingTo(f) => t!("Kopiëren naar {f}", "Copying to {f}"),
             Copying { i, n, name } => t!("Kopiëren {i} van {n}: {name}", "Copying {i} of {n}: {name}"),
-            Disconnected => t!("De VIDEO-map is niet meer bereikbaar. Is de kristallen bol losgekoppeld?", "The VIDEO folder is no longer accessible. Has the Crystal Ball been disconnected?"),
+            Disconnected => t!("De VIDEO-map is niet meer bereikbaar. Is je memory ball losgekoppeld?", "The VIDEO folder is no longer accessible. Has your memory ball been disconnected?"),
             AlreadyExists => t!("Er bestaat inmiddels al een bestand met deze naam. Het bestaande bestand is niet overschreven.", "A file with this name already exists. The existing file was not overwritten."),
             Copied(name) => t!("Gekopieerd en gecontroleerd: {name}", "Copied and verified: {name}"),
             SizeMismatch => t!("Bestandsgrootte wijkt af na kopiëren; het onvolledige bestand wordt verwijderd.", "File size differs after copying; the incomplete file will be deleted."),

@@ -24,11 +24,11 @@ static STARTED: AtomicBool = AtomicBool::new(false);
 
 /// The application has no console, so a failed start has to be shown in a window.
 fn report_start_failure(detail: &str) {
-    let log = std::env::temp_dir().join("MemoryBallVideoMaker-error.txt");
+    let log = std::env::temp_dir().join("MomentReel-error.txt");
     let _ = std::fs::write(&log, detail);
     rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
-        .set_title("Memory Ball Video Maker")
+        .set_title("MomentReel")
         .set_description(format!(
             "De app kon niet starten.\nThe application could not start.\n\n{detail}\n\n{}",
             log.display()
@@ -40,7 +40,7 @@ fn main() -> eframe::Result {
     std::panic::set_hook(Box::new(|info| {
         if STARTED.load(Ordering::SeqCst) {
             // Panics in worker threads are caught and shown in the window; keep the details.
-            let _ = std::fs::write(std::env::temp_dir().join("MemoryBallVideoMaker-error.txt"), info.to_string());
+            let _ = std::fs::write(std::env::temp_dir().join("MomentReel-error.txt"), info.to_string());
         } else {
             report_start_failure(&info.to_string());
         }
@@ -62,7 +62,7 @@ fn main() -> eframe::Result {
     }
     let options = eframe::NativeOptions { viewport, centered: true, wgpu_options: graphics(), ..Default::default() };
     let result = eframe::run_native(
-        "Memory Ball Video Maker",
+        "MomentReel",
         options,
         Box::new(move |cc| {
             STARTED.store(true, Ordering::SeqCst);
