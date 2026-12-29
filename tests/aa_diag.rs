@@ -67,6 +67,23 @@ fn assert_device_format(path: &Path, rate: &str) {
 #[test]
 fn title_diagnosis() {
     let mut report = String::new();
+    let dir = temp();
+    let font = ["C:\\Windows\\Fonts\\segoeui.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
+        .iter().find(|p| Path::new(p).is_file()).unwrap();
+    std::fs::copy(font, dir.join("font.ttf")).unwrap();
+    sample(&dir.join("clip.mp4"), "480x480", 2, false);
+    let text = "drawtext=fontfile=font.ttf:text=Zomer:fontcolor=white:fontsize=34:x=(w-text_w)/2:y=200";
+    let ffmpeg = |args: &[&str]| Command::new(exe("ffmpeg")).current_dir(&dir).args(["-loglevel", "error", "-y"]).args(args).output().unwrap().status;
+    report += &format!("\nDIAG cpu {:?}", std::env::var("PROCESSOR_IDENTIFIER"));
+    report += &format!("\nDIAG extract frame: {}", ffmpeg(&["-ss", "0.5", "-i", "clip.mp4", "-frames:v", "1", "background.png"]));
+    for (name, filter) in [
+        ("colorlevels only", "colorlevels=romax=0.55:gomax=0.55:bomax=0.55".to_string()),
+        ("text only", format!("{text},format=yuv420p")),
+        ("drawbox and text", format!("format=yuv420p,drawbox=color=black@0.45:t=fill,{text}")),
+    ] {
+        let status = ffmpeg(&["-loop", "1", "-framerate", "30", "-i", "background.png", "-vf", &filter, "-t", "3", "-pix_fmt", "yuv420p", "-c:v", "libx264", "out.mp4"]);
+        report += &format!("\nDIAG {name}: {status}");
+    }
     for (name, on_picture, fade) in [("black fade", false, true), ("picture fade", true, true), ("black plain", false, false)] {
         let (mut bad, mut first) = (0, None);
         for _ in 0..15 {

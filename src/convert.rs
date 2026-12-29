@@ -963,7 +963,9 @@ fn title_segment(job: &Job, tools: &Tools, work: &Path, title: &Title, first: Op
         args.push(segment.into());
         args.extend(os(&["-frames:v", "1", "background.png"]));
         execute(&tools.ffmpeg, &args, cancel, &job.control.pause, None, Some(work))?;
-        filters.push("colorlevels=romax=0.55:gomax=0.55:bomax=0.55".to_string());
+        // Darkened so that the text stays readable. Not with colorlevels: FFmpeg 9.1 crashes
+        // in it on some processors under Windows.
+        filters.push("format=yuv420p,drawbox=color=black@0.45:t=fill".to_string());
     }
     for (i, line) in lines.iter().enumerate() {
         std::fs::write(work.join(format!("line{i}.txt")), line).map_err(raw)?;
