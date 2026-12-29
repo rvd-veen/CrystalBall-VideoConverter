@@ -238,7 +238,8 @@ impl App {
             if !ctx.input(|i| i.pointer.any_down()) {
                 let width = shown.response.rect.width().round() as u32;
                 // A window that was made smaller for a moment does not change what was chosen.
-                if width < widest.round() as u32 {
+                let chosen = (self.settings.side as f32).max(SIDE).round() as u32;
+                if width != chosen && width < widest.round() as u32 {
                     self.settings.side = width;
                 }
             }
