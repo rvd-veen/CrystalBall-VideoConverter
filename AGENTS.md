@@ -78,6 +78,7 @@ The app must write user data only to user-writable locations, not into Program F
 - On by default (owner, 3.3.0): making the video with the graphics card (`h264_qsv`, `h264_nvenc`, `h264_amf`). Each encoder is tried first and, for small sizes, must give a Baseline profile up to level 3.0. All parts of a combined video come from one encoder; when the card fails, the finished parts are made again with libx264. The owner reports it works on his PC.
 - Styles: `convert::Style` is one colour matrix each, so preview and FFmpeg give the same colours. Keep it that way.
 - Transitions: with `Job::blend` set, parts get a full picture every 0.5 s, are cut there without re-encoding, and only the half-second dissolve is encoded again.
+- Sound: `Job::level` brings each video (not photos, muted or near-silent ones) to -16 LUFS with a fixed gain of at most 15 dB, measured before encoding. `Music::duck` lets the video sound between 200 and 3500 Hz push the music down (sidechaincompress); it does not recognise speech as such.
 - Only one instance runs (named mutex). A second start hands its files over through the temp folder and brings the first window forward.
 - The taskbar button shows progress (`ITaskbarList3`) and lights up when a question or the end of the work waits in a window that is not in front.
 - FFmpeg is pinned by version and SHA-256 in the workflow; update both together, and the build notice with them.

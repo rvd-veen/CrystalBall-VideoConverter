@@ -24,6 +24,7 @@ Maak van losse video's en foto's één filmpje, met muziek, een titel en vloeien
 ### ✨ Nieuw in 3.3
 
 - **Vloeiende overgangen, zoals een regisseur.** Beelden lopen in elkaar over; zit er meer dan zes uur tussen, dan gaat het eerst even naar zwart. Kies anders "Via zwart" of "Geen".
+- **Geluid in balans.** Alle video's klinken ongeveer even hard, en de muziek gaat zachter als je in de video stemmen of andere geluiden hoort. Allebei uit te zetten.
 - **Stijl kiezen** voor de hele video: Origineel, Levendig, Warm, Koel, Zwart-wit of Nostalgie, met een voorbeeld van je eigen foto.
 - **Eigen foto achter de titel**, naast zwart en het eerste beeld.
 - **De videokaart maakt standaard de video** (Windows). Hapert je video, zet dit dan uit onder **Meer instellingen**.
@@ -148,6 +149,7 @@ Turn loose videos and photos into one movie, with music, a title and smooth tran
 ### ✨ New in 3.3
 
 - **Smooth transitions, like a director.** Pictures flow into each other; more than six hours apart, it goes to black first. Or choose "Through black" or "None".
+- **Balanced sound.** All videos sound about equally loud, and the music goes down when voices or other sounds are heard in the video. Both can be turned off.
 - **Pick a style** for the whole video: Original, Vivid, Warm, Cool, Mono or Nostalgia, previewed on your own picture.
 - **Your own photo behind the title**, besides black and the first picture.
 - **The graphics card makes the video by default** (Windows). If your video stutters, turn it off under **More settings**.

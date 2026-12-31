@@ -258,6 +258,10 @@ pub struct App {
     styled: HashMap<(PathBuf, convert::Style), egui::TextureHandle>,
     /// Dissolve between pictures like a film director does; goes before `fade`.
     pub director: bool,
+    /// Every video as loud as the others.
+    pub level: bool,
+    /// The music makes room for talking.
+    pub duck: bool,
     /// The user's own picture behind the title.
     pub title_picture: Option<PathBuf>,
     /// Gentle transitions and photos that move.
@@ -314,6 +318,8 @@ impl App {
             pixels: HashMap::new(),
             styled: HashMap::new(),
             director: true,
+            level: true,
+            duck: true,
             title_picture: None,
             lively: false,
             title: String::new(),
@@ -710,7 +716,7 @@ impl App {
         };
         convert::Job {
             music: self.music.clone().map(|path| convert::Music { path, volume: self.music_volume, video_volume: self.video_volume,
-                fade_in: self.music_fade_in, fade_out: self.music_fade_out, repeat: self.music_repeat }),
+                fade_in: self.music_fade_in, fade_out: self.music_fade_out, repeat: self.music_repeat, duck: self.duck }),
             destination,
             temp: self.folders.temp.clone(),
             fill: self.fill,
@@ -724,6 +730,7 @@ impl App {
             edits: sources.iter().map(|f| self.edits.get(f).copied().unwrap_or_default()).collect(),
             fade: self.fade || self.director,
             blend: self.dissolves(&sources),
+            level: self.level,
             style: self.style,
             motion: self.lively,
             title: (self.combine && !self.title.trim().is_empty())

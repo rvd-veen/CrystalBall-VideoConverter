@@ -661,6 +661,8 @@ impl App {
         if self.director {
             small(ui, self.t(Msg::DirectorHint));
         }
+        let label = self.t(Msg::EvenSound);
+        switch(ui, &mut self.level, &label);
         let label = self.t(Msg::Lively);
         if switch(ui, &mut self.lively, &label).changed() {
             self.fade = self.lively;
@@ -932,6 +934,9 @@ impl App {
         ui.label(video_label);
         ui.add(egui::Slider::new(&mut self.video_volume, 0..=100).suffix("%"));
         let (a, b, c) = (self.t(Msg::SoftStart), self.t(Msg::SoftEnd), self.t(Msg::RepeatSong));
+        let duck = self.t(Msg::Duck);
+        switch(ui, &mut self.duck, &duck);
+        small(ui, self.t(Msg::DuckHint));
         switch(ui, &mut self.music_fade_in, &a);
         switch(ui, &mut self.music_fade_out, &b);
         switch(ui, &mut self.music_repeat, &c);

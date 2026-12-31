@@ -160,6 +160,9 @@ fn photos_have_a_time_and_lines_can_be_dragged() {
     a.add_files(names.clone());
     let order = a.files.clone();
     let mut h = harness(a);
+    // Tall enough for the whole side panel, so that the pointer reaches every button.
+    h.set_size(eframe::egui::vec2(880.0, 1800.0));
+    h.run();
     h.get_by_label("Show all photos longer").click();
     h.run();
     let first = order[0].file_name().unwrap().to_string_lossy().into_owned();

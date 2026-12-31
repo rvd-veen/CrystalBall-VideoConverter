@@ -51,7 +51,7 @@ fn files(dir: &Path) -> Vec<PathBuf> {
 fn job(dir: &Path, sources: Vec<PathBuf>, fill: bool, combine: bool) -> Job {
     let destination = dir.join("out");
     std::fs::create_dir_all(&destination).unwrap();
-    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None, output: Output::BALL, control: Default::default(), gpu: true, encoders: Vec::new(), card_fails_at: None, edits: Vec::new(), fade: false, blend: Vec::new(), style: Default::default(),
+    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None, output: Output::BALL, control: Default::default(), gpu: true, encoders: Vec::new(), card_fails_at: None, edits: Vec::new(), fade: false, blend: Vec::new(), style: Default::default(), level: false,
         motion: false, title: None, limit: None }
 }
 
@@ -198,7 +198,7 @@ fn every_music_format_can_be_laid_under_a_silent_video() {
         sample(&clip, "320x240", 3, false);
         song(&music);
         let mut job = job(&dir, vec![clip], false, true);
-        job.music = Some(Music { path: music, volume: 100, video_volume: 100, fade_in: true, fade_out: true, repeat: true });
+        job.music = Some(Music { path: music, volume: 100, video_volume: 100, fade_in: true, fade_out: true, repeat: true, duck: false });
         let events = run(&job, &AtomicBool::new(false));
         assert!(matches!(events.last(), Some(Event::Finished { ok: 1, failed: 0, .. })), "{extension}: {events:?}");
         let out = &files(&job.destination)[0];
@@ -219,7 +219,7 @@ fn music_and_video_sound_have_their_own_volume() {
         let mut job = job(&dir, vec![clip.clone()], false, combine);
         job.destination = dir.join(uuid::Uuid::new_v4().simple().to_string());
         std::fs::create_dir_all(&job.destination).unwrap();
-        job.music = Some(Music { path: music.clone(), volume, video_volume, fade_in: false, fade_out: false, repeat: true });
+        job.music = Some(Music { path: music.clone(), volume, video_volume, fade_in: false, fade_out: false, repeat: true, duck: false });
         run(&job, &AtomicBool::new(false));
         loudness(&files(&job.destination)[0])
     };
@@ -238,7 +238,7 @@ fn unusable_music_is_reported_and_leaves_nothing_behind() {
     sample(&clip, "320x240", 1, true);
     std::fs::write(&music, "not music").unwrap();
     let mut job = job(&dir, vec![clip], false, true);
-    job.music = Some(Music { path: music, volume: 30, video_volume: 100, fade_in: true, fade_out: true, repeat: true });
+    job.music = Some(Music { path: music, volume: 30, video_volume: 100, fade_in: true, fade_out: true, repeat: true, duck: false });
     let events = run(&job, &AtomicBool::new(false));
     assert!(matches!(events.last(), Some(Event::Finished { ok: 0, failed: 1, .. })), "{events:?}");
     assert!(files(&job.destination).is_empty());
@@ -342,7 +342,7 @@ fn a_broken_file_can_be_skipped_or_stops_the_combined_video() {
             music: None,
             output: convert::Output::BALL,
             control: Default::default(),
-            gpu: true, encoders: Vec::new(), card_fails_at: None, edits: Vec::new(), fade: false, blend: Vec::new(), style: Default::default(), motion: false, title: None, limit: None,
+            gpu: true, encoders: Vec::new(), card_fails_at: None, edits: Vec::new(), fade: false, blend: Vec::new(), style: Default::default(), level: false, motion: false, title: None, limit: None,
         };
         let mut asked = Vec::new();
         let events = Mutex::new(Vec::new());
@@ -621,7 +621,7 @@ fn music_starts_softly_and_may_end_before_the_video() {
         let mut job = job(&dir, vec![clip.clone()], false, true);
         job.destination = dir.join(uuid::Uuid::new_v4().simple().to_string());
         std::fs::create_dir_all(&job.destination).unwrap();
-        job.music = Some(Music { path: music.clone(), volume: 100, video_volume: 100, fade_in, fade_out: false, repeat });
+        job.music = Some(Music { path: music.clone(), volume: 100, video_volume: 100, fade_in, fade_out: false, repeat, duck: false });
         run(&job, &AtomicBool::new(false));
         files(&job.destination)[0].clone()
     };
@@ -746,4 +746,67 @@ fn a_style_colours_the_video_the_way_the_preview_shows_it() {
             assert!(a.abs_diff(b) <= 10, "{style:?}: {made:?} against {expected:?}");
         }
     }
+}
+
+/// A video with a tone of `hertz` that is heard for the first `heard` seconds.
+fn toned(path: &Path, hertz: u32, amplitude: f64, seconds: u32, heard: u32) {
+    let sound = format!("aevalsrc=if(lt(t\\,{heard})\\,{amplitude}*sin(2*PI*{hertz}*t)\\,0):s=44100:d={seconds}");
+    let picture = format!("testsrc=size=320x240:rate=30:duration={seconds}");
+    assert!(Command::new(exe("ffmpeg")).args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", &picture, "-f", "lavfi", "-i", &sound,
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac"]).arg(path).status().unwrap().success());
+}
+
+/// The mean level of one second, after a filter.
+fn level_of(path: &Path, at: &str, filter: &str) -> f64 {
+    let out = Command::new(exe("ffmpeg")).args(["-hide_banner", "-ss", at, "-t", "1", "-i"]).arg(path)
+        .args(["-vn", "-af", &format!("{filter},volumedetect"), "-f", "null", "-"]).output().unwrap();
+    let text = String::from_utf8_lossy(&out.stderr).into_owned();
+    text.split("mean_volume:").nth(1).unwrap().split("dB").next().unwrap().trim().parse().unwrap()
+}
+
+#[test]
+fn soft_and_loud_videos_end_up_equally_loud() {
+    let dir = temp();
+    let (soft, loud, hiss) = (dir.join("soft.mp4"), dir.join("loud.mp4"), dir.join("hiss.mp4"));
+    toned(&soft, 600, 0.04, 4, 4);
+    toned(&loud, 600, 0.6, 4, 4);
+    toned(&hiss, 600, 0.001, 4, 4);
+    let made = |level| {
+        let mut job = job(&dir, vec![soft.clone(), loud.clone(), hiss.clone()], false, true);
+        job.destination = dir.join(uuid::Uuid::new_v4().simple().to_string());
+        std::fs::create_dir_all(&job.destination).unwrap();
+        job.level = level;
+        run(&job, &AtomicBool::new(false));
+        let out = files(&job.destination)[0].clone();
+        ["1.5", "5.5", "9.5"].map(|at| level_of(&out, at, "anull"))
+    };
+    let before = made(false);
+    assert!(before[1] - before[0] > 18.0, "{before:?}");
+    let after = made(true);
+    assert!((after[1] - after[0]).abs() < 2.0, "{after:?}");
+    // Almost silent material is left alone.
+    assert!((after[2] - before[2]).abs() < 2.0, "{before:?} {after:?}");
+}
+
+#[test]
+fn music_makes_room_while_something_is_heard() {
+    let dir = temp();
+    let (clip, music) = (dir.join("talk.mp4"), dir.join("low.wav"));
+    // Two seconds of sound in the range of voices, then silence; the music is a low tone.
+    toned(&clip, 1000, 0.3, 6, 2);
+    assert!(Command::new(exe("ffmpeg")).args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=80:duration=8"])
+        .arg(&music).status().unwrap().success());
+    let made = |duck| {
+        let mut job = job(&dir, vec![clip.clone()], false, true);
+        job.destination = dir.join(uuid::Uuid::new_v4().simple().to_string());
+        std::fs::create_dir_all(&job.destination).unwrap();
+        job.music = Some(Music { path: music.clone(), volume: 100, video_volume: 100, fade_in: false, fade_out: false, repeat: true, duck });
+        run(&job, &AtomicBool::new(false));
+        let out = files(&job.destination)[0].clone();
+        ["0.8", "4.5"].map(|at| level_of(&out, at, "lowpass=f=150,lowpass=f=150,lowpass=f=150"))
+    };
+    let (plain, ducked) = (made(false), made(true));
+    assert!(plain[0] - ducked[0] > 6.0, "{plain:?} {ducked:?}");
+    // Back to normal when it is quiet again.
+    assert!((plain[1] - ducked[1]).abs() < 1.5, "{plain:?} {ducked:?}");
 }

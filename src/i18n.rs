@@ -65,7 +65,7 @@ pub enum Msg {
     Advice(u32, u32), UseAdvice, LargeHint,
     CheckAtStart, NewerReady(String), UpdateNow,
     FileCount(usize), Together(String), HowPick, HowChoose, HowMake,
-    Back, YourVideo, Picture, Transition, None, Gentle, Director, DirectorHint, OwnPicture, Style, StyleName(crate::convert::Style), OtherPicture, ChoosePicture, PhotoFiles, OpeningTitle, AddTitle, TitleText, TitleHint, Background,
+    Back, YourVideo, Picture, Transition, None, Gentle, Director, DirectorHint, EvenSound, Duck, DuckHint, OwnPicture, Style, StyleName(crate::convert::Style), OtherPicture, ChoosePicture, PhotoFiles, OpeningTitle, AddTitle, TitleText, TitleHint, Background,
     Black, FirstPicture, NoTitleChoice, Listen, Turn, HowLong, AllPhotosThisLong, WhichPart, StartsAt, StopsAt,
     Keeping(String), PutBack, SampleTitle, SampleHint, Sample, MakingSample, SampleReady, OtherPlayer, Ready2,
     AllByDate, OddCount(usize), UnsureCount(usize), UnsureHint, PutByDate, NotByDate, DateUnsure, OddHint,
@@ -453,6 +453,9 @@ impl Msg {
             Msg::None => t!("Geen", "None"),
             Gentle => t!("Via zwart", "Through black"),
             Director => t!("Vloeiend", "Smooth"),
+            EvenSound => t!("Geluid overal even hard", "Same loudness everywhere"),
+            Duck => t!("Muziek zachter bij praten", "Lower music when people talk"),
+            DuckHint => t!("Hoor je stemmen of ander geluid in de video, dan gaat de muziek even zachter.", "When voices or other sounds are heard in the video, the music goes down for a moment."),
             DirectorHint => t!("Als een regisseur: beelden vloeien in elkaar over. Zit er meer dan zes uur tussen, dan eerst even naar zwart.", "Like a director: pictures flow into each other. More than six hours apart, and it goes to black first."),
             Style => t!("Stijl", "Style"),
             StyleName(style) => match style {
