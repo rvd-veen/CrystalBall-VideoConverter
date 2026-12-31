@@ -11,6 +11,8 @@
 
 **[🇳🇱 Nederlands](#nederlands)** · **[🇬🇧 English](#english)**
 
+Liever in de browser, op je eigen server? / Rather in the browser, on your own server? **[MomentReel Web](https://github.com/rvd-veen/MomentReel-Web)**
+
 <sub>Voorheen / formerly: Memory Ball Video Maker, Crystal Ball Video Converter</sub>
 
 </div>
@@ -43,7 +45,7 @@ Maak van losse video's en foto's één filmpje, met muziek, een titel en vloeien
 ### 🎬 In vier stappen
 
 1. **Sleep** je video's en foto's in het venster, of klik op **Selecteer video's en foto's** (daarna **+ Voeg toe**).
-2. **Kies waarvoor** en maak het mooi: volgorde, muziek, titel, overgang.
+2. **Kies waarvoor** en maak het mooi: volgorde, muziek, titel, overgang, stijl.
 3. Klik op **Maak video…**, controleer het overzicht en geef akkoord. Nieuwsgierig? Doe eerst een **Korte demo**.
 4. Sluit je bol aan met USB en klik op **Zet op apparaat**. (Grijs? Dan is er nog geen apparaat met een map `VIDEO` gevonden.)
 
@@ -86,7 +88,7 @@ Er zitten 10 muziekjes bij (Zonnig, Rustig, Feest, Avontuur, Warm, Dromerig, Spe
 |---|---|
 | 🎞️ **Samenvoegen** | Video's en foto's door elkaar tot één filmpje, vanzelf op volgorde van opname. Sleep om het zelf anders te doen, of houd ze apart. |
 | ✂️ **Even bijwerken** | Draaien, spiegelen, begin en eind kiezen, rechtzetten, helderheid, snelheid en geluid per video; per foto de tijd instellen. [Vergeleken met andere programma's](docs/vergelijking.md). |
-| 🌙 **Sfeer** | Overgangen zoals een regisseur ze maakt (vloeiend, of via zwart, of uit), een titel aan het begin (tot 40 tekens) en je eigen muziek. |
+| 🌙 **Sfeer** | Overgangen zoals een regisseur ze maakt (vloeiend, of via zwart, of uit), zes stijlen, een titel aan het begin (tot 40 tekens), je eigen muziek en geluid dat in balans is. |
 | 👀 **Eerst kijken** | Video's en foto's bekijken in de app, met een korte demo van het begin. |
 | 📐 **Passend beeld** | *Alles zien* met zwarte randen, of *Vullen*. |
 | 🔍 **Scherp** | Van 480 × 480 tot 2K en 4K, met advies welk formaat bij je bestanden past. |
@@ -168,7 +170,7 @@ Turn loose videos and photos into one movie, with music, a title and smooth tran
 ### 🎬 Four steps
 
 1. **Drag** your videos and photos into the window, or click **Select videos and photos** (afterwards **+ Add**).
-2. **Pick what it is for** and make it nice: order, music, title, transition.
+2. **Pick what it is for** and make it nice: order, music, title, transition, style.
 3. Click **Make video…**, check the summary and confirm. Curious? Try a **Short demo** first.
 4. Connect your ball with USB and click **Put on device**. (Greyed out? No device with a `VIDEO` folder has been found yet.)
 
@@ -211,7 +213,7 @@ Ten pieces come with the app (Sunny, Calm, Party, Adventure, Warm, Dreamy, Playf
 |---|---|
 | 🎞️ **Combine** | Videos and photos in any mix as one movie, sorted by when they were taken. Drag to do it your own way, or keep them separate. |
 | ✂️ **Quick fixes** | Turn, mirror, choose start and end, straighten, brightness, speed and sound per video; set the time per photo. |
-| 🌙 **Atmosphere** | Transitions the way a director makes them (smooth, through black, or off), a title at the start (up to 40 characters) and your own music. |
+| 🌙 **Atmosphere** | Transitions the way a director makes them (smooth, through black, or off), six styles, a title at the start (up to 40 characters), your own music and balanced sound. |
 | 👀 **Look first** | Watch videos and photos inside the app, with a short demo of the start. |
 | 📐 **A picture that fits** | *Show all* with black bars, or *Fill*. |
 | 🔍 **Sharp** | From 480 × 480 up to 2K and 4K, with advice on the size that suits your files. |
