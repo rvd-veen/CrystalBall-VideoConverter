@@ -7,7 +7,7 @@
 **Je mooiste momenten op één rol.** Video's, foto's en muziek in één filmpje, voor tv, telefoon of memory ball.<br>
 **Your favourite moments on one reel.** Videos, photos and music in one movie, for TV, phone or memory ball.
 
-[**⬇️ Download voor Windows / for Windows**](https://github.com/rvd-veen/MemoryBall-VideoMaker/releases/latest)
+[**⬇️ Download voor Windows / for Windows**](https://github.com/rvd-veen/MomentReel/releases/latest)
 
 **[🇳🇱 Nederlands](#nederlands)** · **[🇬🇧 English](#english)**
 
@@ -23,14 +23,14 @@ Maak van losse video's en foto's één filmpje, met muziek, een titel en rustige
 
 ### 🎬 In vier stappen
 
-1. **Sleep** je video's en foto's in het venster, of klik op **+ Voeg toe**.
+1. **Sleep** je video's en foto's in het venster, of klik op **Selecteer video's en foto's** (daarna **+ Voeg toe**).
 2. **Kies waarvoor** en maak het mooi: volgorde, muziek, titel, overgang.
 3. Klik op **Maak video**. Nieuwsgierig? Doe eerst **Bekijk een proefje**.
 4. Sluit je bol aan met USB en klik op **Zet op apparaat**. (Grijs? Dan is er nog geen apparaat met een map `VIDEO` gevonden.)
 
 ### 📸 Zo ziet het eruit
 
-**1. Je overzicht.** Links je video's en foto's, rechts hoe de video wordt. Sleep om de volgorde te veranderen. Onderaan maak je eerst een proefje of meteen de video.
+**1. Je overzicht.** Links je video's en foto's als genummerde plaatjes met speelduur, rechts hoe de video wordt. Sleep om de volgorde te veranderen. Onderaan maak je eerst een proefje of meteen de video.
 
 <p align="center"><img src="docs/screenshots/nl-overview.png" width="760" alt="Hoofdscherm met vier video's en foto's en rechts de keuzes"></p>
 
@@ -41,6 +41,10 @@ Maak van losse video's en foto's één filmpje, met muziek, een titel en rustige
 **3. Een titel erbij.** Typ bijvoorbeeld *Onze zomer*, op zwart of op het eerste beeld. Ook te zien: het donkere thema.
 
 <p align="center"><img src="docs/screenshots/nl-title.png" width="760" alt="Een titel toevoegen, in het donkere thema"></p>
+
+**4. Past zich aan je scherm aan.** Staand, bijvoorbeeld op een gedraaide tablet, komen de keuzes onder je bestanden. In een klein venster worden de plaatjes en het keuzepaneel smaller.
+
+<p align="center"><img src="docs/screenshots/nl-portrait.png" width="420" alt="Staand scherm met de bestanden boven en de keuzes eronder"></p>
 
 <sub>De beelden zijn verzonnen voorbeelden. Op jouw pc kan het lettertype iets anders zijn.</sub>
 
@@ -53,13 +57,14 @@ Maak van losse video's en foto's één filmpje, met muziek, een titel en rustige
 | 🌙 **Sfeer** | Rustige overgang via zwart, een titel aan het begin (tot 40 tekens) en je eigen muziek. |
 | 👀 **Eerst kijken** | Video's en foto's bekijken in de app, met een proefje van het begin. |
 | 📐 **Passend beeld** | Alles zichtbaar met zwarte randen, of het scherm vol. |
-| 🎨 **Zoals jij wilt** | Licht of donker, grotere tekst, lijst of plaatjes (onder **Weergave**). |
+| 🎨 **Zoals jij wilt** | Licht of donker, grotere tekst, lijst of plaatjes, Nederlands of Engels (onder **Meer**). |
+| 🖥️ **Elk scherm** | Breed, staand of een klein venster, met knoppen die ook met je vinger goed te raken zijn. |
 
 **Je eigen video's en foto's worden nooit gewijzigd of verwijderd.** Bestaande bestanden worden nooit overschreven.
 
 ### 📦 Installeren
 
-1. Download `MomentReel-Setup-X.Y.Z.exe` van de [releasepagina](https://github.com/rvd-veen/MemoryBall-VideoMaker/releases).
+1. Download `MomentReel-Setup-X.Y.Z.exe` van de [releasepagina](https://github.com/rvd-veen/MomentReel/releases).
 2. Start het bestand en volg de stappen. Een eerdere versie wordt bijgewerkt en verhuist naar de map `MomentReel`; een vastgezet taakbalkpictogram moet je opnieuw vastzetten. FFmpeg zit erbij, je hoeft niets anders te installeren.
 
 Heb je al een oudere versie? Installeer de nieuwe er gewoon overheen, of kies **Zoek naar updates**. Je video's blijven staan. Een snelkoppeling die je zelf naar versie 1.x hebt gemaakt, moet je opnieuw maken.
@@ -88,7 +93,7 @@ Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte
 - **Muziek:** MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA, met apart volume voor muziek en video. Beveiligde muziek van streamingdiensten werkt niet.
 - **Tijdens het maken:** pauzeren, **stoppen en bewaren** wat klaar is, of annuleren. Je ziet snelheid en resterende tijd.
 - **Lukt een bestand niet** bij het samenvoegen, dan zie je waarom en kies je overslaan of stoppen. Tijdelijke bestanden worden opgeruimd.
-- **Videokaart:** helpt op Windows met het lezen van video's. Lukt dat niet, dan doet de processor het (zie **Details**). Uit te zetten onder **Meer instellingen**.
+- **Videokaart:** helpt op Windows met het lezen van video's en kan, als je dat aanzet, ook de video maken. Lukt dat niet, dan doet de processor het (zie **Meer → Details**). Instellen onder **Meer instellingen**.
 - **Updates:** de app kijkt bij het starten of er een nieuwe versie is (uit te zetten onder **Meer**). Downloaden gebeurt alleen na jouw akkoord, en de installer wordt alleen gestart als de SHA-256 klopt met die op GitHub.
 - **Eerder gemaakt:** je video's in de bewaarmap terugzien en afspelen.
 - **Programma:** `%ProgramFiles%\MomentReel` (een update blijft in de map waar de app al staat)
@@ -110,14 +115,14 @@ Turn loose videos and photos into one movie, with music, a title and gentle tran
 
 ### 🎬 Four steps
 
-1. **Drag** your videos and photos into the window, or click **+ Add**.
+1. **Drag** your videos and photos into the window, or click **Select videos and photos** (afterwards **+ Add**).
 2. **Pick what it is for** and make it nice: order, music, title, transition.
 3. Click **Make video**. Curious? Try **Watch a sample** first.
 4. Connect your ball with USB and click **Put on device**. (Greyed out? No device with a `VIDEO` folder has been found yet.)
 
 ### 📸 What it looks like
 
-**1. Your overview.** Videos and photos on the left, how your video will be made on the right. Drag to change the order. At the bottom, watch a sample first or make the video straight away.
+**1. Your overview.** Videos and photos on the left as numbered thumbnails with their duration, how your video will be made on the right. Drag to change the order. At the bottom, watch a sample first or make the video straight away.
 
 <p align="center"><img src="docs/screenshots/en-overview.png" width="760" alt="Main window with four videos and photos and the choices on the right"></p>
 
@@ -128,6 +133,10 @@ Turn loose videos and photos into one movie, with music, a title and gentle tran
 **3. Add a title.** Type something like *Our summer*, on black or on the first picture. Shown here in the dark theme.
 
 <p align="center"><img src="docs/screenshots/en-title.png" width="760" alt="Adding a title, in the dark theme"></p>
+
+**4. Adapts to your screen.** Upright, for example on a turned tablet, the choices move below your files. In a small window the thumbnails and the side panel get narrower.
+
+<p align="center"><img src="docs/screenshots/en-portrait.png" width="420" alt="Upright screen with the files on top and the choices below"></p>
 
 <sub>The pictures are made-up examples. The font may look slightly different on your PC.</sub>
 
@@ -140,13 +149,14 @@ Turn loose videos and photos into one movie, with music, a title and gentle tran
 | 🌙 **Atmosphere** | A gentle transition through black, a title at the start (up to 40 characters) and your own music. |
 | 👀 **Look first** | Watch videos and photos inside the app, with a sample of the start. |
 | 📐 **A picture that fits** | Show everything with black bars, or fill the screen. |
-| 🎨 **Your way** | Light or dark, larger text, list or pictures (under **View**). |
+| 🎨 **Your way** | Light or dark, larger text, list or pictures, Dutch or English (under **More**). |
+| 🖥️ **Any screen** | Wide, upright or a small window, with buttons that are easy to hit with a finger. |
 
 **Your own videos and photos are never changed or deleted.** Existing files are never overwritten.
 
 ### 📦 Install
 
-1. Download `MomentReel-Setup-X.Y.Z.exe` from the [releases page](https://github.com/rvd-veen/MemoryBall-VideoMaker/releases).
+1. Download `MomentReel-Setup-X.Y.Z.exe` from the [releases page](https://github.com/rvd-veen/MomentReel/releases).
 2. Run it and follow the steps. An earlier version is updated and moves to the `MomentReel` folder; pin the app to the taskbar again if you had pinned it. FFmpeg is included; nothing else is needed.
 
 Already have an older version? Just install the new one over it, or choose **Check for updates**. Your videos are kept. A shortcut you made yourself to version 1.x has to be created again.
@@ -175,7 +185,7 @@ Not every model has been tested and sellers may differ. Try one short video firs
 - **Music:** MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA, with separate volumes for music and video. Protected music from streaming services does not work.
 - **While making:** pause, **stop and keep** what is done, or cancel. Speed and time left are shown.
 - **A file that fails** while combining shows why, and you choose to skip it or stop. Temporary files are removed.
-- **Graphics card:** helps reading videos on Windows. If that fails, the processor does it (see **Details**). It can be switched off under **More settings**.
+- **Graphics card:** helps reading videos on Windows and, if you turn it on, can make the video too. If that fails, the processor does it (see **More → Details**). Set it under **More settings**.
 - **Updates:** the app looks for a new version at start (turn this off under **More**). Nothing is downloaded without your yes, and the installer is only started when its SHA-256 matches the one on GitHub.
 - **Made earlier:** see and play the videos in your save folder.
 - **Program:** `%ProgramFiles%\MomentReel` (an update stays in the folder the app is already in)
