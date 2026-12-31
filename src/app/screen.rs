@@ -869,6 +869,15 @@ impl App {
                 }
             }
         }
+        self.music_timeline(ui, &music);
+        // Good as it is for most videos; the rest is one click away.
+        let color = link(ui);
+        if ui.add(egui::Button::new(egui::RichText::new(self.t(Msg::MoreMusic)).color(color)).frame(false)).clicked() {
+            self.more_music = !self.more_music;
+        }
+        if !self.more_music {
+            return;
+        }
         let (music_label, video_label) = (self.t(Msg::MusicVolume), self.t(Msg::VideoVolume));
         ui.label(music_label);
         ui.add(egui::Slider::new(&mut self.music_volume, 0..=100).suffix("%"));
@@ -878,7 +887,7 @@ impl App {
         switch(ui, &mut self.music_fade_in, &a);
         switch(ui, &mut self.music_fade_out, &b);
         switch(ui, &mut self.music_repeat, &c);
-        self.music_timeline(ui, &music);
+        small(ui, self.t(Msg::MusicHint));
     }
 
     /// Which file is seen while which part of the song is heard.

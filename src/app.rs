@@ -248,6 +248,7 @@ pub struct App {
     pub edits: HashMap<PathBuf, convert::Edit>,
     /// Whether the extra changes are open in the edit panel.
     pub more_edits: bool,
+    pub more_music: bool,
     pub fade: bool,
     pub title: String,
     pub title_on_picture: bool,
@@ -295,6 +296,7 @@ impl App {
             saved: None,
             edits: HashMap::new(),
             more_edits: false,
+            more_music: false,
             fade: false,
             title: String::new(),
             title_on_picture: false,
