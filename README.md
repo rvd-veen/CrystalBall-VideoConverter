@@ -40,7 +40,7 @@ Maak van losse video's en foto's één filmpje, met muziek, een titel en rustige
 
 <p align="center"><img src="docs/screenshots/nl-overview.png" width="760" alt="Hoofdscherm met vier video's en foto's en rechts de keuzes"></p>
 
-**2. Even bijwerken.** Klik op een bestand. Kijk het terug, draai een kwartslag en kies met twee schuiven welk stuk je houdt. Je eigen bestand blijft zoals het was.
+**2. Even bijwerken.** Klik op een bestand. Kijk het terug, draai of spiegel het en kies met twee schuiven welk stuk je houdt. Onder **Meer aanpassen** staan kantelen, helderheid, snelheid en geluid. Je eigen bestand blijft zoals het was.
 
 <p align="center"><img src="docs/screenshots/nl-edit.png" width="760" alt="Een video bewerken: speler, draaien, begin en eind kiezen"></p>
 
@@ -59,7 +59,7 @@ Maak van losse video's en foto's één filmpje, met muziek, een titel en rustige
 | | |
 |---|---|
 | 🎞️ **Samenvoegen** | Video's en foto's door elkaar tot één filmpje, de oudste eerst. Sleep om de volgorde te veranderen, of houd ze apart. |
-| ✂️ **Even bijwerken** | Kwartslag draaien, begin en eind kiezen, per foto de tijd instellen. |
+| ✂️ **Even bijwerken** | Draaien, spiegelen, begin en eind kiezen, rechtzetten, helderheid, snelheid en geluid per video; per foto de tijd instellen. [Vergeleken met andere programma's](docs/vergelijking.md). |
 | 🌙 **Sfeer** | Rustige overgang via zwart, een titel aan het begin (tot 40 tekens) en je eigen muziek. |
 | 👀 **Eerst kijken** | Video's en foto's bekijken in de app, met een korte demo van het begin. |
 | 📐 **Passend beeld** | *Alles zien* met zwarte randen, of *Vullen*. |
@@ -139,7 +139,7 @@ Turn loose videos and photos into one movie, with music, a title and gentle tran
 
 <p align="center"><img src="docs/screenshots/en-overview.png" width="760" alt="Main window with four videos and photos and the choices on the right"></p>
 
-**2. Quick fixes.** Click a file. Watch it, turn it a quarter and use the two sliders to choose which part to keep. Your own file stays as it was.
+**2. Quick fixes.** Click a file. Watch it, turn or mirror it and use the two sliders to choose which part to keep. Under **More changes** you find tilt, brightness, speed and sound. Your own file stays as it was.
 
 <p align="center"><img src="docs/screenshots/en-edit.png" width="760" alt="Editing a video: player, turning, choosing start and end"></p>
 
@@ -158,7 +158,7 @@ Turn loose videos and photos into one movie, with music, a title and gentle tran
 | | |
 |---|---|
 | 🎞️ **Combine** | Videos and photos in any mix as one movie, oldest first. Drag to reorder, or keep them separate. |
-| ✂️ **Quick fixes** | Turn a quarter, choose start and end, set the time per photo. |
+| ✂️ **Quick fixes** | Turn, mirror, choose start and end, straighten, brightness, speed and sound per video; set the time per photo. |
 | 🌙 **Atmosphere** | A gentle transition through black, a title at the start (up to 40 characters) and your own music. |
 | 👀 **Look first** | Watch videos and photos inside the app, with a short demo of the start. |
 | 📐 **A picture that fits** | *Show all* with black bars, or *Fill*. |
