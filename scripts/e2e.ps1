@@ -197,7 +197,8 @@ $p.CloseMainWindow() | Out-Null
 $p.WaitForExit(10000) | Out-Null
 
 Write-Host '--- close during a conversion'
-$long = Sample 'lang.mp4' '1920x1080' 180
+# Long, so that the conversion is surely still running after the two questions.
+$long = Sample 'lang.mp4' '1920x1080' 900
 $count = (Outputs).Count
 $p = Launch @($long)
 Make $p
