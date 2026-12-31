@@ -32,8 +32,69 @@ fn page(ui: &egui::Ui) -> egui::Color32 {
     if dark(ui) { egui::Color32::from_rgb(28, 28, 30) } else { egui::Color32::WHITE }
 }
 
-fn side_fill(ui: &egui::Ui) -> egui::Color32 {
-    if dark(ui) { egui::Color32::from_rgb(44, 44, 46) } else { egui::Color32::from_rgb(245, 245, 247) }
+/// The calm surface that the content sits on; a little of the background shows through.
+fn surface(ui: &egui::Ui) -> egui::Color32 {
+    if dark(ui) { egui::Color32::from_rgba_unmultiplied(28, 28, 30, 218) } else { egui::Color32::from_rgba_unmultiplied(255, 255, 255, 220) }
+}
+
+/// A rounded card. Corners are concentric: cards 22, parts inside them 14 or round.
+fn card(fill: egui::Color32) -> egui::Frame {
+    egui::Frame::NONE.fill(fill).corner_radius(26).inner_margin(egui::Margin::same(14)).outer_margin(egui::Margin::same(6))
+}
+
+/// The bar with the main buttons: see-through, with a light rim, like glass.
+fn glass(ui: &egui::Ui) -> egui::Frame {
+    let (fill, rim) = if dark(ui) {
+        (egui::Color32::from_rgba_unmultiplied(72, 72, 80, 150), egui::Color32::from_white_alpha(60))
+    } else {
+        (egui::Color32::from_rgba_unmultiplied(255, 255, 255, 165), egui::Color32::WHITE)
+    };
+    egui::Frame::NONE.fill(fill).stroke(egui::Stroke::new(1.0, rim)).corner_radius(26).inner_margin(egui::Margin::same(10))
+        .shadow(egui::Shadow { offset: [0, 4], blur: 18, spread: 0, color: egui::Color32::from_black_alpha(if dark(ui) { 90 } else { 30 }) })
+}
+
+/// The soft colours behind everything, top to bottom.
+fn wash(ui: &egui::Ui) {
+    let colors = if dark(ui) { [(19, 41, 68), (42, 32, 51), (15, 38, 28)] } else { [(219, 232, 247), (244, 236, 228), (224, 238, 228)] };
+    let area = ui.ctx().content_rect();
+    let mut mesh = egui::Mesh::default();
+    for (i, (r, g, b)) in colors.into_iter().enumerate() {
+        let y = egui::lerp(area.top()..=area.bottom(), i as f32 / 2.0);
+        mesh.colored_vertex(egui::pos2(area.left(), y), egui::Color32::from_rgb(r, g, b));
+        mesh.colored_vertex(egui::pos2(area.right(), y), egui::Color32::from_rgb(r, g, b));
+    }
+    for row in 0..2 {
+        let a = row * 2;
+        mesh.add_triangle(a, a + 1, a + 2);
+        mesh.add_triangle(a + 1, a + 3, a + 2);
+    }
+    ui.painter().add(egui::Shape::mesh(mesh));
+}
+
+/// An on/off switch with its name, in place of a tick box.
+fn switch(ui: &mut egui::Ui, on: &mut bool, name: &str) -> egui::Response {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let galley = ui.painter().layout(name.to_string(), font, ui.visuals().text_color(), (ui.available_width() - 59.0).max(40.0));
+    let size = egui::vec2(59.0 + galley.size().x, galley.size().y.max(32.0));
+    let (area, mut response) = ui.allocate_exact_size(size, egui::Sense::click());
+    if response.clicked() {
+        *on = !*on;
+        response.mark_changed();
+    }
+    let (enabled, state, label) = (ui.is_enabled(), *on, name.to_string());
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, enabled, state, label.clone()));
+    if ui.is_rect_visible(area) {
+        let track = egui::Rect::from_min_size(egui::pos2(area.left(), area.center().y - 15.5), egui::vec2(51.0, 31.0));
+        let fill = if *on { egui::Color32::from_rgb(48, 209, 88) } else { egui::Color32::from_rgba_unmultiplied(120, 120, 128, 105) };
+        let painter = ui.painter();
+        painter.rect_filled(track, 16, fill);
+        let edge = if response.has_focus() || response.hovered() { egui::Stroke::new(1.5, link(ui)) } else { egui::Stroke::NONE };
+        painter.rect_stroke(track, 16, edge, egui::StrokeKind::Outside);
+        let x = if *on { track.right() - 15.5 } else { track.left() + 15.5 };
+        painter.circle_filled(egui::pos2(x, track.center().y), 13.5, egui::Color32::WHITE);
+        painter.galley(egui::pos2(area.left() + 59.0, area.center().y - galley.size().y / 2.0), galley, ui.visuals().text_color());
+    }
+    response
 }
 
 fn selected_fill(ui: &egui::Ui) -> egui::Color32 {
@@ -50,17 +111,30 @@ pub fn setup_style(ctx: &egui::Context) {
     }
     ctx.all_styles_mut(|style| {
         use egui::{FontId, TextStyle};
-        style.text_styles.insert(TextStyle::Body, FontId::proportional(14.0));
-        style.text_styles.insert(TextStyle::Button, FontId::proportional(14.0));
-        style.text_styles.insert(TextStyle::Small, FontId::proportional(12.5));
-        style.text_styles.insert(TextStyle::Heading, FontId::proportional(18.0));
+        style.text_styles.insert(TextStyle::Body, FontId::proportional(16.0));
+        style.text_styles.insert(TextStyle::Button, FontId::proportional(15.0));
+        style.text_styles.insert(TextStyle::Small, FontId::proportional(13.0));
+        style.text_styles.insert(TextStyle::Heading, FontId::proportional(20.0));
         // Compact, like other video tools; "large text" in the menu scales everything up for touch.
-        style.spacing.interact_size.y = 30.0;
+        style.spacing.interact_size.y = 32.0;
         style.spacing.button_padding = egui::vec2(11.0, 5.0);
         style.spacing.item_spacing = egui::vec2(8.0, 6.0);
-        style.visuals.widgets.inactive.corner_radius = 6.into();
-        style.visuals.widgets.hovered.corner_radius = 6.into();
-        style.visuals.widgets.active.corner_radius = 6.into();
+        // Round buttons without borders, on a see-through grey that works on any surface.
+        let grey = |alpha: u8| egui::Color32::from_rgba_unmultiplied(118, 118, 128, alpha);
+        let (rest, over) = if style.visuals.dark_mode { (66, 100) } else { (34, 56) };
+        let widgets = &mut style.visuals.widgets;
+        for (w, fill) in [(&mut widgets.inactive, rest), (&mut widgets.hovered, over), (&mut widgets.active, over + 20)] {
+            w.corner_radius = 16.into();
+            w.weak_bg_fill = grey(fill);
+            w.bg_fill = grey(fill);
+            w.bg_stroke = egui::Stroke::NONE;
+        }
+        widgets.open.corner_radius = 16.into();
+        widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, grey(70));
+        style.visuals.window_corner_radius = 26.into();
+        style.spacing.menu_margin = egui::Margin::same(14);
+        style.spacing.window_margin = egui::Margin::same(16);
+        style.visuals.menu_corner_radius = 16.into();
         // The chosen one in a row of choices, and text that is easy to read in both themes.
         style.visuals.selection.bg_fill = ACCENT;
         style.visuals.selection.stroke = egui::Stroke::new(1.0, egui::Color32::WHITE);
@@ -101,13 +175,13 @@ fn text_button(ui: &mut egui::Ui, text: String, color: egui::Color32) -> bool {
 }
 
 fn track(ui: &egui::Ui) -> egui::Color32 {
-    if dark(ui) { egui::Color32::from_rgb(58, 58, 60) } else { egui::Color32::from_rgb(232, 232, 236) }
+    egui::Color32::from_rgba_unmultiplied(118, 118, 128, if dark(ui) { 66 } else { 34 })
 }
 
 /// Two or more choices in one bar; returns the one that was clicked. With `fill`, as wide as the column.
 fn segments<T: PartialEq + Copy>(ui: &mut egui::Ui, current: T, choices: &[(T, String)], fill: bool) -> Option<T> {
     let mut chosen = None;
-    egui::Frame::NONE.fill(track(ui)).corner_radius(8).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
+    egui::Frame::NONE.fill(track(ui)).corner_radius(17).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         if fill {
             let count = choices.len().max(1);
@@ -163,15 +237,12 @@ fn tiles(ui: &mut egui::Ui, current: Purpose, choices: &[(Purpose, String)]) -> 
                 let (area, response) = column.allocate_exact_size(egui::vec2(column.available_width(), 58.0), egui::Sense::click());
                 response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, name));
                 let color = if on { link(column) } else { column.visuals().text_color() };
-                let edge = if on || response.hovered() || response.has_focus() {
-                    egui::Stroke::new(if on { 2.0 } else { 1.0 }, link(column))
-                } else {
-                    egui::Stroke::new(1.0, sub(column).gamma_multiply(0.4))
-                };
+                let edge = if response.hovered() || response.has_focus() { egui::Stroke::new(1.0, link(column)) } else { egui::Stroke::NONE };
+                let fill = if on { selected_fill(column) } else { track(column) };
                 let painter = column.painter();
-                painter.rect(area, 8, page(column), edge, egui::StrokeKind::Inside);
+                painter.rect(area, 14, fill, edge, egui::StrokeKind::Inside);
                 drawing(painter, *value, area.center_top() + egui::vec2(0.0, 17.0), egui::Stroke::new(1.5, color));
-                let galley = painter.layout(name.clone(), egui::FontId::proportional(11.5), color, area.width() - 4.0);
+                let galley = painter.layout(name.clone(), egui::FontId::proportional(13.0), color, area.width() - 4.0);
                 let at = area.center_bottom() - egui::vec2(0.0, 5.0 + galley.size().y);
                 let mut job = (*galley.job).clone();
                 job.halign = egui::Align::Center;
@@ -261,7 +332,7 @@ fn thumbnail(ui: &mut egui::Ui, texture: Option<&egui::TextureHandle>, video: bo
     let (area, response) = ui.allocate_exact_size(egui::vec2(size, size), sense);
     match texture {
         Some(texture) => {
-            egui::Image::new(texture).corner_radius(6).paint_at(ui, area);
+            egui::Image::new(texture).corner_radius(12).paint_at(ui, area);
         }
         None => {
             let fill = if dark(ui) { egui::Color32::from_rgb(72, 72, 76) } else { egui::Color32::from_rgb(210, 216, 228) };
@@ -280,7 +351,7 @@ fn thumbnail(ui: &mut egui::Ui, texture: Option<&egui::TextureHandle>, video: bo
 /// A list line. With `drag`, it can be picked up and moved.
 fn row(ui: &mut egui::Ui, drag: Option<usize>, selected: bool, item: Item, clicked: &mut bool, check: Option<&mut bool>) -> egui::Response {
     let fill = if selected { selected_fill(ui) } else { egui::Color32::TRANSPARENT };
-    egui::Frame::NONE.fill(fill).corner_radius(8).inner_margin(egui::Margin::symmetric(6, 4)).show(ui, |ui| {
+    egui::Frame::NONE.fill(fill).corner_radius(14).inner_margin(egui::Margin::symmetric(6, 4)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
             ui.set_height(40.0);
@@ -337,8 +408,10 @@ impl App {
         if self.selected.as_ref().is_some_and(|s| !self.files.contains(s)) {
             self.deselect();
         }
-        let frame = egui::Frame::NONE.fill(page(ui)).inner_margin(egui::Margin::same(16));
-        let side = egui::Frame::NONE.fill(side_fill(ui)).inner_margin(egui::Margin::same(16));
+        wash(ui);
+        let frame = card(surface(ui));
+        let side = card(surface(ui));
+        let bar = glass(ui).outer_margin(egui::Margin::same(6));
         let window = ctx.content_rect().size();
         if window.x >= 600.0 && window.y > window.x {
             self.upright(ui, &ctx, frame, side);
@@ -347,14 +420,14 @@ impl App {
             let widest = (window.x - LIST).max(SIDE);
             let first = if window.x < SMALL { SIDE } else { ROOMY };
             let chosen = if self.settings.side == 0 { first } else { (self.settings.side as f32).max(SIDE) };
-            let shown = egui::Panel::right("side").resizable(true).default_size(chosen.min(widest))
+            let shown = egui::Panel::right("side").resizable(true).show_separator_line(false).default_size(chosen.min(widest))
                 .size_range(SIDE..=widest).frame(side).show(ui, |ui| {
                 if self.dialog.is_some() {
                     ui.disable();
                 }
                 ui.set_width(ui.available_width());
                 self.controls(ui, &ctx);
-                egui::Panel::bottom("actions").frame(egui::Frame::NONE.inner_margin(egui::Margin { top: 8, ..Default::default() })).show(ui, |ui| {
+                egui::Panel::bottom("actions").frame(glass(ui)).show_separator_line(false).show(ui, |ui| {
                     self.actions(ui, &ctx);
                 });
                 egui::ScrollArea::vertical().id_salt("choices").auto_shrink(false).show(ui, |ui| self.choices(ui, &ctx, false));
@@ -375,7 +448,7 @@ impl App {
             });
         } else {
             // A narrow window: one column, the main buttons stay in view.
-            egui::Panel::bottom("actions").frame(side).show(ui, |ui| {
+            egui::Panel::bottom("actions").frame(bar).show_separator_line(false).show(ui, |ui| {
                 if self.dialog.is_some() {
                     ui.disable();
                 }
@@ -405,7 +478,7 @@ impl App {
 
     /// A screen held upright: the files on top, the settings below them in two columns.
     fn upright(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, frame: egui::Frame, side: egui::Frame) {
-        egui::Panel::bottom("actions").frame(side).show(ui, |ui| {
+        egui::Panel::bottom("actions").frame(glass(ui).outer_margin(egui::Margin::same(6))).show_separator_line(false).show(ui, |ui| {
             if self.dialog.is_some() {
                 ui.disable();
             }
@@ -415,7 +488,7 @@ impl App {
         let editing = self.selected.is_some() || self.title_open || self.showing.is_some() || self.details;
         let share = if editing { 0.55 } else { 0.36 };
         let height = (ctx.content_rect().height() * share).max(300.0);
-        egui::Panel::bottom(if editing { "below-editing" } else { "below" }).exact_size(height).frame(side).show(ui, |ui| {
+        egui::Panel::bottom(if editing { "below-editing" } else { "below" }).exact_size(height).frame(side).show_separator_line(false).show(ui, |ui| {
             if self.dialog.is_some() {
                 ui.disable();
             }
@@ -479,7 +552,7 @@ impl App {
             ui.separator();
             let mut look = !self.settings.no_start_check;
             let label = self.t(Msg::CheckAtStart);
-            if ui.checkbox(&mut look, label).changed() {
+            if switch(ui, &mut look, &label).changed() {
                 self.settings.no_start_check = !look;
             }
             if ui.add_enabled(self.busy == Busy::Idle, egui::Button::new(self.t(Msg::CheckUpdates))).clicked() {
@@ -598,7 +671,7 @@ impl App {
         let (head, why) = (self.t(head), why.map(|w| self.t(w)));
         let mut take = false;
         let other = best.filter(|b| (self.format.width, self.format.height) != *b);
-        egui::Frame::NONE.fill(selected_fill(ui)).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 7)).show(ui, |ui| {
+        egui::Frame::NONE.fill(selected_fill(ui)).corner_radius(14).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.add(egui::Label::new(egui::RichText::new(head).strong()).wrap());
             if let Some(why) = why {
@@ -647,7 +720,7 @@ impl App {
         let why = self.t(if platform.own_advice { Msg::PlatformAdvice } else { Msg::PlatformUsual });
         let limit = platform.limit.map(|l| self.t(Msg::Longest(clock(f64::from(l)).trim_end_matches(".0").to_string())));
         let over = platform.limit.is_some_and(|l| self.combine && self.totals().result.is_some_and(|(_, s)| s > f64::from(l)));
-        egui::Frame::NONE.fill(selected_fill(ui)).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 7)).show(ui, |ui| {
+        egui::Frame::NONE.fill(selected_fill(ui)).corner_radius(14).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.add(egui::Label::new(egui::RichText::new(head).strong()).wrap());
             small(ui, why);
@@ -720,7 +793,7 @@ impl App {
             });
         }
         let combine = self.t(Msg::Combine);
-        if ui.checkbox(&mut self.combine, combine).changed() {
+        if switch(ui, &mut self.combine, &combine).changed() {
             self.set_combine();
         }
     }
@@ -733,10 +806,10 @@ impl App {
             self.pick = Some(Pick::Output);
         }
         let (label, hint) = (self.t(Msg::UseGpu), self.t(Msg::GpuHint));
-        ui.checkbox(&mut self.gpu, label);
+        switch(ui, &mut self.gpu, &label);
         small(ui, hint);
         let (label, hint) = (self.t(Msg::CardEncode), self.t(Msg::CardEncodeHint));
-        ui.checkbox(&mut self.card_encode, label);
+        switch(ui, &mut self.card_encode, &label);
         small(ui, hint);
     }
 
@@ -973,6 +1046,8 @@ impl App {
 
     /// The main buttons, or the progress while busy.
     fn actions(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        // Two buttons share one row; narrow padding keeps their names on one line.
+        ui.spacing_mut().button_padding.x = 4.0;
         let idle = self.busy == Busy::Idle;
         match self.busy {
             Busy::Converting => self.converting(ui),
@@ -1319,7 +1394,7 @@ impl App {
     /// A line above the list when a newer version was found at start. It never interrupts.
     fn newer_line(&mut self, ui: &mut egui::Ui) {
         let Some(version) = self.newer_version() else { return };
-        egui::Frame::NONE.fill(selected_fill(ui)).corner_radius(10).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
+        egui::Frame::NONE.fill(selected_fill(ui)).corner_radius(14).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
                 ui.label(self.t(Msg::NewerReady(version)));
