@@ -44,6 +44,11 @@ function Find($process, $name, $seconds = 20) {
     Screenshot "not-found"
     throw "element not found: $name"
 }
+# Making asks for a confirmation first.
+function Make($process) {
+    Click $process "Maak video$([char]0x2026)"
+    Click $process 'Akkoord, maak video'
+}
 function Click($process, $name) {
     $element = Find $process $name
     $pattern = $null
@@ -92,13 +97,13 @@ Find $p "+ Voeg toe" | Out-Null
 Screenshot '1-nederlands'
 # Combining is on by default; turn it off for the first run.
 Click $p "Alles in $([char]0xE9)$([char]0xE9)n video"
-Click $p 'Maak video'
+Make $p
 Find $p 'OK' 120 | Out-Null
 Screenshot '2-klaar'
 Click $p 'OK'
 Assert ((Outputs).Count -eq 2) 'two converted videos'
 Click $p "Alles in $([char]0xE9)$([char]0xE9)n video"
-Click $p 'Maak video'
+Make $p
 Find $p 'OK' 120 | Out-Null
 Click $p 'OK'
 Assert ((Outputs).Count -eq 3) 'one combined video added'
@@ -116,7 +121,7 @@ $p.CloseMainWindow() | Out-Null
 $p.WaitForExit(10000) | Out-Null
 $before = @(Outputs).Count
 $p = Launch @($photo, $a)
-Click $p 'Maak video'
+Make $p
 Find $p 'OK' 120 | Out-Null
 Screenshot '2b-fotos'
 Click $p 'OK'
@@ -184,7 +189,7 @@ Write-Host '--- close during a conversion'
 $long = Sample 'lang.mp4' '1920x1080' 180
 $count = (Outputs).Count
 $p = Launch @($long)
-Click $p 'Maak video'
+Make $p
 Start-Sleep -Seconds 2
 Assert (Get-Process ffmpeg -ErrorAction SilentlyContinue) 'ffmpeg is running'
 $p.CloseMainWindow() | Out-Null
@@ -203,7 +208,7 @@ Assert ((Outputs).Count -eq $count) 'no partial result in the output folder'
 
 Write-Host '--- application killed during a conversion'
 $p = Launch @($long)
-Click $p 'Maak video'
+Make $p
 Start-Sleep -Seconds 2
 Assert (Get-Process ffmpeg -ErrorAction SilentlyContinue) 'ffmpeg is running'
 Stop-Process -Id $p.Id -Force

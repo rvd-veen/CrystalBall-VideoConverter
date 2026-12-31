@@ -6,7 +6,7 @@ use super::*;
 const SIDE: f32 = 320.0;
 const LIST: f32 = 400.0;
 /// What the settings column is at first, in a window that has the room.
-const ROOMY: f32 = 380.0;
+const ROOMY: f32 = 328.0;
 /// Below this width the window counts as small: a narrower column and smaller pictures.
 const SMALL: f32 = 1000.0;
 const ACCENT: egui::Color32 = egui::Color32::from_rgb(31, 95, 214);
@@ -50,17 +50,17 @@ pub fn setup_style(ctx: &egui::Context) {
     }
     ctx.all_styles_mut(|style| {
         use egui::{FontId, TextStyle};
-        style.text_styles.insert(TextStyle::Body, FontId::proportional(15.0));
-        style.text_styles.insert(TextStyle::Button, FontId::proportional(15.0));
-        style.text_styles.insert(TextStyle::Small, FontId::proportional(13.0));
-        style.text_styles.insert(TextStyle::Heading, FontId::proportional(20.0));
-        // Large enough to hit with a finger on a touch screen.
-        style.spacing.interact_size.y = 40.0;
-        style.spacing.button_padding = egui::vec2(14.0, 8.0);
-        style.spacing.item_spacing = egui::vec2(8.0, 8.0);
-        style.visuals.widgets.inactive.corner_radius = 8.into();
-        style.visuals.widgets.hovered.corner_radius = 8.into();
-        style.visuals.widgets.active.corner_radius = 8.into();
+        style.text_styles.insert(TextStyle::Body, FontId::proportional(14.0));
+        style.text_styles.insert(TextStyle::Button, FontId::proportional(14.0));
+        style.text_styles.insert(TextStyle::Small, FontId::proportional(12.5));
+        style.text_styles.insert(TextStyle::Heading, FontId::proportional(18.0));
+        // Compact, like other video tools; "large text" in the menu scales everything up for touch.
+        style.spacing.interact_size.y = 30.0;
+        style.spacing.button_padding = egui::vec2(11.0, 5.0);
+        style.spacing.item_spacing = egui::vec2(8.0, 6.0);
+        style.visuals.widgets.inactive.corner_radius = 6.into();
+        style.visuals.widgets.hovered.corner_radius = 6.into();
+        style.visuals.widgets.active.corner_radius = 6.into();
         // The chosen one in a row of choices, and text that is easy to read in both themes.
         style.visuals.selection.bg_fill = ACCENT;
         style.visuals.selection.stroke = egui::Stroke::new(1.0, egui::Color32::WHITE);
@@ -83,10 +83,10 @@ fn title_text(ui: &mut egui::Ui, text: String) {
 }
 
 fn wide(ui: &mut egui::Ui, enabled: bool, text: String, primary: bool) -> egui::Response {
-    let height = if primary { 52.0 } else { 44.0 };
+    let height = if primary { 38.0 } else { 32.0 };
     let mut label = egui::RichText::new(text);
     if primary {
-        label = label.color(egui::Color32::WHITE).strong().size(16.0);
+        label = label.color(egui::Color32::WHITE).strong().size(14.5);
     }
     let mut button = egui::Button::new(label).wrap();
     if primary {
@@ -107,7 +107,7 @@ fn track(ui: &egui::Ui) -> egui::Color32 {
 /// Two or more choices in one bar; returns the one that was clicked. With `fill`, as wide as the column.
 fn segments<T: PartialEq + Copy>(ui: &mut egui::Ui, current: T, choices: &[(T, String)], fill: bool) -> Option<T> {
     let mut chosen = None;
-    egui::Frame::NONE.fill(track(ui)).corner_radius(11).inner_margin(egui::Margin::same(3)).show(ui, |ui| {
+    egui::Frame::NONE.fill(track(ui)).corner_radius(8).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         if fill {
             let count = choices.len().max(1);
@@ -116,7 +116,7 @@ fn segments<T: PartialEq + Copy>(ui: &mut egui::Ui, current: T, choices: &[(T, S
                 for (column, (value, text)) in columns.iter_mut().zip(choices) {
                     let on = *value == current;
                     let button = egui::Button::new(text.as_str()).selected(on).frame_when_inactive(on).wrap();
-                    let size = egui::vec2(column.available_width(), 40.0);
+                    let size = egui::vec2(column.available_width(), 28.0);
                     if column.add_sized(size, button).clicked() {
                         chosen = Some(*value);
                     }
@@ -144,11 +144,79 @@ fn setting<T: PartialEq + Copy>(ui: &mut egui::Ui, name: String, current: T, cho
     chosen
 }
 
+fn quality_name(quality: convert::Quality) -> Msg {
+    match quality {
+        convert::Quality::Normal => Msg::QualityNormal,
+        convert::Quality::High => Msg::ShortHigh,
+        convert::Quality::Best => Msg::ShortBest,
+    }
+}
+
+/// The four devices side by side, each with a small drawing.
+fn tiles(ui: &mut egui::Ui, current: Purpose, choices: &[(Purpose, String)]) -> Option<Purpose> {
+    let mut chosen = None;
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        ui.columns(choices.len(), |columns| {
+            for (column, (value, name)) in columns.iter_mut().zip(choices) {
+                let on = *value == current;
+                let (area, response) = column.allocate_exact_size(egui::vec2(column.available_width(), 58.0), egui::Sense::click());
+                response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, name));
+                let color = if on { link(column) } else { column.visuals().text_color() };
+                let edge = if on || response.hovered() || response.has_focus() {
+                    egui::Stroke::new(if on { 2.0 } else { 1.0 }, link(column))
+                } else {
+                    egui::Stroke::new(1.0, sub(column).gamma_multiply(0.4))
+                };
+                let painter = column.painter();
+                painter.rect(area, 8, page(column), edge, egui::StrokeKind::Inside);
+                drawing(painter, *value, area.center_top() + egui::vec2(0.0, 17.0), egui::Stroke::new(1.5, color));
+                let galley = painter.layout(name.clone(), egui::FontId::proportional(11.5), color, area.width() - 4.0);
+                let at = area.center_bottom() - egui::vec2(0.0, 5.0 + galley.size().y);
+                let mut job = (*galley.job).clone();
+                job.halign = egui::Align::Center;
+                painter.galley(at, painter.layout_job(job), color);
+                if response.clicked() {
+                    chosen = Some(*value);
+                }
+            }
+        });
+    });
+    chosen
+}
+
+fn drawing(painter: &egui::Painter, purpose: Purpose, at: egui::Pos2, line: egui::Stroke) {
+    let point = |x: f32, y: f32| at + egui::vec2(x, y);
+    let frame = |w: f32, h: f32, up: f32| {
+        painter.rect_stroke(egui::Rect::from_center_size(point(0.0, up), egui::vec2(w, h)), 2, line, egui::StrokeKind::Middle);
+    };
+    match purpose {
+        Purpose::Ball => {
+            painter.circle_stroke(point(0.0, -1.0), 7.0, line);
+            painter.line_segment([point(-6.0, 9.0), point(6.0, 9.0)], line);
+        }
+        Purpose::Tv => {
+            frame(20.0, 13.0, -2.0);
+            painter.line_segment([point(-5.0, 9.0), point(5.0, 9.0)], line);
+        }
+        Purpose::Mobile => {
+            frame(11.0, 19.0, 0.0);
+            painter.line_segment([point(-2.0, 6.0), point(2.0, 6.0)], line);
+        }
+        Purpose::Other => {
+            for (y, x) in [(-4.0, -4.0), (4.0, 4.0)] {
+                painter.line_segment([point(-9.0, y), point(9.0, y)], line);
+                painter.circle_filled(point(x, y), 3.0, line.color);
+            }
+        }
+    }
+}
+
 /// A button as wide as its place, with a thin line around it.
 fn outlined(ui: &mut egui::Ui, text: String) -> egui::Response {
     let line = egui::Stroke::new(1.0, if dark(ui) { egui::Color32::from_rgb(92, 92, 98) } else { egui::Color32::from_rgb(208, 208, 214) });
     let fill = page(ui);
-    let size = egui::vec2(ui.available_width(), 44.0);
+    let size = egui::vec2(ui.available_width(), 32.0);
     ui.add_sized(size, egui::Button::new(text).fill(fill).stroke(line).wrap())
 }
 
@@ -167,7 +235,7 @@ fn clock(seconds: f64) -> String {
 
 /// A button with a drawn arrow, so that it does not depend on the installed fonts.
 fn step(ui: &mut egui::Ui, enabled: bool, sign: &str, name: String) -> bool {
-    let response = ui.add_enabled(enabled, egui::Button::new(sign).min_size(egui::vec2(44.0, 44.0)));
+    let response = ui.add_enabled(enabled, egui::Button::new(sign).min_size(egui::vec2(30.0, 30.0)));
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &name));
     response.on_hover_text(name).clicked()
 }
@@ -469,23 +537,21 @@ impl App {
         if self.more_settings {
             self.more(ui);
         }
-        if self.format != convert::Output::BALL {
-            let color = if dark(ui) { egui::Color32::from_rgb(255, 196, 120) } else { egui::Color32::from_rgb(154, 82, 0) };
-            ui.add(egui::Label::new(egui::RichText::new(self.t(Msg::FormatOther)).color(color)).wrap());
-            if ui.button(self.t(Msg::BackToBall)).clicked() {
-                self.format = convert::Output::BALL;
-            }
-        }
     }
 
     /// What the video is for and how it looks.
     fn look_part(&mut self, ui: &mut egui::Ui) {
-        // The sizes most people need; the others are under more settings.
-        let choices = [((480, 480), "Memory ball".to_string()), ((1920, 1080), self.t(Msg::ForTv)), ((1080, 1920), self.t(Msg::ForPhone))];
-        if let Some((w, h)) = setting(ui, self.t(Msg::Purpose), (self.format.width, self.format.height), &choices) {
-            (self.format.width, self.format.height) = (w, h);
+        ui.label(egui::RichText::new(self.t(Msg::Purpose)).strong());
+        let names = [(Purpose::Ball, "Memory ball".to_string()), (Purpose::Tv, self.t(Msg::ForTv)),
+            (Purpose::Mobile, self.t(Msg::ForPhone)), (Purpose::Other, self.t(Msg::ForOther))];
+        if let Some(chosen) = tiles(ui, self.purpose, &names) {
+            self.set_purpose(chosen);
         }
+        self.follow_advice();
         self.advice_part(ui);
+        if self.purpose != Purpose::Ball {
+            self.size_part(ui);
+        }
         let choices = [(false, self.t(Msg::Fit)), (true, self.t(Msg::Fill))];
         if let Some(v) = setting(ui, self.t(Msg::Picture), self.fill, &choices) {
             self.fill = v;
@@ -499,23 +565,66 @@ impl App {
         }
     }
 
-    /// Which size suits what was added; nothing changes unless the user chooses it.
+    /// What the chosen device calls for. Nothing is changed here; see `follow_advice`.
     fn advice_part(&mut self, ui: &mut egui::Ui) {
-        let Some((w, h)) = self.advice() else { return };
-        small(ui, self.t(Msg::Advice(w, h)));
-        if self.format == convert::Output::BALL {
-            small(ui, self.t(Msg::BallStays));
-        }
-        if (self.format.width, self.format.height) != (w, h) {
-            let color = link(ui);
-            if text_button(ui, self.t(Msg::UseAdvice), color) {
-                (self.format.width, self.format.height) = (w, h);
+        let best = self.advised();
+        let (head, why) = match (self.purpose, best) {
+            (Purpose::Ball, _) => (Msg::FixedSize, Some(Msg::BallPixels)),
+            (_, None) => (Msg::AdviceNone, None),
+            (purpose, Some((w, h))) => {
+                let upright = self.advice() == Some((1080, 1920));
+                let why = match purpose {
+                    Purpose::Tv if upright => Msg::WhyUpright,
+                    Purpose::Mobile if !upright => Msg::WhyWide,
+                    _ => Msg::WhyFits,
+                };
+                (Msg::Advice(w, h), Some(why))
             }
+        };
+        let (head, why) = (self.t(head), why.map(|w| self.t(w)));
+        let mut take = false;
+        let other = best.filter(|b| (self.format.width, self.format.height) != *b);
+        egui::Frame::NONE.fill(selected_fill(ui)).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 7)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.add(egui::Label::new(egui::RichText::new(head).strong()).wrap());
+            if let Some(why) = why {
+                small(ui, why);
+            }
+            if other.is_some() {
+                let color = link(ui);
+                take = text_button(ui, self.t(Msg::UseAdvice), color);
+            }
+        });
+        if let (true, Some((w, h))) = (take, other) {
+            (self.format.width, self.format.height) = (w, h);
+            self.picked = false;
         }
+        ui.add_space(4.0);
+    }
+
+    /// Size and quality; a memory ball has no choice in these.
+    fn size_part(&mut self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        ui.label(egui::RichText::new(Msg::SizeLabel.text(lang)).strong());
+        let combo = egui::ComboBox::from_id_salt("size").selected_text(Msg::SizeName(self.format.width, self.format.height).text(lang))
+            .width(ui.available_width()).show_ui(ui, |ui| {
+                for &(w, h) in self.purpose.sizes() {
+                    let chosen = (self.format.width, self.format.height) == (w, h);
+                    if ui.selectable_label(chosen, Msg::SizeName(w, h).text(lang)).clicked() {
+                        (self.format.width, self.format.height) = (w, h);
+                        self.picked = true;
+                    }
+                }
+            });
+        combo.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, Msg::SizeLabel.text(lang)));
         if self.format.width > 1920 {
             small(ui, self.t(Msg::LargeHint));
         }
         ui.add_space(4.0);
+        let choices = [convert::Quality::Normal, convert::Quality::High, convert::Quality::Best].map(|q| (q, self.t(quality_name(q))));
+        if let Some(q) = setting(ui, self.t(Msg::QualityLabel), self.format.quality, &choices) {
+            self.format.quality = q;
+        }
     }
 
     /// Title, music, the time of photos and whether it becomes one video.
@@ -563,30 +672,6 @@ impl App {
 
     fn more(&mut self, ui: &mut egui::Ui) {
         let lang = self.lang;
-        let quality = |q| match q {
-            convert::Quality::Normal => Msg::QualityNormal,
-            convert::Quality::High => Msg::QualityHigh,
-            convert::Quality::Best => Msg::QualityBest,
-        };
-        ui.label(Msg::SizeLabel.text(lang));
-        let combo = egui::ComboBox::from_id_salt("size").selected_text(Msg::SizeName(self.format.width, self.format.height).text(lang))
-            .width(240.0).show_ui(ui, |ui| {
-                for (w, h) in convert::SIZES {
-                    let chosen = (self.format.width, self.format.height) == (w, h);
-                    if ui.selectable_label(chosen, Msg::SizeName(w, h).text(lang)).clicked() {
-                        (self.format.width, self.format.height) = (w, h);
-                    }
-                }
-            });
-        combo.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, Msg::SizeLabel.text(lang)));
-        ui.label(Msg::QualityLabel.text(lang));
-        let combo = egui::ComboBox::from_id_salt("quality").selected_text(quality(self.format.quality).text(lang))
-            .width(240.0).show_ui(ui, |ui| {
-                for q in [convert::Quality::Normal, convert::Quality::High, convert::Quality::Best] {
-                    ui.selectable_value(&mut self.format.quality, q, quality(q).text(lang));
-                }
-            });
-        combo.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, Msg::QualityLabel.text(lang)));
         ui.label(Msg::SaveTo.text(lang));
         small(ui, self.output.clone());
         if ui.button(Msg::Change.text(lang)).clicked() {
@@ -767,7 +852,7 @@ impl App {
         if let Some(i) = i {
             ui.columns(2, |columns| {
                 let (earlier, later) = (self.t(Msg::Earlier), self.t(Msg::Later));
-                let size = egui::vec2(columns[0].available_width(), 44.0);
+                let size = egui::vec2(columns[0].available_width(), 32.0);
                 if columns[0].add_enabled(i > 0, egui::Button::new(earlier).min_size(size).wrap()).clicked() {
                     self.move_file(i, false);
                 }
@@ -875,7 +960,7 @@ impl App {
                 // One blue button: the next thing to do. The status line under it says why it is off.
                 let why = self.t(Msg::NoSelection);
                 if wide(ui, idle && !empty, self.t(Msg::Start), true).on_disabled_hover_text(why).clicked() {
-                    self.start(ctx);
+                    self.dialog = Some(Dialog::ConfirmMake);
                 }
                 let count = if empty { 1 } else { 2 };
                 ui.columns(count, |columns| {
@@ -961,18 +1046,17 @@ impl App {
     fn list_side(&mut self, ui: &mut egui::Ui, fill_height: bool) {
         let idle = self.busy == Busy::Idle;
         self.newer_line(ui);
-        ui.horizontal(|ui| {
-            let choices = [(false, self.t(Msg::NewVideo)), (true, self.t(Msg::Made(self.history.len())))];
+        ui.horizontal_wrapped(|ui| {
+            let choices = [(false, self.t(Msg::ThisVideo)), (true, self.t(Msg::Made(self.history.len())))];
             if let Some(v) = segments(ui, self.show_history, &choices, false) {
                 self.show_history = v;
                 self.stop_showing();
             }
-            if !self.show_history && !self.files.is_empty() {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add_enabled(idle, egui::Button::new(self.t(Msg::AddVideos))).clicked() {
-                        self.pick = Some(Pick::Files);
-                    }
-                });
+            if !self.show_history && !self.files.is_empty() && ui.add_enabled(idle, egui::Button::new(self.t(Msg::AddVideos))).clicked() {
+                self.pick = Some(Pick::Files);
+            }
+            if ui.add_enabled(idle, egui::Button::new(self.t(Msg::NewVideo))).clicked() {
+                self.ask_new();
             }
         });
         if self.show_history {
@@ -1208,7 +1292,7 @@ impl App {
             small(ui, self.t(Msg::OwnFilesSafe));
             ui.add_space(8.0);
             let label = egui::RichText::new(self.t(Msg::SelectVideos)).color(egui::Color32::WHITE).strong().size(16.0);
-            if ui.add_enabled(idle, egui::Button::new(label).fill(ACCENT).min_size(egui::vec2(260.0, 52.0))).clicked() {
+            if ui.add_enabled(idle, egui::Button::new(label).fill(ACCENT).min_size(egui::vec2(240.0, 40.0))).clicked() {
                 self.pick = Some(Pick::Files);
             }
             if steps {

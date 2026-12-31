@@ -7,7 +7,7 @@ use crate::{platform, thumbs, update, usb};
 mod screen;
 mod state;
 pub use screen::setup_style;
-pub use state::{load, Settings, Shape, ThemeChoice, hand_over};
+pub use state::{load, Purpose, Settings, Shape, ThemeChoice, hand_over};
 use eframe::egui;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -174,6 +174,9 @@ pub enum Dialog {
     ConfirmClose,
     ConfirmStop,
     ConfirmClear,
+    ConfirmNew,
+    /// Shows what was chosen before the video is made.
+    ConfirmMake,
     AskSkip { name: String, reason: Msg, reply: Sender<convert::Answer> },
 }
 
@@ -197,6 +200,9 @@ pub struct App {
     pub fill: bool,
     /// Always the Crystal Ball format at start.
     pub format: convert::Output,
+    pub purpose: Purpose,
+    /// Set when the user picked a size by hand, so that the advice leaves it alone.
+    picked: bool,
     pub more_settings: bool,
     pub show_history: bool,
     /// Previews by file; `None` while being made or when that is not possible.
@@ -317,6 +323,8 @@ impl App {
             manual_order: false,
             fill: false,
             format: convert::Output::BALL,
+            purpose: Purpose::Ball,
+            picked: false,
             more_settings: false,
             show_history: false,
             previews: HashMap::new(),
@@ -972,11 +980,50 @@ impl App {
         letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
     }
 
+    /// What will be made, line by line.
+    fn summary(&self) -> Vec<(String, String)> {
+        let purpose = match self.purpose {
+            Purpose::Ball => "Memory ball".to_string(),
+            Purpose::Tv => self.t(Msg::ForTv),
+            Purpose::Mobile => self.t(Msg::ForPhone),
+            Purpose::Other => self.t(Msg::ForOther),
+        };
+        let quality = match self.format.quality {
+            convert::Quality::Normal => Msg::QualityNormal,
+            convert::Quality::High => Msg::ShortHigh,
+            convert::Quality::Best => Msg::ShortBest,
+        };
+        let mut rows = vec![
+            (self.t(Msg::Purpose), purpose),
+            (self.t(Msg::SizeLabel), format!("{} × {}", self.format.width, self.format.height)),
+            (self.t(Msg::QualityLabel), self.t(quality)),
+            (self.t(Msg::Picture), self.t(if self.fill { Msg::Fill } else { Msg::Fit })),
+            (self.t(Msg::Transition), self.t(if self.fade { Msg::Gentle } else { Msg::None })),
+        ];
+        if self.files.iter().any(|f| convert::is_photo(f)) {
+            rows.push((self.t(Msg::RowPhoto), self.t(Msg::Seconds(self.photo_seconds))));
+        }
+        let title = Some(self.title.trim()).filter(|t| self.combine && !t.is_empty());
+        rows.push((self.t(Msg::RowTitle), title.map_or_else(|| self.t(Msg::None), str::to_string)));
+        rows.push((self.t(Msg::RowMusic), self.music.as_ref().map_or_else(|| self.t(Msg::None), |m| convert::file_name(m))));
+        rows.push((self.t(Msg::RowFiles), self.t(Msg::FilesAs { n: self.files.len(), one: self.combine })));
+        if let Some((bytes, seconds)) = self.totals().result {
+            let time = chrono::NaiveTime::from_num_seconds_from_midnight_opt(seconds.round() as u32 % 86_400, 0)
+                .map(|t| t.format("%H:%M:%S").to_string()).unwrap_or_default();
+            let time = time.strip_prefix("00:").unwrap_or(&time).to_string();
+            rows.push((self.t(Msg::RowSize), format!("{time} · ± {}", self.size_text(bytes))));
+        }
+        rows.push((self.t(Msg::RowSave), self.output.clone()));
+        rows
+    }
+
     fn pick_files(&mut self, frame: &eframe::Frame) {
         let mut dialog = rfd::FileDialog::new()
             .set_parent(frame)
             .set_title(self.t(Msg::SelectVideos))
             .add_filter(self.t(Msg::VideoFiles), &[&convert::EXTENSIONS[..], &convert::PHOTO_EXTENSIONS[..]].concat())
+            .add_filter(self.t(Msg::VideosOnly), &convert::EXTENSIONS)
+            .add_filter(self.t(Msg::PhotosOnly), &convert::PHOTO_EXTENSIONS)
             .add_filter(self.t(Msg::AllFiles), &["*"]);
         if let Some(videos) = self.folders.videos.as_ref().filter(|v| v.is_dir()) {
             dialog = dialog.set_directory(videos);
@@ -1024,11 +1071,14 @@ impl App {
             Dialog::ConfirmUpdate { version, .. } => (Msg::UpdateAvailableTitle, Msg::UpdateAvailable { latest: version.clone(), current: VERSION.into() }),
             Dialog::AskSkip { name, reason, .. } => (Msg::AskSkipTitle, Msg::AskSkip { name: name.clone(), reason: Box::new(reason.clone()) }),
             Dialog::ConfirmClear => (Msg::ConfirmClearTitle, Msg::ConfirmClear(self.files.len())),
+            Dialog::ConfirmNew => (Msg::ConfirmNewTitle, Msg::ConfirmNew),
+            Dialog::ConfirmMake => (Msg::ConfirmMakeTitle, Msg::CheckChoices),
             Dialog::ConfirmStop => (Msg::ConfirmStopTitle, Msg::ConfirmStop(self.progress.0)),
             Dialog::ConfirmClose => (Msg::BusyTitle, if self.busy == Busy::Copying { Msg::BusyCopy } else { Msg::BusyConvert }),
         };
         let mut answer = None;
         let mut skip = None;
+        let rows = if matches!(dialog, Dialog::ConfirmMake) { self.summary() } else { Vec::new() };
         egui::Modal::new(egui::Id::unique("dialog")).show(ctx, |ui| {
             ui.set_width((ctx.content_rect().width() - 60.0).min(440.0));
             ui.heading(title.text(lang));
@@ -1038,6 +1088,18 @@ impl App {
                 for (i, target) in targets.iter().enumerate() {
                     ui.radio_value(choice, i, &target.label);
                 }
+            }
+            if !rows.is_empty() {
+                let height = (ctx.content_rect().height() - 190.0).max(120.0);
+                egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
+                    egui::Grid::new("summary").num_columns(2).striped(true).spacing([16.0, 6.0]).show(ui, |ui| {
+                        for (name, value) in &rows {
+                            ui.label(name);
+                            ui.add(egui::Label::new(egui::RichText::new(value).strong()).wrap());
+                            ui.end_row();
+                        }
+                    });
+                });
             }
             ui.add_space(10.0);
             ui.horizontal(|ui| {
@@ -1058,6 +1120,10 @@ impl App {
                     Dialog::PickDevice { .. } => {
                         button(ui, Msg::Continue, true);
                         button(ui, Msg::Cancel, false);
+                    }
+                    Dialog::ConfirmMake => {
+                        button(ui, Msg::Agree, true);
+                        button(ui, Msg::Adjust, false);
                     }
                     _ => {
                         button(ui, Msg::Yes, true);
@@ -1081,6 +1147,8 @@ impl App {
                 Dialog::ConfirmUpdate { version, url, size, sha256 } => self.start_download(ctx, version, url, size, sha256),
                 Dialog::ConfirmStop => self.stop(),
                 Dialog::ConfirmClear => self.clear_list(),
+                Dialog::ConfirmNew => self.new_video(),
+                Dialog::ConfirmMake => self.start(ctx),
                 Dialog::ConfirmClose => {
                     self.close_after = true;
                     self.cancel.store(true, Ordering::SeqCst);

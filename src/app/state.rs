@@ -11,6 +11,27 @@ pub enum ThemeChoice {
     Dark,
 }
 
+/// What the video is for. Every start begins at the memory ball.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Purpose {
+    #[default]
+    Ball,
+    Tv,
+    Mobile,
+    Other,
+}
+
+impl Purpose {
+    pub fn sizes(self) -> &'static [(u32, u32)] {
+        match self {
+            Purpose::Ball => &[(480, 480)],
+            Purpose::Tv => &[(1280, 720), (1920, 1080), (2560, 1440), (3840, 2160)],
+            Purpose::Mobile => &[(1080, 1920), (1080, 1080), (1280, 720)],
+            Purpose::Other => &convert::SIZES,
+        }
+    }
+}
+
 /// How the files are shown.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Shape {
@@ -304,6 +325,83 @@ impl App {
             .filter_map(|f| self.dims.get(f).copied().flatten().map(|(w, h)| (convert::is_photo(f), w, h)))
             .collect();
         convert::recommended(&known)
+    }
+
+    /// The advice, put in terms of the chosen device.
+    pub fn advised(&self) -> Option<(u32, u32)> {
+        let found = self.advice()?;
+        match self.purpose {
+            Purpose::Ball => None,
+            Purpose::Tv => Some(if found == (1080, 1920) { (1920, 1080) } else { found }),
+            Purpose::Mobile => Some((1080, 1920)),
+            Purpose::Other => Some(found),
+        }
+    }
+
+    /// Choosing a device fills in what suits it. Titles, music and changes to files stay.
+    pub fn set_purpose(&mut self, purpose: Purpose) {
+        if purpose == self.purpose {
+            return;
+        }
+        self.purpose = purpose;
+        self.picked = false;
+        let ((width, height), quality, fade, seconds) = match purpose {
+            Purpose::Ball => ((480, 480), convert::Quality::Normal, false, 4),
+            Purpose::Tv => ((1920, 1080), convert::Quality::High, true, 5),
+            Purpose::Mobile => ((1080, 1920), convert::Quality::Normal, false, 3),
+            Purpose::Other => ((1920, 1080), convert::Quality::Normal, false, 4),
+        };
+        self.format = convert::Output { width, height, quality };
+        self.fill = false;
+        self.fade = fade;
+        self.photo_seconds = seconds;
+    }
+
+    /// The size for a tv or phone follows the files, until the user picks one.
+    pub(super) fn follow_advice(&mut self) {
+        if self.picked || !matches!(self.purpose, Purpose::Tv | Purpose::Mobile) {
+            return;
+        }
+        if let Some((width, height)) = self.advised() {
+            (self.format.width, self.format.height) = (width, height);
+        }
+    }
+
+    /// Asks before throwing away what was set up.
+    pub(super) fn ask_new(&mut self) {
+        if self.files.is_empty() && self.title.is_empty() && self.music.is_none() {
+            self.new_video();
+        } else {
+            self.dialog = Some(Dialog::ConfirmNew);
+        }
+    }
+
+    /// Everything about this video back to the start. No file is deleted or changed.
+    pub(super) fn new_video(&mut self) {
+        self.stop_showing();
+        self.close_player();
+        self.clear_list();
+        self.music = None;
+        self.music_volume = 30;
+        self.video_volume = 100;
+        self.title.clear();
+        self.title_on_picture = false;
+        self.title_open = false;
+        self.selected = None;
+        self.selecting = false;
+        self.search.clear();
+        self.skipped.clear();
+        self.log.clear();
+        self.details = false;
+        self.show_history = false;
+        self.combine = true;
+        self.purpose = Purpose::Ball;
+        self.picked = false;
+        self.format = convert::Output::BALL;
+        self.fill = false;
+        self.fade = false;
+        self.photo_seconds = convert::PHOTO_SECONDS;
+        self.status = Msg::Ready;
     }
 
     pub fn totals(&self) -> Totals {

@@ -52,7 +52,7 @@ fn start_without_videos_explains_why() {
     let mut h = harness(app(Lang::En).0);
     // The button is off, and the screen says what to do first.
     h.get_by_label(&Msg::Ready.text(Lang::En));
-    h.get_by_label("Make video").click();
+    h.get_by_label("Make video…").click();
     h.run();
     assert!(h.state().dialog.is_none());
     assert_eq!(h.state().busy, Busy::Idle);
@@ -72,7 +72,7 @@ fn the_window_adapts_to_its_size() {
             let mut h2 = harness(a);
             h2.set_size(egui::vec2(w, h));
             h2.run();
-            let make = h2.get_by_label("Maak video").rect();
+            let make = h2.get_by_label("Maak video…").rect();
             assert!(make.min.x >= 0.0 && make.max.x <= w && make.max.y <= h, "{w}x{h}: {make:?}");
             h2.get_by_label("Meer");
         }
@@ -187,33 +187,57 @@ fn photos_have_a_time_and_lines_can_be_dragged() {
 }
 
 #[test]
-fn the_ball_format_is_the_default_and_can_be_restored() {
-    use momentreel::convert::Output;
+fn the_ball_is_the_default_and_each_device_fills_in_its_own_choices() {
+    use momentreel::app::Purpose;
+    use momentreel::convert::{Output, Quality};
     let mut h = harness(app(Lang::En).0);
-    assert_eq!(h.state().format, Output::BALL);
-    h.get_by_label("More settings").click();
-    h.run();
-    assert!(h.get_all_by_label("Size").count() >= 2);
-    assert!(h.get_all_by_label("Quality").count() >= 2);
-    h.state_mut().format.width = 1280;
-    h.state_mut().format.height = 720;
-    h.run();
-    // Below the fold when more settings are open.
-    h.get_by_label("Back to memory ball").scroll_to_me();
-    h.run();
-    h.get_by_label("Back to memory ball").click();
-    h.run();
-    assert_eq!(h.state().format, Output::BALL);
-    h.get_by_label("TV").scroll_to_me();
-    h.run();
+    assert_eq!((h.state().purpose, h.state().format), (Purpose::Ball, Output::BALL));
+    // A ball has no choice of size or quality.
+    assert!(h.query_by_label("Size").is_none() && h.query_by_label("Quality").is_none());
+    for (name, width, height, quality, fade, seconds) in [("TV", 1920, 1080, Quality::High, true, 5),
+        ("Mobile", 1080, 1920, Quality::Normal, false, 3), ("Memory ball", 480, 480, Quality::Normal, false, 4)] {
+        h.get_by_label(name).scroll_to_me();
+        h.run();
+        h.get_by_label(name).click();
+        h.run();
+        let s = h.state();
+        assert_eq!((s.format.width, s.format.height, s.format.quality, s.fade, s.photo_seconds, s.fill),
+            (width, height, quality, fade, seconds, false), "{name}");
+    }
+}
+
+#[test]
+fn making_asks_first_and_a_new_video_starts_empty() {
+    use momentreel::app::Purpose;
+    let (mut a, dir) = app(Lang::En);
+    let video = dir.join("a.mp4");
+    std::fs::write(&video, "x").unwrap();
+    a.add_files([video.clone()]);
+    a.title = "Summer".into();
+    let mut h = harness(a);
     h.get_by_label("TV").click();
     h.run();
-    assert_eq!((h.state().format.width, h.state().format.height), (1920, 1080));
-    h.get_by_label("Memory ball").scroll_to_me();
+    h.get_by_label("Make video…").click();
     h.run();
-    h.get_by_label("Memory ball").click();
+    h.get_by_label("Is this right?");
+    h.get_by_label("1920 × 1080");
+    h.get_by_label("Adjust").click();
     h.run();
-    assert_eq!(h.state().format, Output::BALL);
+    assert_eq!(h.state().busy, Busy::Idle);
+    assert!(h.state().dialog.is_none());
+    h.get_by_label("New video").click();
+    h.run();
+    h.get_by_label("No").click();
+    h.run();
+    assert_eq!(h.state().files.len(), 1);
+    h.get_by_label("New video").click();
+    h.run();
+    h.get_by_label("Yes").click();
+    h.run();
+    let s = h.state();
+    assert!(s.files.is_empty() && s.title.is_empty() && !s.fade);
+    assert_eq!((s.purpose, s.format), (Purpose::Ball, momentreel::convert::Output::BALL));
+    assert!(video.is_file(), "the source stays");
 }
 
 #[test]
@@ -484,7 +508,7 @@ fn a_newer_version_is_offered_without_interrupting() {
 }
 
 #[test]
-fn a_size_is_advised_from_the_files_and_only_used_when_asked() {
+fn a_size_is_advised_from_the_files_for_the_chosen_device() {
     use momentreel::convert::Output;
     // The build machine has FFmpeg only in the folder that FFMPEG_DIR names, laid out as installed.
     let bin = std::env::var_os("FFMPEG_DIR").map(std::path::PathBuf::from);
@@ -508,9 +532,9 @@ fn a_size_is_advised_from_the_files_and_only_used_when_asked() {
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
     h.run();
-    h.get_by_label("Suits your files: Landscape 4K (3840 × 2160)");
-    assert_eq!(h.state().format, Output::BALL, "advice changes nothing by itself");
-    h.get_by_label("Use this").click();
+    assert_eq!(h.state().format, Output::BALL, "adding files changes nothing for the ball");
+    h.get_by_label("TV").click();
     h.run();
+    h.get_by_label("Advised: Landscape 4K (3840 × 2160)");
     assert_eq!((h.state().format.width, h.state().format.height), (3840, 2160));
 }

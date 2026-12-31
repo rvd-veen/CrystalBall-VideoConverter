@@ -25,12 +25,12 @@ Maak van losse video's en foto's één filmpje, met muziek, een titel en rustige
 
 1. **Sleep** je video's en foto's in het venster, of klik op **Selecteer video's en foto's** (daarna **+ Voeg toe**).
 2. **Kies waarvoor** en maak het mooi: volgorde, muziek, titel, overgang.
-3. Klik op **Maak video**. Nieuwsgierig? Doe eerst **Bekijk een proefje**.
+3. Klik op **Maak video…**, controleer het overzicht en geef akkoord. Nieuwsgierig? Doe eerst een **Korte demo**.
 4. Sluit je bol aan met USB en klik op **Zet op apparaat**. (Grijs? Dan is er nog geen apparaat met een map `VIDEO` gevonden.)
 
 ### 📸 Zo ziet het eruit
 
-**1. Je overzicht.** Links je video's en foto's als genummerde plaatjes met speelduur, rechts hoe de video wordt. Sleep om de volgorde te veranderen. Onderaan maak je eerst een proefje of meteen de video.
+**1. Je overzicht.** Links je video's en foto's als genummerde plaatjes met speelduur, rechts hoe de video wordt. Sleep om de volgorde te veranderen. Onderaan maak je eerst een korte demo of meteen de video. Met **Nieuwe video** begin je weer leeg.
 
 <p align="center"><img src="docs/screenshots/nl-overview.png" width="760" alt="Hoofdscherm met vier video's en foto's en rechts de keuzes"></p>
 
@@ -55,8 +55,8 @@ Maak van losse video's en foto's één filmpje, met muziek, een titel en rustige
 | 🎞️ **Samenvoegen** | Video's en foto's door elkaar tot één filmpje, de oudste eerst. Sleep om de volgorde te veranderen, of houd ze apart. |
 | ✂️ **Even bijwerken** | Kwartslag draaien, begin en eind kiezen, per foto de tijd instellen. |
 | 🌙 **Sfeer** | Rustige overgang via zwart, een titel aan het begin (tot 40 tekens) en je eigen muziek. |
-| 👀 **Eerst kijken** | Video's en foto's bekijken in de app, met een proefje van het begin. |
-| 📐 **Passend beeld** | Alles zichtbaar met zwarte randen, of het scherm vol. |
+| 👀 **Eerst kijken** | Video's en foto's bekijken in de app, met een korte demo van het begin. |
+| 📐 **Passend beeld** | *Alles zien* met zwarte randen, of *Vullen*. |
 | 🔍 **Scherp** | Van 480 × 480 tot 2K en 4K, met advies welk formaat bij je bestanden past. |
 | 🎨 **Zoals jij wilt** | Licht of donker, grotere tekst, lijst of plaatjes, Nederlands of Engels (onder **Meer**). |
 | 🖥️ **Elk scherm** | Breed, staand of een klein venster, met knoppen die ook met je vinger goed te raken zijn. |
@@ -89,7 +89,7 @@ Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte
 <summary><b>🔧 Alle details: formaten, muziek, fouten en mappen</b></summary>
 
 - **Video in:** MP4, MOV, AVI, MKV, WMV, WEBM, M4V en 3GP. **Foto's:** JPG, PNG, BMP, WEBP (nog geen HEIC).
-- **Uit:** MP4 (H.264, yuv420p, 30 fps, AAC), standaard 480 × 480. Onder **Meer instellingen** tot 4K (3840 × 2160, ook 2K) of staand 1080 × 1920, in drie kwaliteiten. Daar staat ook welk formaat bij je bestanden past; er verandert niets zonder dat jij het kiest.
+- **Uit:** MP4 (H.264, yuv420p, 30 fps, AAC), standaard 480 × 480. Kies je **Tv**, **Mobiel** of **Anders**, dan kies je ook formaat en kwaliteit, tot 4K (3840 × 2160, ook 2K) of staand 1080 × 1920, in drie kwaliteiten. Bij Tv en Mobiel is het aanbevolen formaat vooraf ingevuld; je kunt het altijd aanpassen.
 - **Foto's:** standaard 4 seconden, voor allemaal of per foto (1 tot 60).
 - **Muziek:** MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA, met apart volume voor muziek en video. Beveiligde muziek van streamingdiensten werkt niet.
 - **Tijdens het maken:** pauzeren, **stoppen en bewaren** wat klaar is, of annuleren. Je ziet snelheid en resterende tijd.
@@ -118,12 +118,12 @@ Turn loose videos and photos into one movie, with music, a title and gentle tran
 
 1. **Drag** your videos and photos into the window, or click **Select videos and photos** (afterwards **+ Add**).
 2. **Pick what it is for** and make it nice: order, music, title, transition.
-3. Click **Make video**. Curious? Try **Watch a sample** first.
+3. Click **Make video…**, check the summary and confirm. Curious? Try a **Short demo** first.
 4. Connect your ball with USB and click **Put on device**. (Greyed out? No device with a `VIDEO` folder has been found yet.)
 
 ### 📸 What it looks like
 
-**1. Your overview.** Videos and photos on the left as numbered thumbnails with their duration, how your video will be made on the right. Drag to change the order. At the bottom, watch a sample first or make the video straight away.
+**1. Your overview.** Videos and photos on the left as numbered thumbnails with their duration, how your video will be made on the right. Drag to change the order. At the bottom, watch a short demo first or make the video straight away.
 
 <p align="center"><img src="docs/screenshots/en-overview.png" width="760" alt="Main window with four videos and photos and the choices on the right"></p>
 
@@ -148,8 +148,8 @@ Turn loose videos and photos into one movie, with music, a title and gentle tran
 | 🎞️ **Combine** | Videos and photos in any mix as one movie, oldest first. Drag to reorder, or keep them separate. |
 | ✂️ **Quick fixes** | Turn a quarter, choose start and end, set the time per photo. |
 | 🌙 **Atmosphere** | A gentle transition through black, a title at the start (up to 40 characters) and your own music. |
-| 👀 **Look first** | Watch videos and photos inside the app, with a sample of the start. |
-| 📐 **A picture that fits** | Show everything with black bars, or fill the screen. |
+| 👀 **Look first** | Watch videos and photos inside the app, with a short demo of the start. |
+| 📐 **A picture that fits** | *Show all* with black bars, or *Fill*. |
 | 🔍 **Sharp** | From 480 × 480 up to 2K and 4K, with advice on the size that suits your files. |
 | 🎨 **Your way** | Light or dark, larger text, list or pictures, Dutch or English (under **More**). |
 | 🖥️ **Any screen** | Wide, upright or a small window, with buttons that are easy to hit with a finger. |
@@ -182,7 +182,7 @@ Not every model has been tested and sellers may differ. Try one short video firs
 <summary><b>🔧 All the details: formats, music, errors and folders</b></summary>
 
 - **Video in:** MP4, MOV, AVI, MKV, WMV, WEBM, M4V and 3GP. **Photos:** JPG, PNG, BMP, WEBP (no HEIC yet).
-- **Out:** MP4 (H.264, yuv420p, 30 fps, AAC), 480 × 480 by default. Under **More settings** up to 4K (3840 × 2160, also 2K) or portrait 1080 × 1920, in three qualities. It also shows which size suits your files; nothing changes unless you choose it.
+- **Out:** MP4 (H.264, yuv420p, 30 fps, AAC), 480 × 480 by default. Pick **TV**, **Mobile** or **Other** to choose size and quality, up to 4K (3840 × 2160, also 2K) or portrait 1080 × 1920, in three qualities. For TV and Mobile the advised size is filled in; you can always change it.
 - **Photos:** 4 seconds by default, for all at once or per photo (1 to 60).
 - **Music:** MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA, with separate volumes for music and video. Protected music from streaming services does not work.
 - **While making:** pause, **stop and keep** what is done, or cancel. Speed and time left are shown.
