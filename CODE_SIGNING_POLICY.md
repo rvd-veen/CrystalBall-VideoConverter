@@ -35,9 +35,10 @@ of their respective publishers and will not be signed as if they were our own.
 
 The application does not transfer personal information to other networked
 systems unless specifically requested by the user or the person installing or
-operating it. When the user manually checks for updates, the application
-contacts the public GitHub Releases service to check for a newer version and,
-if the user agrees, downloads the release installer.
+operating it, with one exception: at start it asks the public GitHub Releases
+service whether there is a newer version. This can be turned off under More, and
+a check can also be started by hand. The release installer is only downloaded
+after the user agrees.
 
 Third-party components and services have their own privacy policies and terms.
 

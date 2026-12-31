@@ -89,7 +89,7 @@ Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte
 - **Tijdens het maken:** pauzeren, **stoppen en bewaren** wat klaar is, of annuleren. Je ziet snelheid en resterende tijd.
 - **Lukt een bestand niet** bij het samenvoegen, dan zie je waarom en kies je overslaan of stoppen. Tijdelijke bestanden worden opgeruimd.
 - **Videokaart:** helpt op Windows met het lezen van video's. Lukt dat niet, dan doet de processor het (zie **Details**). Uit te zetten onder **Meer instellingen**.
-- **Updates:** alleen als je erom vraagt. Een gedownloade installer wordt alleen gestart als de SHA-256 klopt met die op GitHub.
+- **Updates:** de app kijkt bij het starten of er een nieuwe versie is (uit te zetten onder **Meer**). Downloaden gebeurt alleen na jouw akkoord, en de installer wordt alleen gestart als de SHA-256 klopt met die op GitHub.
 - **Eerder gemaakt:** je video's in de bewaarmap terugzien en afspelen.
 - **Programma:** `%ProgramFiles%\MomentReel` (een update blijft in de map waar de app al staat)
 - **Tijdelijke bestanden:** `%LOCALAPPDATA%\MomentReel\Temp`
@@ -176,7 +176,7 @@ Not every model has been tested and sellers may differ. Try one short video firs
 - **While making:** pause, **stop and keep** what is done, or cancel. Speed and time left are shown.
 - **A file that fails** while combining shows why, and you choose to skip it or stop. Temporary files are removed.
 - **Graphics card:** helps reading videos on Windows. If that fails, the processor does it (see **Details**). It can be switched off under **More settings**.
-- **Updates:** only when you ask. A downloaded installer is only started when its SHA-256 matches the one on GitHub.
+- **Updates:** the app looks for a new version at start (turn this off under **More**). Nothing is downloaded without your yes, and the installer is only started when its SHA-256 matches the one on GitHub.
 - **Made earlier:** see and play the videos in your save folder.
 - **Program:** `%ProgramFiles%\MomentReel` (an update stays in the folder the app is already in)
 - **Temporary files:** `%LOCALAPPDATA%\MomentReel\Temp`
