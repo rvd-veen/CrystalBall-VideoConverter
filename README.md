@@ -54,11 +54,20 @@ Maak van losse video's en foto's één filmpje, met muziek, een titel en rustige
 
 <sub>De beelden zijn verzonnen voorbeelden. Op jouw pc kan het lettertype iets anders zijn.</sub>
 
+### 🧠 Slimme volgorde
+
+Je hoeft niets te sorteren. MomentReel kijkt eerst naar de opnamedatum van de camera, dan naar datum en tijd in de bestandsnaam (telefoon, WhatsApp, Signal), dan naar het cameranummer (`DSC_0041` hoort vlak voor `DSC_0042`) en als laatste naar de datum van het bestand.
+
+- **?** de plek is een schatting: kijk of die klopt.
+- **!** jij hebt dit bestand buiten de datumvolgorde gezet. **Zet op datum** zet alles terug.
+
+De app verandert jouw eigen volgorde niet; nieuwe bestanden komen op hun datum ertussen.
+
 ### ✨ Wat kun je ermee?
 
 | | |
 |---|---|
-| 🎞️ **Samenvoegen** | Video's en foto's door elkaar tot één filmpje, de oudste eerst. Sleep om de volgorde te veranderen, of houd ze apart. |
+| 🎞️ **Samenvoegen** | Video's en foto's door elkaar tot één filmpje, vanzelf op volgorde van opname. Sleep om het zelf anders te doen, of houd ze apart. |
 | ✂️ **Even bijwerken** | Draaien, spiegelen, begin en eind kiezen, rechtzetten, helderheid, snelheid en geluid per video; per foto de tijd instellen. [Vergeleken met andere programma's](docs/vergelijking.md). |
 | 🌙 **Sfeer** | Rustige overgang via zwart, een titel aan het begin (tot 40 tekens) en je eigen muziek. |
 | 👀 **Eerst kijken** | Video's en foto's bekijken in de app, met een korte demo van het begin. |
@@ -153,11 +162,20 @@ Turn loose videos and photos into one movie, with music, a title and gentle tran
 
 <sub>The pictures are made-up examples. The font may look slightly different on your PC.</sub>
 
+### 🧠 Smart order
+
+Nothing to sort by hand. MomentReel looks at the camera's recording date first, then date and time in the file name (phone, WhatsApp, Signal), then the camera number (`DSC_0041` goes right before `DSC_0042`) and last the date of the file.
+
+- **?** the place is an estimate: check it.
+- **!** you moved this file out of date order. **Put in date order** puts everything back.
+
+The app does not change your own order; new files go in at their date.
+
 ### ✨ What can it do?
 
 | | |
 |---|---|
-| 🎞️ **Combine** | Videos and photos in any mix as one movie, oldest first. Drag to reorder, or keep them separate. |
+| 🎞️ **Combine** | Videos and photos in any mix as one movie, sorted by when they were taken. Drag to do it your own way, or keep them separate. |
 | ✂️ **Quick fixes** | Turn, mirror, choose start and end, straighten, brightness, speed and sound per video; set the time per photo. |
 | 🌙 **Atmosphere** | A gentle transition through black, a title at the start (up to 40 characters) and your own music. |
 | 👀 **Look first** | Watch videos and photos inside the app, with a short demo of the start. |

@@ -553,3 +553,25 @@ fn a_size_is_advised_from_the_files_for_the_chosen_device() {
     h.get_by_label("Advised: Landscape 4K (3840 × 2160)");
     assert_eq!((h.state().format.width, h.state().format.height), (3840, 2160));
 }
+
+#[test]
+fn another_order_is_shown_and_can_be_put_back() {
+    let (mut a, dir) = app(Lang::En);
+    std::fs::create_dir_all(&dir).unwrap();
+    let files: Vec<_> = ["IMG_20260101_100000.jpg", "IMG_20260102_100000.jpg", "IMG_20260103_100000.jpg"].iter().map(|n| dir.join(n)).collect();
+    for file in &files {
+        std::fs::write(file, b"x").unwrap();
+    }
+    a.add_files([files[0].clone(), files[2].clone()]);
+    a.move_to(1, 0);
+    // A file added to an own order goes in at its date.
+    a.add_files([files[1].clone()]);
+    assert_eq!(a.files, [files[1].clone(), files[2].clone(), files[0].clone()]);
+    assert_eq!(a.odd, [false, false, true]);
+    let mut h = harness(a);
+    h.get_by_label(&Msg::OddCount(1).text(Lang::En));
+    h.get_by_label(&Msg::PutByDate.text(Lang::En)).click();
+    h.run();
+    assert_eq!(h.state().files, files);
+    h.get_by_label(&Msg::AllByDate.text(Lang::En));
+}

@@ -147,6 +147,11 @@ pub fn setup_style(ctx: &egui::Context) {
     });
 }
 
+/// For things to look at, readable on both themes.
+fn amber(ui: &egui::Ui) -> egui::Color32 {
+    if ui.visuals().dark_mode { egui::Color32::from_rgb(255, 184, 77) } else { egui::Color32::from_rgb(150, 85, 0) }
+}
+
 fn small(ui: &mut egui::Ui, text: String) {
     let color = sub(ui);
     ui.add(egui::Label::new(egui::RichText::new(text).small().color(color)).wrap());
@@ -321,6 +326,8 @@ fn step(ui: &mut egui::Ui, enabled: bool, sign: &str, name: String) -> bool {
 
 /// What one line of a list shows.
 struct Item {
+    /// Something about its date deserves a look.
+    warn: bool,
     name: String,
     full: String,
     note: String,
@@ -369,8 +376,8 @@ fn row(ui: &mut egui::Ui, drag: Option<usize>, selected: bool, item: Item, click
             });
             *clicked |= thumbnail(ui, item.picture.as_ref(), item.video, 40.0, egui::Sense::click()).clicked();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let color = sub(ui);
-                ui.label(egui::RichText::new(&item.note).small().color(color));
+                let color = if item.warn { amber(ui) } else { sub(ui) };
+                ui.label(egui::RichText::new(&item.note).small().color(color)).on_hover_text(&item.full);
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     let sense = if drag.is_some() { egui::Sense::click_and_drag() } else { egui::Sense::click() };
                     let label = ui.add(egui::Label::new(item.name.as_str()).truncate().selectable(false).sense(sense))
@@ -1209,6 +1216,48 @@ impl App {
         ui.ctx().request_repaint_after(Duration::from_secs(1));
     }
 
+    /// Says whether the video follows the dates, and where it does not.
+    fn order_notice(&mut self, ui: &mut egui::Ui, idle: bool) {
+        if !self.combine || self.files.len() < 2 {
+            return;
+        }
+        let odd = self.odd.iter().filter(|&&odd| odd).count();
+        let unsure = self.sources.iter().filter(|s| s.unsure()).count();
+        if odd == 0 && unsure == 0 {
+            return small(ui, self.t(Msg::AllByDate));
+        }
+        ui.horizontal_wrapped(|ui| {
+            let color = amber(ui);
+            if odd > 0 {
+                ui.label(egui::RichText::new(self.t(Msg::OddCount(odd))).color(color));
+            }
+            if unsure > 0 {
+                ui.label(egui::RichText::new(self.t(Msg::UnsureCount(unsure))).color(color))
+                    .on_hover_text(self.t(Msg::UnsureHint));
+            }
+            if odd > 0 && ui.add_enabled(idle, egui::Button::new(self.t(Msg::PutByDate))).clicked() {
+                self.oldest_first();
+            }
+        });
+    }
+
+    /// Whether a line needs a look, and what is known about its date.
+    fn date_info(&self, i: usize) -> (bool, bool, String) {
+        let source = self.sources.get(i).copied().unwrap_or(convert::DateSource::File);
+        let odd = self.combine && self.odd.get(i).copied().unwrap_or(false);
+        let mut hint = self.t(match source {
+            convert::DateSource::Camera => Msg::DateFromCamera,
+            convert::DateSource::Name => Msg::DateFromName,
+            convert::DateSource::NameDay => Msg::DateFromNameDay,
+            convert::DateSource::Number => Msg::DateFromNumber,
+            convert::DateSource::File => Msg::DateFromFile,
+        });
+        if odd {
+            hint = format!("{}\n{hint}", self.t(Msg::OddHint));
+        }
+        (odd, source.unsure(), hint)
+    }
+
     /// The left side: the files of the new video, or the videos made earlier.
     fn list_side(&mut self, ui: &mut egui::Ui, fill_height: bool) {
         let idle = self.busy == Busy::Idle;
@@ -1273,6 +1322,7 @@ impl App {
                 }
             }
         });
+        self.order_notice(ui, idle);
         let search = self.search.to_lowercase();
         let files = self.files.clone();
         let wanted: Vec<usize> = (0..files.len()).filter(|&i| convert::file_name(&files[i]).to_lowercase().contains(&search)).collect();
@@ -1321,6 +1371,11 @@ impl App {
                             if self.edits.contains_key(file) {
                                 badge(ui, area.left_bottom() + egui::vec2(6.0, -6.0), egui::Align2::LEFT_BOTTOM, &self.t(Msg::Changed));
                             }
+                            let (odd, unsure, hint) = self.date_info(i);
+                            if odd || unsure {
+                                badge(ui, area.right_top() + egui::vec2(-6.0, 6.0), egui::Align2::RIGHT_TOP, if odd { "!" } else { "?" });
+                            }
+                            let response = response.on_hover_text(hint);
                             if movable {
                                 response.dnd_set_drag_payload(i);
                                 if response.dragged() {
@@ -1373,7 +1428,14 @@ impl App {
                 if self.edits.contains_key(file) {
                     note = format!("{} · {note}", self.t(Msg::Changed));
                 }
-                let item = Item { name: convert::file_name(file), full: file.display().to_string(), note, picture: pictures[i].clone(), video: !photo };
+                let (odd, unsure, hint) = self.date_info(i);
+                if unsure {
+                    note = format!("{} · {note}", self.t(Msg::DateUnsure));
+                }
+                if odd {
+                    note = format!("{} · {note}", self.t(Msg::NotByDate));
+                }
+                let item = Item { warn: odd || unsure, name: convert::file_name(file), full: format!("{}\n{hint}", file.display()), note, picture: pictures[i].clone(), video: !photo };
                 let mut clicked = false;
                 let mut checked = self.checked.contains(file);
                 let movable = idle && search.is_empty() && !self.selecting;
@@ -1483,7 +1545,7 @@ impl App {
         let mut play = None;
         egui::ScrollArea::vertical().id_salt("history").auto_shrink([false, true]).max_height(ui.available_height().max(240.0)).show(ui, |ui| {
             for (i, (file, date)) in files.iter().enumerate() {
-                let item = Item { name: convert::file_name(file), full: file.display().to_string(), note: self.date(*date), picture: pictures[i].clone(), video: true };
+                let item = Item { warn: false, name: convert::file_name(file), full: file.display().to_string(), note: self.date(*date), picture: pictures[i].clone(), video: true };
                 let mut clicked = false;
                 row(ui, None, self.showing.as_ref() == Some(file), item, &mut clicked, None);
                 if clicked {

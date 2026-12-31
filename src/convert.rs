@@ -382,16 +382,155 @@ pub fn is_photo(path: &Path) -> bool {
     has_extension(path, &PHOTO_EXTENSIONS)
 }
 
-/// When the video or photo was made: what the camera stored, otherwise the file date.
-pub fn made(path: &Path) -> Option<SystemTime> {
+/// Where the date of a file comes from, from most to least reliable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DateSource {
+    /// Stored by the camera in the file itself.
+    Camera,
+    /// Date and time in the file name, as phones and chat apps write them.
+    Name,
+    /// Only the day is in the file name.
+    NameDay,
+    /// Estimated from the camera number of a file whose date is known.
+    Number,
+    /// Nothing better than the date of the file, which changes when it is copied or edited.
+    File,
+}
+
+impl DateSource {
+    /// Worth a look by the user before trusting the place in the video.
+    pub fn unsure(self) -> bool {
+        matches!(self, DateSource::NameDay | DateSource::Number | DateSource::File)
+    }
+}
+
+/// A camera with an unset clock or a damaged file gives dates that mean nothing.
+fn plausible(time: SystemTime) -> bool {
+    let early = SystemTime::UNIX_EPOCH + Duration::from_secs(788_918_400); // 1995
+    time > early && time < SystemTime::now() + Duration::from_secs(2 * 86_400)
+}
+
+fn local(time: chrono::NaiveDateTime) -> Option<SystemTime> {
+    Some(time.and_local_timezone(chrono::Local).earliest()?.into())
+}
+
+/// When the video or photo was made, and how that is known.
+pub fn moment(path: &Path) -> Option<(SystemTime, DateSource)> {
     let stored = if is_photo(path) { taken(path) } else { recorded(path) };
-    stored.or_else(|| std::fs::metadata(path).and_then(|m| m.modified()).ok())
+    if let Some(time) = stored.filter(|t| plausible(*t)) {
+        return Some((time, DateSource::Camera));
+    }
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    if let Some((time, with_time)) = date_from_name(&stem) {
+        if let Some(time) = local(time).filter(|t| plausible(*t)) {
+            return Some((time, if with_time { DateSource::Name } else { DateSource::NameDay }));
+        }
+    }
+    let file = std::fs::metadata(path).and_then(|m| m.modified()).ok()?;
+    Some((file, DateSource::File))
+}
+
+/// Finds "20261228_190800", "2026-12-28 19.08.00", "IMG-20261228-WA0001" and the like.
+/// The second value tells whether the time of day was in the name too; without it noon is used.
+pub fn date_from_name(name: &str) -> Option<(chrono::NaiveDateTime, bool)> {
+    let runs: Vec<&str> = name.split(|c: char| !c.is_ascii_digit()).filter(|r| !r.is_empty()).collect();
+    let number = |text: &str| text.parse::<u32>().ok();
+    let day = |y: &str, m: &str, d: &str| {
+        let year = number(y).filter(|y| (1995..2100).contains(y))?;
+        chrono::NaiveDate::from_ymd_opt(year as i32, number(m)?, number(d)?)
+    };
+    let clock = |h: &str, m: &str, s: &str| chrono::NaiveTime::from_hms_opt(number(h)?, number(m)?, number(s)?);
+    // Six digits or more: HHMMSS, sometimes followed by milliseconds.
+    let joined = |t: &str| (t.len() == 6 || t.len() == 9).then(|| clock(&t[..2], &t[2..4], &t[4..6])).flatten();
+    for (i, run) in runs.iter().enumerate() {
+        let (date, rest) = match run.len() {
+            14 => (day(&run[..4], &run[4..6], &run[6..8]), None),
+            8 => (day(&run[..4], &run[4..6], &run[6..]), Some(i + 1)),
+            4 if runs.len() > i + 2 && runs[i + 1].len() == 2 && runs[i + 2].len() == 2 => (day(run, runs[i + 1], runs[i + 2]), Some(i + 3)),
+            _ => continue,
+        };
+        let Some(date) = date else { continue };
+        let time = match rest {
+            None => clock(&run[8..10], &run[10..12], &run[12..]),
+            Some(at) => runs.get(at).and_then(|r| joined(r)).or_else(|| match runs.get(at..at + 3) {
+                Some([h, m, s]) if h.len() == 2 && m.len() == 2 && s.len() == 2 => clock(h, m, s),
+                _ => None,
+            }),
+        };
+        let noon = chrono::NaiveTime::from_hms_opt(12, 0, 0)?;
+        return Some((date.and_time(time.unwrap_or(noon)), time.is_some()));
+    }
+    None
+}
+
+/// "IMG_1234" is ("img_", 1234): the series of a camera and the place in it.
+fn numbered(path: &Path) -> Option<(String, i64)> {
+    let stem = path.file_stem()?.to_string_lossy().to_lowercase();
+    let start = stem.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+    let digits = &stem[start..];
+    // Longer numbers are dates or identifiers, not a counter.
+    if !(3..=6).contains(&digits.len()) || start == 0 {
+        return None;
+    }
+    Some((stem[..start].to_string(), digits.parse().ok()?))
+}
+
+/// The dates of a whole selection. A file without any date of its own is placed next to
+/// the file of the same camera series with the nearest number.
+pub fn moments(files: &[PathBuf]) -> Vec<Option<(SystemTime, DateSource)>> {
+    let own: Vec<_> = files.iter().map(|f| moment(f)).collect();
+    let series: Vec<_> = files.iter().map(|f| numbered(f)).collect();
+    let known: Vec<(&str, i64, SystemTime)> = own.iter().zip(&series)
+        .filter_map(|(m, s)| match (m, s) {
+            (Some((time, DateSource::Camera | DateSource::Name)), Some((name, number))) => Some((name.as_str(), *number, *time)),
+            _ => None,
+        })
+        .collect();
+    own.iter().zip(&series)
+        .map(|(m, s)| {
+            let (Some((_, DateSource::File)), Some((name, number))) = (m, s) else { return *m };
+            let near = known.iter().filter(|(n, at, _)| *n == name.as_str() && (at - number).abs() <= 200)
+                .min_by_key(|(_, at, _)| (at - number).abs());
+            let Some(&(_, at, time)) = near else { return *m };
+            // A moment just before or after that file, in the order of the numbers.
+            let step = Duration::from_millis((number - at).unsigned_abs());
+            Some((if *number > at { time + step } else { time - step }, DateSource::Number))
+        })
+        .collect()
+}
+
+/// Marks the files that break the order of date: as few as possible, so one dragged
+/// file is marked and not everything it passed.
+pub fn out_of_order(dates: &[Option<SystemTime>]) -> Vec<bool> {
+    // The longest run that does keep the order.
+    let mut ends: Vec<usize> = Vec::new();
+    let mut before = vec![None; dates.len()];
+    for (i, date) in dates.iter().enumerate() {
+        let at = ends.partition_point(|&e| dates[e] <= *date);
+        before[i] = at.checked_sub(1).map(|p| ends[p]);
+        if at == ends.len() {
+            ends.push(i);
+        } else {
+            ends[at] = i;
+        }
+    }
+    let mut odd = vec![true; dates.len()];
+    let mut next = ends.last().copied();
+    while let Some(i) = next {
+        odd[i] = false;
+        next = before[i];
+    }
+    odd
+}
+
+/// When the video or photo was made: what the camera stored, the file name, else the file date.
+pub fn made(path: &Path) -> Option<SystemTime> {
+    moment(path).map(|(time, _)| time)
 }
 
 fn taken(path: &Path) -> Option<SystemTime> {
     let text = photo::exif(path).taken?;
-    let local = chrono::NaiveDateTime::parse_from_str(&text, "%Y:%m:%d %H:%M:%S").ok()?;
-    Some(local.and_local_timezone(chrono::Local).earliest()?.into())
+    local(chrono::NaiveDateTime::parse_from_str(&text, "%Y:%m:%d %H:%M:%S").ok()?)
 }
 
 pub fn file_name(path: &Path) -> String {
@@ -400,7 +539,15 @@ pub fn file_name(path: &Path) -> String {
 
 /// Oldest first, so that the most recent one ends up last.
 pub fn sort_oldest_first(files: &mut [PathBuf]) {
-    files.sort_by_cached_key(|f| made(f).unwrap_or(SystemTime::UNIX_EPOCH));
+    let dates = moments(files);
+    let mut dated: Vec<_> = files.iter().zip(dates)
+        .map(|(f, m)| (m.map_or(SystemTime::UNIX_EPOCH, |(time, _)| time), file_name(f).to_lowercase(), f.clone()))
+        .collect();
+    // Taken in the same second (a burst): the camera numbers them.
+    dated.sort();
+    for (slot, (_, _, file)) in files.iter_mut().zip(dated) {
+        *slot = file;
+    }
 }
 
 /// Recording time stored in MP4, MOV, M4V and 3GP files (`moov/mvhd`). It survives copying,

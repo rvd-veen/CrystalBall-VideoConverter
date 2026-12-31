@@ -20,8 +20,8 @@ fn recording_date_in_the_file_wins_over_the_file_date() {
     let dir = std::env::temp_dir().join(format!("cbvc-date-{}", uuid::Uuid::new_v4().simple()));
     std::fs::create_dir_all(&dir).unwrap();
     let (newer, older, plain) = (dir.join("newer.mp4"), dir.join("older.mov"), dir.join("plain.avi"));
-    std::fs::write(&older, movie(1_000_000)).unwrap();
-    std::fs::write(&newer, movie(2_000_000)).unwrap();
+    std::fs::write(&older, movie(1_600_000_000)).unwrap();
+    std::fs::write(&newer, movie(1_700_000_000)).unwrap();
     std::fs::write(&plain, "x").unwrap();
     assert_eq!(recorded(&plain), None);
     // The file without a recording date counts with its file date, which is today.
@@ -166,4 +166,74 @@ fn settings_move_from_the_old_app_folder_without_replacing_anything() {
     assert_eq!(std::fs::read_to_string(new.join("settings.json")).unwrap(), "old");
     assert!(old.join("settings.json").exists());
     std::fs::remove_dir_all(local).unwrap();
+}
+
+#[test]
+fn dates_are_read_from_the_names_phones_and_chat_apps_use() {
+    use momentreel::convert::date_from_name;
+    let read = |name: &str| date_from_name(name).map(|(date, time)| (date.format("%Y-%m-%d %H:%M:%S").to_string(), time));
+    let exact = Some(("2026-12-28 19:08:05".to_string(), true));
+    for name in ["IMG_20261228_190805", "PXL_20261228_190805123", "VID20261228190805", "2026-12-28 19.08.05", "Screenshot_2026-12-28-19-08-05-12",
+        "signal-2026-12-28-190805", "WhatsApp Video 2026-12-28 at 19.08.05"] {
+        assert_eq!(read(name), exact, "{name}");
+    }
+    assert_eq!(read("IMG-20261228-WA0001"), Some(("2026-12-28 12:00:00".to_string(), false)));
+    for name in ["DSC01234", "vakantie 2026", "12345678", "clip-20261340"] {
+        assert_eq!(read(name), None, "{name}");
+    }
+}
+
+#[test]
+fn only_the_file_that_was_moved_is_marked_as_out_of_order() {
+    use momentreel::convert::out_of_order;
+    let day = |d: u64| Some(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(d * 86_400));
+    assert_eq!(out_of_order(&[day(1), day(2), day(2), day(3)]), [false; 4]);
+    assert_eq!(out_of_order(&[day(9), day(1), day(2), day(3)]), [true, false, false, false]);
+    assert_eq!(out_of_order(&[day(1), day(3), day(4), day(2)]), [false, false, false, true]);
+    assert!(out_of_order(&[]).is_empty());
+}
+
+#[test]
+fn a_file_without_a_camera_date_is_sorted_by_its_name() {
+    use momentreel::convert::{moment, sort_oldest_first, DateSource};
+    let dir = temp("names");
+    let late = dir.join("IMG-20260301-WA0001.jpg");
+    let early = dir.join("IMG_20250301_101500.jpg");
+    let unknown = dir.join("foto.jpg");
+    for file in [&late, &early, &unknown] {
+        std::fs::write(file, b"not really a photo").unwrap();
+    }
+    assert_eq!(moment(&late).unwrap().1, DateSource::NameDay);
+    assert_eq!(moment(&early).unwrap().1, DateSource::Name);
+    assert_eq!(moment(&unknown).unwrap().1, DateSource::File);
+    let mut files = vec![unknown.clone(), late.clone(), early.clone()];
+    sort_oldest_first(&mut files);
+    assert_eq!(files[..2], [early, late]);
+}
+
+#[test]
+fn without_any_date_the_camera_number_gives_the_place() {
+    use momentreel::convert::{moments, sort_oldest_first, DateSource};
+    let dir = temp("numbers");
+    // Only one of the files of this camera has a date, the middle one.
+    let first = dir.join("DSC_0041.jpg");
+    let dated = dir.join("DSC_0042.jpg");
+    let last = dir.join("DSC_0043.jpg");
+    for file in [&first, &last] {
+        std::fs::write(file, b"x").unwrap();
+    }
+    let mut jpeg = vec![0xFF, 0xD8, 0xFF, 0xE1];
+    let mut tiff = b"MM\0\x2a\0\0\0\x08\0\x01\x01\x32\0\x02\0\0\0\x14\0\0\0\x1a\0\0\0\0".to_vec();
+    tiff.extend_from_slice(b"2024:05:01 12:00:00\0");
+    jpeg.extend_from_slice(&((tiff.len() + 8) as u16).to_be_bytes());
+    jpeg.extend_from_slice(b"Exif\0\0");
+    jpeg.extend(tiff);
+    std::fs::write(&dated, jpeg).unwrap();
+    let found = moments(&[first.clone(), dated.clone(), last.clone()]);
+    assert_eq!(found[1].unwrap().1, DateSource::Camera);
+    assert_eq!(found[0].unwrap().1, DateSource::Number);
+    assert!(found[0].unwrap().0 < found[1].unwrap().0 && found[1].unwrap().0 < found[2].unwrap().0);
+    let mut files = vec![last.clone(), first.clone(), dated.clone()];
+    sort_oldest_first(&mut files);
+    assert_eq!(files, [first, dated, last]);
 }

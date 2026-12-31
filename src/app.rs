@@ -191,6 +191,9 @@ pub struct App {
     pub music_volume: u32,
     pub video_volume: u32,
     dates: Vec<Option<SystemTime>>,
+    /// How each date is known, and which files break the order of date.
+    pub sources: Vec<convert::DateSource>,
+    pub odd: Vec<bool>,
     pub history: Vec<(PathBuf, SystemTime)>,
     history_folder: String,
     focused: bool,
@@ -321,6 +324,8 @@ impl App {
             music_volume: 30,
             video_volume: 100,
             dates: Vec::new(),
+            sources: Vec::new(),
+            odd: Vec::new(),
             history: Vec::new(),
             history_folder: String::new(),
             focused: true,
@@ -382,7 +387,10 @@ impl App {
 
     /// Keeps the dates shown next to the videos in step with the list.
     fn list_changed(&mut self) {
-        self.dates = self.files.iter().map(|f| convert::made(f)).collect();
+        let moments = convert::moments(&self.files);
+        self.dates = moments.iter().map(|m| m.map(|(date, _)| date)).collect();
+        self.sources = moments.iter().map(|m| m.map_or(convert::DateSource::File, |(_, source)| source)).collect();
+        self.odd = convert::out_of_order(&self.dates);
         self.missing = self.files.iter().filter(|f| !f.is_file()).cloned().collect();
         for file in &self.files {
             if !self.sizes.contains_key(file) {
@@ -481,7 +489,7 @@ impl App {
 
     pub fn add_files(&mut self, paths: impl IntoIterator<Item = PathBuf>) {
         let key = |p: &PathBuf| p.to_string_lossy().to_lowercase();
-        let mut added = 0;
+        let mut added = Vec::new();
         self.skipped.clear();
         for path in paths {
             // A dropped song becomes the background music.
@@ -495,15 +503,29 @@ impl App {
                 continue;
             }
             let path = std::path::absolute(&path).unwrap_or(path);
-            if self.files.iter().any(|f| key(f) == key(&path)) {
+            if self.files.iter().chain(&added).any(|f| key(f) == key(&path)) {
                 continue;
             }
-            self.files.push(path);
-            added += 1;
+            added.push(path);
         }
-        if self.combine && !self.manual_order && added > 0 {
-            convert::sort_oldest_first(&mut self.files);
+        if self.combine && self.manual_order {
+            // The user's order stays; new files go in at their date.
+            convert::sort_oldest_first(&mut added);
+            let all: Vec<PathBuf> = self.files.iter().chain(&added).cloned().collect();
+            let mut dates: Vec<_> = convert::moments(&all).into_iter().map(|m| m.map(|(date, _)| date)).collect();
+            let new_dates = dates.split_off(self.files.len());
+            for (file, date) in added.iter().zip(new_dates) {
+                let at = dates.iter().position(|d| *d > date).unwrap_or(dates.len());
+                self.files.insert(at, file.clone());
+                dates.insert(at, date);
+            }
+        } else {
+            self.files.extend(added.iter().cloned());
+            if self.combine && !added.is_empty() {
+                convert::sort_oldest_first(&mut self.files);
+            }
         }
+        let added = added.len();
         self.list_changed();
         let skipped = self.skipped.len();
         if added == 0 && skipped == 0 && self.music.is_some() && matches!(self.status, Msg::MusicSet(_)) {
