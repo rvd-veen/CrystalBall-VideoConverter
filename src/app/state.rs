@@ -206,7 +206,7 @@ impl App {
         let request = Request {
             ffmpeg: tools.ffmpeg,
             source,
-            turns: edit.turns,
+            edit,
             fill: self.fill,
             shape: (self.format.width, self.format.height),
             from,
@@ -453,7 +453,7 @@ impl App {
             } else if let Some(length) = self.lengths.get(file) {
                 let edit = self.edits.get(file).copied().unwrap_or_default();
                 let length = length.unwrap_or(0.0);
-                seconds += (edit.end.unwrap_or(length).min(length) - edit.start).max(0.0);
+                seconds += (edit.end.unwrap_or(length).min(length) - edit.start).max(0.0) / edit.speed.factor();
                 totals.measured += 1;
             }
         }
@@ -481,6 +481,8 @@ impl App {
             let edit = self.edits.get(file).copied().unwrap_or_default();
             serde_json::json!({
                 "path": path(file), "turns": edit.turns, "start": edit.start, "end": edit.end,
+                "mirror": edit.mirror, "tilt": edit.tilt, "light": edit.light, "mute": edit.mute,
+                "speed": edit.speed.factor(),
                 "seconds": self.own_seconds.get(file),
             })
         }).collect();
@@ -504,6 +506,15 @@ impl App {
                 turns: (number(&item["turns"], 0) % 4) as u8,
                 start: item["start"].as_f64().unwrap_or(0.0).max(0.0),
                 end: item["end"].as_f64(),
+                mirror: flag(&item["mirror"], false),
+                tilt: item["tilt"].as_i64().unwrap_or(0).clamp((-convert::TILT).into(), convert::TILT.into()) as i8,
+                light: item["light"].as_i64().unwrap_or(0).clamp(-1, 1) as i8,
+                mute: flag(&item["mute"], false),
+                speed: match item["speed"].as_f64() {
+                    Some(f) if f < 1.0 => convert::Speed::Slow,
+                    Some(f) if f > 1.0 => convert::Speed::Fast,
+                    _ => convert::Speed::Normal,
+                },
             };
             if edit != Default::default() {
                 self.edits.insert(file.clone(), edit);

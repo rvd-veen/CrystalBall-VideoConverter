@@ -278,7 +278,7 @@ fn choosing_a_file_shows_its_own_choices_and_they_can_be_undone() {
     h.get_by_label("clip.mp4").click();
     h.run();
     assert_eq!(h.state().selected.as_ref(), Some(&video));
-    h.get_by_label("Turn a quarter").click();
+    h.get_by_label("Turn").click();
     h.run();
     assert_eq!(h.state().edits[&video].turns, 1);
     h.get_by_label("Put back as it was").click();
@@ -438,7 +438,7 @@ fn the_list_and_what_was_done_with_it_survive_closing() {
     }
     a.add_files(names.clone());
     a.sort(momentreel::app::Order::Newest);
-    a.edits.insert(names[0].clone(), momentreel::convert::Edit { turns: 1, start: 2.0, end: Some(5.0) });
+    a.edits.insert(names[0].clone(), momentreel::convert::Edit { turns: 1, start: 2.0, end: Some(5.0), ..Default::default() });
     a.title = "Zomer".into();
     let order = a.files.clone();
     a.keep_list();

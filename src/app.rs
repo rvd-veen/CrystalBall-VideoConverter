@@ -238,6 +238,8 @@ pub struct App {
     saved: Option<(Settings, Lang)>,
     /// Changes per file; the files themselves are never touched.
     pub edits: HashMap<PathBuf, convert::Edit>,
+    /// Whether the extra changes are open in the edit panel.
+    pub more_edits: bool,
     pub fade: bool,
     pub title: String,
     pub title_on_picture: bool,
@@ -284,6 +286,7 @@ impl App {
             settings,
             saved: None,
             edits: HashMap::new(),
+            more_edits: false,
             fade: false,
             title: String::new(),
             title_on_picture: false,

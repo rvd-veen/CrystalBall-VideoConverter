@@ -24,8 +24,8 @@ const STOP: u8 = 3;
 pub struct Request {
     pub ffmpeg: PathBuf,
     pub source: PathBuf,
-    /// Quarter turns clockwise.
-    pub turns: u8,
+    /// Turning, mirroring, straightening and brightness; speed and sound show in the sample.
+    pub edit: convert::Edit,
     pub fill: bool,
     /// Width and height of the video that will be made; sets the shape of the picture.
     pub shape: (u32, u32),
@@ -61,7 +61,7 @@ impl Request {
     fn video(&self) -> Command {
         let (width, height) = self.size();
         let output = convert::Output { width, height, quality: convert::Quality::Normal };
-        let mut filter = convert::video_filter(self.fill, &output).replacen("scale=", &format!("{}scale=", convert::quarter_turns(self.turns)), 1);
+        let mut filter = convert::video_filter(self.fill, &output).replacen("scale=", &format!("{}scale=", convert::picture_filter(&self.edit)), 1);
         let mut command = self.input();
         if convert::is_photo(&self.source) {
             filter = format!("sidedata=mode=delete,{}{filter}", convert::turn_filter(&self.source));

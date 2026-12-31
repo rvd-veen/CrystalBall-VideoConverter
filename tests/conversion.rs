@@ -449,7 +449,7 @@ fn turning_cutting_and_fading_change_only_the_result() {
         sample(&source, "640x360", 6, true);
         let before = std::fs::read(&source).unwrap();
         let mut job = job(&dir, vec![source.clone()], false, combine);
-        job.edits = vec![convert::Edit { turns: 1, start: 1.0, end: Some(3.0) }];
+        job.edits = vec![convert::Edit { turns: 1, start: 1.0, end: Some(3.0), ..Default::default() }];
         job.fade = true;
         let events = run(&job, &AtomicBool::new(false));
         assert!(matches!(events.last(), Some(Event::Finished { ok: 1, failed: 0, .. })), "{events:?}");
@@ -457,6 +457,35 @@ fn turning_cutting_and_fading_change_only_the_result() {
         assert_device_format(made, "");
         assert!((seconds(made) - 2.0).abs() < 0.3, "{}", seconds(made));
         assert_eq!(std::fs::read(&source).unwrap(), before);
+    }
+}
+
+#[test]
+fn every_change_together_keeps_the_format_and_follows_the_speed() {
+    for (speed, expected) in [(convert::Speed::Fast, 2.0), (convert::Speed::Slow, 8.0)] {
+        for (combine, audio) in [(false, true), (true, false)] {
+            let dir = temp();
+            let source = dir.join("long.mp4");
+            sample(&source, "640x360", 6, audio);
+            let photo = dir.join("photo.jpg");
+            let made = std::process::Command::new(exe("ffmpeg")).args(["-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=300x500", "-frames:v", "1"]).arg(&photo).status().unwrap();
+            assert!(made.success());
+            let mut sources = vec![source.clone()];
+            if combine {
+                sources.push(photo.clone());
+            }
+            let edit = convert::Edit { turns: 1, start: 1.0, end: Some(5.0), mirror: true, tilt: -15, speed, light: 1, mute: true };
+            let mut job = job(&dir, sources, false, combine);
+            job.edits = vec![edit; job.sources.len()];
+            job.seconds = vec![2; job.sources.len()];
+            job.fade = true;
+            let events = run(&job, &AtomicBool::new(false));
+            assert!(matches!(events.last(), Some(Event::Finished { ok: 1, failed: 0, .. })), "{events:?}");
+            let made = &files(&job.destination)[0];
+            assert_device_format(made, "");
+            let expected = expected + if combine { 2.0 } else { 0.0 };
+            assert!((seconds(made) - expected).abs() < 0.4, "{speed:?} {combine}: {}", seconds(made));
+        }
     }
 }
 
@@ -505,7 +534,7 @@ fn the_player_gives_pictures_of_the_chosen_part() {
     let dir = temp();
     let source = dir.join("clip.mp4");
     sample(&source, "640x360", 3, true);
-    let request = Request { ffmpeg: exe("ffmpeg"), source, turns: 1, fill: false, shape: (480, 480), from: 1.0, until: Some(1.5), playing: true };
+    let request = Request { ffmpeg: exe("ffmpeg"), source, edit: convert::Edit { turns: 1, ..Default::default() }, fill: false, shape: (480, 480), from: 1.0, until: Some(1.5), playing: true };
     assert_eq!(request.size(), (640, 640));
     let mut player = Player::open(request, || {}).unwrap();
     let (started, mut pictures) = (Instant::now(), 0);

@@ -614,7 +614,7 @@ impl App {
         }
         let label = self.t(Msg::MoreSettings);
         let color = link(ui);
-        if ui.add(egui::Button::new(egui::RichText::new(label).color(color)).selected(self.more_settings).frame_when_inactive(false)).clicked() {
+        if ui.add(egui::Button::new(egui::RichText::new(label).color(color)).frame(false)).clicked() {
             self.more_settings = !self.more_settings;
         }
         if self.more_settings {
@@ -918,9 +918,16 @@ impl App {
         }
         let mut edit = self.edits.get(&file).copied().unwrap_or_default();
         let before = edit;
-        if wide(ui, true, self.t(Msg::Turn), false).clicked() {
-            edit.turns = (edit.turns + 1) % 4;
-        }
+        ui.columns(2, |columns| {
+            if wide(&mut columns[0], true, self.t(Msg::Turn), false).clicked() {
+                edit.turns = (edit.turns + 1) % 4;
+            }
+            let size = egui::vec2(columns[1].available_width(), 32.0);
+            let mirror = egui::Button::new(self.t(Msg::Mirror)).selected(edit.mirror).frame_when_inactive(true);
+            if columns[1].add_sized(size, mirror).clicked() {
+                edit.mirror = !edit.mirror;
+            }
+        });
         // Where the picture should be shown after moving a slider.
         let mut look_at = None;
         if photo {
@@ -959,7 +966,37 @@ impl App {
             }
             edit.start = start;
             edit.end = (end < length - 0.05).then_some(end);
-            small(ui, self.t(Msg::Keeping(clock(end - start))));
+            small(ui, self.t(Msg::Keeping(clock((end - start) / edit.speed.factor()))));
+        }
+        let color = link(ui);
+        let label = egui::RichText::new(self.t(Msg::MoreEdits)).color(color);
+        if ui.add(egui::Button::new(label).frame(false)).clicked() {
+            self.more_edits = !self.more_edits;
+        }
+        if self.more_edits {
+            ui.label(self.t(Msg::Tilt));
+            ui.spacing_mut().slider_width = ui.available_width() - 80.0;
+            let limit = convert::TILT;
+            ui.add(egui::Slider::new(&mut edit.tilt, -limit..=limit).suffix("°"));
+            if edit.tilt != 0 {
+                small(ui, self.t(Msg::TiltHint));
+            }
+            let choices = [(-1i8, self.t(Msg::Darker)), (0, self.t(Msg::AsItIs)), (1, self.t(Msg::Lighter))];
+            if let Some(v) = setting(ui, self.t(Msg::Brightness), edit.light, &choices) {
+                edit.light = v;
+            }
+            if !photo {
+                use convert::Speed;
+                let choices = [(Speed::Slow, self.t(Msg::Slower)), (Speed::Normal, self.t(Msg::AsItIs)), (Speed::Fast, self.t(Msg::Faster))];
+                if let Some(v) = setting(ui, self.t(Msg::SpeedLabel), edit.speed, &choices) {
+                    edit.speed = v;
+                }
+                let mut sound = !edit.mute;
+                if switch(ui, &mut sound, &self.t(Msg::OwnSound)).changed() {
+                    edit.mute = !sound;
+                }
+                small(ui, self.t(Msg::SampleShows));
+            }
         }
         let color = link(ui);
         if self.edits.contains_key(&file) && text_button(ui, self.t(Msg::PutBack), color) {
@@ -1272,7 +1309,7 @@ impl App {
                             } else {
                                 self.lengths.get(file).copied().flatten().map(|length| {
                                     let edit = self.edits.get(file).copied().unwrap_or_default();
-                                    let kept = (edit.end.unwrap_or(length).min(length) - edit.start).max(0.0);
+                                    let kept = (edit.end.unwrap_or(length).min(length) - edit.start).max(0.0) / edit.speed.factor();
                                     clock(kept.round()).trim_end_matches(".0").to_string()
                                 })
                             };
