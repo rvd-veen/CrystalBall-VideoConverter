@@ -241,3 +241,17 @@ mod imp {
 }
 
 pub use imp::*;
+
+/// Whether the system speaks Dutch; every other language gets English.
+pub fn system_dutch() -> bool {
+    #[cfg(windows)]
+    {
+        // The last ten bits are the language; 0x13 is Dutch.
+        unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() & 0x3ff == 0x13 }
+    }
+    #[cfg(not(windows))]
+    {
+        ["LC_ALL", "LC_MESSAGES", "LANG"].iter().filter_map(|name| std::env::var(name).ok()).find(|v| !v.is_empty())
+            .is_some_and(|v| v.to_lowercase().starts_with("nl"))
+    }
+}

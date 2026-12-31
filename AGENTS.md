@@ -62,7 +62,7 @@ The app must write user data only to user-writable locations, not into Program F
 
 - All user-facing text is in `src/i18n.rs`. Each `Msg` variant has a Dutch and an English form; the compiler rejects a missing one.
 - Put messages inside other messages as `Msg`, not as already translated text.
-- Dutch is the default; `--lang en` starts in English.
+- A Dutch system starts in Dutch (as spoken in the Netherlands, not Flemish), every other in English; the choice in the app is remembered and `--lang` wins.
 - Installer text is configured separately in the `.iss` file; update both languages.
 
 ## 7. Code map and process notes
@@ -75,7 +75,8 @@ The app must write user data only to user-writable locations, not into Program F
 - Moves use `MoveFileExW` without the replace flag. Do not use `std::fs::rename`, which overwrites.
 - Videos given as command-line arguments are added to the list.
 - The list, its order, edits, title and music are kept in `list.json` next to `settings.json` and restored at the next start. The format stays the memory ball at every start.
-- Optional, off by default: making the video with the graphics card (`h264_qsv`, `h264_nvenc`, `h264_amf`). Each encoder is tried first and, for small sizes, must give a Baseline profile up to level 3.0. All parts of a combined video come from one encoder; when the card fails, the finished parts are made again with libx264. Not yet tested on real cards or on the memory ball.
+- On by default (owner, 3.3.0): making the video with the graphics card (`h264_qsv`, `h264_nvenc`, `h264_amf`). Each encoder is tried first and, for small sizes, must give a Baseline profile up to level 3.0. All parts of a combined video come from one encoder; when the card fails, the finished parts are made again with libx264. The owner reports it works on his PC.
+- Transitions: with `Job::blend` set, parts get a full picture every 0.5 s, are cut there without re-encoding, and only the half-second dissolve is encoded again.
 - Only one instance runs (named mutex). A second start hands its files over through the temp folder and brings the first window forward.
 - The taskbar button shows progress (`ITaskbarList3`) and lights up when a question or the end of the work waits in a window that is not in front.
 - FFmpeg is pinned by version and SHA-256 in the workflow; update both together, and the build notice with them.

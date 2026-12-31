@@ -22,6 +22,7 @@ enum Pick {
     Files,
     Output,
     Music,
+    TitlePicture,
 }
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -250,6 +251,10 @@ pub struct App {
     pub more_edits: bool,
     pub more_music: bool,
     pub fade: bool,
+    /// Dissolve between pictures like a film director does; goes before `fade`.
+    pub director: bool,
+    /// The user's own picture behind the title.
+    pub title_picture: Option<PathBuf>,
     /// Gentle transitions and photos that move.
     pub lively: bool,
     pub title: String,
@@ -300,6 +305,8 @@ impl App {
             more_edits: false,
             more_music: false,
             fade: false,
+            director: true,
+            title_picture: None,
             lively: false,
             title: String::new(),
             title_on_picture: false,
@@ -686,10 +693,11 @@ impl App {
             encoders: if self.card_encode { convert::CARD_ENCODERS.to_vec() } else { Vec::new() },
             card_fails_at: None,
             edits: sources.iter().map(|f| self.edits.get(f).copied().unwrap_or_default()).collect(),
-            fade: self.fade,
+            fade: self.fade || self.director,
+            blend: self.dissolves(&sources),
             motion: self.lively,
             title: (self.combine && !self.title.trim().is_empty())
-                .then(|| convert::Title { text: self.title.clone(), on_picture: self.title_on_picture }),
+                .then(|| convert::Title { text: self.title.clone(), on_picture: self.title_on_picture, picture: self.title_picture.clone() }),
             limit: None,
             sources,
         }
@@ -1060,7 +1068,7 @@ impl App {
             (self.t(Msg::SizeLabel), format!("{} × {}", self.format.width, self.format.height)),
             (self.t(Msg::QualityLabel), self.t(quality)),
             (self.t(Msg::Picture), self.t(if self.fill { Msg::Fill } else { Msg::Fit })),
-            (self.t(Msg::Transition), self.t(if self.fade { Msg::Gentle } else { Msg::None })),
+            (self.t(Msg::Transition), self.t(if self.director { Msg::Director } else if self.fade { Msg::Gentle } else { Msg::None })),
         ];
         if self.files.iter().any(|f| convert::is_photo(f)) {
             rows.push((self.t(Msg::RowPhoto), self.t(Msg::Seconds(self.photo_seconds))));
@@ -1106,6 +1114,17 @@ impl App {
         }
         if let Some(file) = dialog.pick_file() {
             self.set_music(file);
+        }
+    }
+
+    fn pick_title_picture(&mut self, frame: &eframe::Frame) {
+        let dialog = rfd::FileDialog::new()
+            .set_parent(frame)
+            .set_title(self.t(Msg::ChoosePicture))
+            .add_filter(self.t(Msg::PhotoFiles), &convert::PHOTO_EXTENSIONS);
+        if let Some(file) = dialog.pick_file() {
+            self.title_picture = Some(file);
+            self.title_on_picture = false;
         }
     }
 
@@ -1272,6 +1291,7 @@ impl eframe::App for App {
             Some(Pick::Files) => self.pick_files(frame),
             Some(Pick::Output) => self.pick_output(frame),
             Some(Pick::Music) => self.pick_music(frame),
+            Some(Pick::TitlePicture) => self.pick_title_picture(frame),
             None => {}
         }
         self.handle_window(ctx);

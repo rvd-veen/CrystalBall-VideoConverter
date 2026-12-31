@@ -427,6 +427,8 @@ impl App {
         self.music_repeat = true;
         self.title.clear();
         self.title_on_picture = false;
+        self.title_picture = None;
+        self.director = true;
         self.title_open = false;
         self.selected = None;
         self.selecting = false;
@@ -448,6 +450,28 @@ impl App {
     }
 
     /// How long a file lasts in the video; `None` while a video is still being measured.
+    /// Where one file goes over into the next: within one moment they dissolve, after more than
+    /// six hours the picture goes through black first. Empty when this is not asked for.
+    pub fn dissolves(&self, sources: &[PathBuf]) -> Vec<bool> {
+        if !self.director || !self.combine || sources.len() < 2 && self.title.trim().is_empty() {
+            return Vec::new();
+        }
+        let date = |file: &PathBuf| self.files.iter().position(|f| f == file).and_then(|i| self.dates.get(i).copied().flatten());
+        (0..sources.len()).map(|i| i > 0 && match (date(&sources[i - 1]), date(&sources[i])) {
+            (Some(a), Some(b)) => a.duration_since(b).or_else(|_| b.duration_since(a)).is_ok_and(|gap| gap.as_secs() < 6 * 3600),
+            _ => true,
+        }).collect()
+    }
+
+    /// The seconds each file shares with what comes before it.
+    pub fn overlaps(&self) -> Vec<f64> {
+        let mut blend = self.dissolves(&self.files);
+        if let Some(first) = blend.first_mut() {
+            *first = !self.title.trim().is_empty();
+        }
+        (0..self.files.len()).map(|i| if blend.get(i) == Some(&true) { convert::BLEND } else { 0.0 }).collect()
+    }
+
     pub fn part_seconds(&self, file: &std::path::Path) -> Option<f64> {
         if convert::is_photo(file) {
             return Some(f64::from(self.seconds(file)));
@@ -460,10 +484,10 @@ impl App {
     pub fn totals(&self) -> Totals {
         let mut totals = Totals { bytes_now: 0, result: None, measured: 0 };
         let mut seconds = 0.0;
-        for file in &self.files {
+        for (file, shared) in self.files.iter().zip(self.overlaps()) {
             totals.bytes_now += self.sizes.get(file).copied().unwrap_or(0);
             if let Some(lasts) = self.part_seconds(file) {
-                seconds += lasts;
+                seconds += (lasts - shared).max(0.0);
                 totals.measured += 1;
             }
         }
@@ -500,7 +524,7 @@ impl App {
             "files": files, "own_order": self.manual_order, "photo_seconds": self.photo_seconds,
             "music": self.music.as_ref().map(path), "music_volume": self.music_volume, "video_volume": self.video_volume,
             "music_fade_in": self.music_fade_in, "music_fade_out": self.music_fade_out, "music_repeat": self.music_repeat,
-            "title": self.title, "title_on_picture": self.title_on_picture, "fade": self.fade, "lively": self.lively,
+            "title": self.title, "title_on_picture": self.title_on_picture, "fade": self.fade, "director": self.director, "title_picture": self.title_picture.as_ref().map(|p| p.to_string_lossy()), "lively": self.lively,
             "fill": self.fill, "combine": self.combine, "card_encoding": self.card_encode,
         }).to_string()
     }
@@ -546,6 +570,8 @@ impl App {
         self.title = value["title"].as_str().unwrap_or_default().to_string();
         self.title_on_picture = flag(&value["title_on_picture"], false);
         self.fade = flag(&value["fade"], false);
+        self.director = flag(&value["director"], true);
+        self.title_picture = value["title_picture"].as_str().map(PathBuf::from);
         self.lively = flag(&value["lively"], false);
         self.fill = flag(&value["fill"], false);
         self.combine = flag(&value["combine"], true);

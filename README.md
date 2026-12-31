@@ -19,11 +19,18 @@
 
 ## Nederlands
 
-Maak van losse video's en foto's één filmpje, met muziek, een titel en rustige overgangen. Kies waarvoor: een **memory ball** (*Crystal Ball*, *videobol*), **tv**, **telefoon** of **social media**.
+Maak van losse video's en foto's één filmpje, met muziek, een titel en vloeiende overgangen. Kies waarvoor: een **memory ball** (*Crystal Ball*, *videobol*), **tv**, **telefoon** of **social media**.
+
+### ✨ Nieuw in 3.3
+
+- **Vloeiende overgangen, zoals een regisseur.** Beelden lopen in elkaar over; zit er meer dan zes uur tussen, dan gaat het eerst even naar zwart. Kies anders "Via zwart" of "Geen".
+- **Eigen foto achter de titel**, naast zwart en het eerste beeld.
+- **De videokaart maakt standaard de video** (Windows). Hapert je video, zet dit dan uit onder **Meer instellingen**.
+- Op een niet-Nederlands systeem start de app in het Engels.
 
 ### ✨ Nieuw in 3.2
 - **Slimme volgorde.** Vanzelf op opnamedatum, met een teken bij wat geschat is of afwijkt.
-- **Maak het levendig.** Eén schakelaar: rustige overgangen en foto's die langzaam bewegen.
+- **Maak het levendig.** Eén schakelaar: foto's die langzaam bewegen.
 - **Muziek.** 10 muziekjes erbij, zacht beginnen en eindigen, en een balk die toont wat waar valt.
 - **Per bestand aanpassen.** Draaien, spiegelen, rechtzetten, inkorten, helderheid, snelheid en geluid.
 - **Eerst kiezen waarvoor.** Memory ball, Tv, Mobiel, Anders of Socials; de passende instellingen staan dan al ingevuld.
@@ -48,7 +55,7 @@ Maak van losse video's en foto's één filmpje, met muziek, een titel en rustige
 
 <p align="center"><img src="docs/screenshots/nl-edit.png" width="760" alt="Een video bewerken: speler, draaien, begin en eind kiezen"></p>
 
-**3. Een titel erbij.** Typ bijvoorbeeld *Onze zomer*, op zwart of op het eerste beeld. Ook te zien: het donkere thema.
+**3. Een titel erbij.** Typ bijvoorbeeld *Onze zomer*, op zwart, op het eerste beeld of op een eigen foto. Ook te zien: het donkere thema.
 
 <p align="center"><img src="docs/screenshots/nl-title.png" width="760" alt="Een titel toevoegen, in het donkere thema"></p>
 
@@ -77,7 +84,7 @@ Er zitten 10 muziekjes bij (Zonnig, Rustig, Feest, Avontuur, Warm, Dromerig, Spe
 |---|---|
 | 🎞️ **Samenvoegen** | Video's en foto's door elkaar tot één filmpje, vanzelf op volgorde van opname. Sleep om het zelf anders te doen, of houd ze apart. |
 | ✂️ **Even bijwerken** | Draaien, spiegelen, begin en eind kiezen, rechtzetten, helderheid, snelheid en geluid per video; per foto de tijd instellen. [Vergeleken met andere programma's](docs/vergelijking.md). |
-| 🌙 **Sfeer** | Rustige overgang via zwart, een titel aan het begin (tot 40 tekens) en je eigen muziek. |
+| 🌙 **Sfeer** | Overgangen zoals een regisseur ze maakt (vloeiend, of via zwart, of uit), een titel aan het begin (tot 40 tekens) en je eigen muziek. |
 | 👀 **Eerst kijken** | Video's en foto's bekijken in de app, met een korte demo van het begin. |
 | 📐 **Passend beeld** | *Alles zien* met zwarte randen, of *Vullen*. |
 | 🔍 **Scherp** | Van 480 × 480 tot 2K en 4K, met advies welk formaat bij je bestanden past. |
@@ -135,11 +142,18 @@ De aanvraag bij het open-sourceprogramma van SignPath Foundation is niet geaccep
 
 ## English
 
-Turn loose videos and photos into one movie, with music, a title and gentle transitions. Pick what it is for: a **memory ball** (*Crystal Ball*, *video orb*), **TV**, **phone** or **social media**.
+Turn loose videos and photos into one movie, with music, a title and smooth transitions. Pick what it is for: a **memory ball** (*Crystal Ball*, *video orb*), **TV**, **phone** or **social media**.
+
+### ✨ New in 3.3
+
+- **Smooth transitions, like a director.** Pictures flow into each other; more than six hours apart, it goes to black first. Or choose "Through black" or "None".
+- **Your own photo behind the title**, besides black and the first picture.
+- **The graphics card makes the video by default** (Windows). If your video stutters, turn it off under **More settings**.
+- On a system that is not Dutch, the app starts in English.
 
 ### ✨ New in 3.2
 - **Smart order.** Sorted by when it was taken, with a mark on what is estimated or moved.
-- **Make it lively.** One switch: gentle transitions and slowly moving photos.
+- **Make it lively.** One switch: slowly moving photos.
 - **Music.** Ten pieces included, fade in and out, and a bar showing what falls where.
 - **Change one file.** Turn, mirror, straighten, trim, brightness, speed and sound.
 - **Pick the use first.** Memory ball, TV, Mobile, Other or Socials; the matching settings are then filled in.
@@ -164,7 +178,7 @@ Turn loose videos and photos into one movie, with music, a title and gentle tran
 
 <p align="center"><img src="docs/screenshots/en-edit.png" width="760" alt="Editing a video: player, turning, choosing start and end"></p>
 
-**3. Add a title.** Type something like *Our summer*, on black or on the first picture. Shown here in the dark theme.
+**3. Add a title.** Type something like *Our summer*, on black, on the first picture or on a photo of your own. Shown here in the dark theme.
 
 <p align="center"><img src="docs/screenshots/en-title.png" width="760" alt="Adding a title, in the dark theme"></p>
 
@@ -193,7 +207,7 @@ Ten pieces come with the app (Sunny, Calm, Party, Adventure, Warm, Dreamy, Playf
 |---|---|
 | 🎞️ **Combine** | Videos and photos in any mix as one movie, sorted by when they were taken. Drag to do it your own way, or keep them separate. |
 | ✂️ **Quick fixes** | Turn, mirror, choose start and end, straighten, brightness, speed and sound per video; set the time per photo. |
-| 🌙 **Atmosphere** | A gentle transition through black, a title at the start (up to 40 characters) and your own music. |
+| 🌙 **Atmosphere** | Transitions the way a director makes them (smooth, through black, or off), a title at the start (up to 40 characters) and your own music. |
 | 👀 **Look first** | Watch videos and photos inside the app, with a short demo of the start. |
 | 📐 **A picture that fits** | *Show all* with black bars, or *Fill*. |
 | 🔍 **Sharp** | From 480 × 480 up to 2K and 4K, with advice on the size that suits your files. |

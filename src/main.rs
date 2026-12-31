@@ -50,7 +50,8 @@ fn main() -> eframe::Result {
     let lang = match args.iter().position(|a| a == "--lang").and_then(|i| args.get(i + 1)) {
         Some(v) if v == "en" => Lang::En,
         Some(_) => Lang::Nl,
-        None => app::load(&app::Folders::from_system()).1.unwrap_or(Lang::Nl),
+        None => app::load(&app::Folders::from_system()).1
+            .unwrap_or_else(|| if platform::system_dutch() { Lang::Nl } else { Lang::En }),
     };
     // One window at a time: a second start only brings the first one forward, with its files.
     if !platform::first_instance() {

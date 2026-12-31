@@ -51,7 +51,7 @@ fn files(dir: &Path) -> Vec<PathBuf> {
 fn job(dir: &Path, sources: Vec<PathBuf>, fill: bool, combine: bool) -> Job {
     let destination = dir.join("out");
     std::fs::create_dir_all(&destination).unwrap();
-    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None, output: Output::BALL, control: Default::default(), gpu: true, encoders: Vec::new(), card_fails_at: None, edits: Vec::new(), fade: false,
+    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None, output: Output::BALL, control: Default::default(), gpu: true, encoders: Vec::new(), card_fails_at: None, edits: Vec::new(), fade: false, blend: Vec::new(),
         motion: false, title: None, limit: None }
 }
 
@@ -342,7 +342,7 @@ fn a_broken_file_can_be_skipped_or_stops_the_combined_video() {
             music: None,
             output: convert::Output::BALL,
             control: Default::default(),
-            gpu: true, encoders: Vec::new(), card_fails_at: None, edits: Vec::new(), fade: false, motion: false, title: None, limit: None,
+            gpu: true, encoders: Vec::new(), card_fails_at: None, edits: Vec::new(), fade: false, blend: Vec::new(), motion: false, title: None, limit: None,
         };
         let mut asked = Vec::new();
         let events = Mutex::new(Vec::new());
@@ -497,7 +497,7 @@ fn a_title_comes_first_and_keeps_the_format() {
         let source = dir.join("clip.mp4");
         sample(&source, "640x360", 2, false);
         let mut job = job(&dir, vec![source], false, true);
-        job.title = Some(convert::Title { text: "Zomer: 100% 'leuk' \u{e9}".into(), on_picture });
+        job.title = Some(convert::Title { text: "Zomer: 100% 'leuk' \u{e9}".into(), on_picture, picture: None });
         job.fade = true;
         let events = run(&job, &AtomicBool::new(false));
         assert!(!events.iter().any(|e| matches!(e, Event::Log(momentreel::i18n::Msg::TitleFailed(_)))), "{events:?}");
@@ -660,4 +660,68 @@ fn a_lively_photo_moves_and_keeps_its_time() {
     };
     let (still, lively) = (moved(false), moved(true));
     assert!(lively > still + 3, "{lively} {still}");
+}
+
+/// The colour in the middle of the frame at this moment, as red, green, blue.
+fn middle(video: &Path, at: f64) -> [u8; 3] {
+    let out = Command::new(exe("ffmpeg"))
+        .args(["-v", "error", "-ss", &format!("{at:.3}"), "-i"]).arg(video)
+        .args(["-frames:v", "1", "-vf", "crop=2:2:iw/2:ih/2", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+        .output().unwrap();
+    [out.stdout[0], out.stdout[1], out.stdout[2]]
+}
+
+fn colour(path: &Path, name: &str) {
+    assert!(Command::new(exe("ffmpeg"))
+        .args(["-v", "error", "-y", "-f", "lavfi", "-i", &format!("color=c={name}:s=320x320"), "-frames:v", "1"])
+        .arg(path).status().unwrap().success());
+}
+
+#[test]
+fn a_director_dissolves_within_a_moment_and_goes_through_black_between_moments() {
+    let dir = temp();
+    let sources: Vec<PathBuf> = ["a.png", "b.png", "c.png"].map(|n| dir.join(n)).to_vec();
+    for (path, name) in sources.iter().zip(["red", "blue", "green"]) {
+        colour(path, name);
+    }
+    // a and b are one moment, c is another. libx264 also stands in for a graphics card.
+    for encoders in [vec![], vec!["libx264"]] {
+        let mut job = job(&dir, sources.clone(), false, true);
+        job.destination = dir.join(format!("out{}", encoders.len()));
+        std::fs::create_dir_all(&job.destination).unwrap();
+        job.seconds = vec![3, 3, 3];
+        job.fade = true;
+        job.blend = vec![false, true, false];
+        job.encoders = encoders;
+        let events = run(&job, &AtomicBool::new(false));
+        let made = &files(&job.destination)[0];
+        assert_device_format(made, "");
+        assert!((seconds(made) - 8.5).abs() < 0.25, "{} {events:?}", seconds(made));
+        // Halfway the dissolve both colours are there; between the moments it is dark.
+        let [red, _, blue] = middle(made, 2.75);
+        assert!(red > 60 && blue > 60, "no dissolve: {:?}", middle(made, 2.75));
+        let dark = middle(made, 5.5);
+        assert!(dark.iter().all(|v| *v < 70), "no black between moments: {dark:?}");
+        assert!(middle(made, 4.0)[2] > 180 && middle(made, 7.0)[1] > 80);
+        assert!(files(&job.temp).is_empty());
+    }
+}
+
+#[test]
+fn a_title_can_have_a_picture_of_its_own() {
+    let dir = temp();
+    let (source, own) = (dir.join("clip.mp4"), dir.join("own.png"));
+    sample(&source, "640x360", 2, false);
+    colour(&own, "white");
+    let mut job = job(&dir, vec![source], false, true);
+    job.title = Some(convert::Title { text: "Hoi".into(), on_picture: false, picture: Some(own) });
+    job.blend = vec![false];
+    job.fade = true;
+    let events = run(&job, &AtomicBool::new(false));
+    let made = &files(&job.destination)[0];
+    assert!((seconds(made) - 4.5).abs() < 0.3, "{} {events:?}", seconds(made));
+    // The white picture, dimmed, in a corner away from the words.
+    let out = Command::new(exe("ffmpeg")).args(["-v", "error", "-ss", "1.5", "-i"]).arg(made)
+        .args(["-frames:v", "1", "-vf", "crop=2:2:20:20", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]).output().unwrap();
+    assert!((100..180).contains(&out.stdout[0]), "{}", out.stdout[0]);
 }

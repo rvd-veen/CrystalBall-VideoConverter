@@ -653,9 +653,13 @@ impl App {
         if self.fill {
             small(ui, self.t(Msg::FillHint));
         }
-        let choices = [(false, self.t(Msg::None)), (true, self.t(Msg::Gentle))];
-        if let Some(v) = setting(ui, self.t(Msg::Transition), self.fade, &choices) {
-            self.fade = v;
+        let choices = [(0, self.t(Msg::Director)), (1, self.t(Msg::Gentle)), (2, self.t(Msg::None))];
+        let current = if self.director { 0 } else if self.fade { 1 } else { 2 };
+        if let Some(v) = setting(ui, self.t(Msg::Transition), current, &choices) {
+            (self.director, self.fade) = (v == 0, v == 1);
+        }
+        if self.director {
+            small(ui, self.t(Msg::DirectorHint));
         }
         let label = self.t(Msg::Lively);
         if switch(ui, &mut self.lively, &label).changed() {
@@ -906,9 +910,9 @@ impl App {
         if !self.title.trim().is_empty() {
             parts.push((self.t(Msg::RowTitle), f64::from(convert::TITLE_SECONDS)));
         }
-        for file in &self.files {
+        for (file, shared) in self.files.iter().zip(self.overlaps()) {
             let Some(lasts) = self.part_seconds(file) else { return };
-            parts.push((convert::file_name(file), lasts));
+            parts.push((convert::file_name(file), (lasts - shared).max(0.0)));
         }
         let total: f64 = parts.iter().map(|p| p.1).sum();
         if total <= 0.0 {
@@ -1162,6 +1166,14 @@ impl App {
         let width = ui.available_width().min(300.0);
         let (area, _) = ui.allocate_exact_size(egui::vec2(width, 200.0), egui::Sense::hover());
         ui.painter().rect_filled(area, 12, egui::Color32::BLACK);
+        let behind = self.title_picture.clone().or_else(|| self.files.first().filter(|_| self.title_on_picture).cloned());
+        if let Some(texture) = behind.and_then(|file| self.preview(ui.ctx(), &file)) {
+            let size = texture.resolution_vec2();
+            let fit = size * (area.width() / size.x).min(area.height() / size.y);
+            let whole = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
+            // Dimmed, as in the video, so that the words stay readable.
+            ui.painter().image(texture.id(), egui::Rect::from_center_size(area.center(), fit), whole, egui::Color32::from_gray(140));
+        }
         let lines = convert::title_lines(&self.title).join("\n");
         let mut job = egui::text::LayoutJob::simple(lines, egui::FontId::proportional(22.0), egui::Color32::WHITE, width - 16.0);
         job.halign = egui::Align::Center;
@@ -1171,9 +1183,22 @@ impl App {
         ui.add(egui::TextEdit::singleline(&mut self.title).char_limit(convert::TITLE_LENGTH).desired_width(f32::INFINITY))
             .labelled_by(label.id);
         small(ui, self.t(Msg::TitleHint));
-        let choices = [(false, self.t(Msg::Black)), (true, self.t(Msg::FirstPicture))];
-        if let Some(v) = setting(ui, self.t(Msg::Background), self.title_on_picture, &choices) {
-            self.title_on_picture = v;
+        let choices = [(0, self.t(Msg::Black)), (1, self.t(Msg::FirstPicture)), (2, self.t(Msg::OwnPicture))];
+        let current = if self.title_picture.is_some() { 2 } else { u8::from(self.title_on_picture) };
+        if let Some(v) = setting(ui, self.t(Msg::Background), current, &choices) {
+            if v == 2 {
+                self.pick = Some(Pick::TitlePicture);
+            } else {
+                self.title_on_picture = v == 1;
+                self.title_picture = None;
+            }
+        }
+        if let Some(picture) = self.title_picture.clone() {
+            small(ui, convert::file_name(&picture));
+            let color = link(ui);
+            if text_button(ui, self.t(Msg::OtherPicture), color) {
+                self.pick = Some(Pick::TitlePicture);
+            }
         }
         let color = link(ui);
         if text_button(ui, self.t(Msg::NoTitleChoice), color) {
