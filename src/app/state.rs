@@ -85,10 +85,13 @@ fn handed_over(temp: &std::path::Path) -> Option<Vec<PathBuf>> {
     found
 }
 
-/// Asks FFprobe on one background thread how long each video is.
+/// File, length of a video, and width and height.
+type Measured = (PathBuf, Option<f64>, Option<(u32, u32)>);
+
+/// Asks FFprobe on one background thread how long and how large each file is.
 pub(super) struct Meter {
     requests: std::sync::mpsc::Sender<PathBuf>,
-    results: std::sync::mpsc::Receiver<(PathBuf, Option<f64>)>,
+    results: std::sync::mpsc::Receiver<Measured>,
     asked: std::collections::HashSet<PathBuf>,
 }
 
@@ -253,15 +256,18 @@ impl App {
         }
     }
 
-    /// Measures the videos in the list, without holding up the window.
+    /// Measures the files in the list, without holding up the window.
     pub(super) fn measure(&mut self, ctx: &egui::Context) {
         if let Some(meter) = &self.meter {
-            for (file, length) in meter.results.try_iter() {
-                self.lengths.insert(file, length);
+            for (file, length, dims) in meter.results.try_iter() {
+                if !convert::is_photo(&file) {
+                    self.lengths.insert(file.clone(), length);
+                }
+                self.dims.insert(file, dims);
             }
         }
         let wanted: Vec<PathBuf> = self.files.iter()
-            .filter(|f| !convert::is_photo(f) && !self.lengths.contains_key(*f))
+            .filter(|f| !self.dims.contains_key(*f))
             .filter(|f| self.meter.as_ref().is_none_or(|m| !m.asked.contains(*f)))
             .cloned().collect();
         if wanted.is_empty() {
@@ -274,8 +280,9 @@ impl App {
             let ctx = ctx.clone();
             std::thread::spawn(move || {
                 for file in incoming {
-                    let length = convert::length(&tools, &file);
-                    if done.send((file, length)).is_err() {
+                    let length = if convert::is_photo(&file) { None } else { convert::length(&tools, &file) };
+                    let dims = convert::dimensions(&tools, &file);
+                    if done.send((file, length, dims)).is_err() {
                         break;
                     }
                     ctx.request_repaint();
@@ -289,6 +296,14 @@ impl App {
                 let _ = meter.requests.send(file);
             }
         }
+    }
+
+    /// The size that suits the files in the list, once they have been measured.
+    pub fn advice(&self) -> Option<(u32, u32)> {
+        let known: Vec<_> = self.files.iter()
+            .filter_map(|f| self.dims.get(f).copied().flatten().map(|(w, h)| (convert::is_photo(f), w, h)))
+            .collect();
+        convert::recommended(&known)
     }
 
     pub fn totals(&self) -> Totals {

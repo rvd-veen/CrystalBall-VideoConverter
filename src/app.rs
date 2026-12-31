@@ -240,6 +240,8 @@ pub struct App {
     pub showing: Option<PathBuf>,
     player: Option<state::View>,
     lengths: HashMap<PathBuf, Option<f64>>,
+    /// Width and height as shown, by file.
+    dims: HashMap<PathBuf, Option<(u32, u32)>>,
     /// Bytes per file in the list.
     sizes: HashMap<PathBuf, u64>,
     meter: Option<state::Meter>,
@@ -282,6 +284,7 @@ impl App {
             showing: None,
             player: None,
             lengths: HashMap::new(),
+            dims: HashMap::new(),
             sizes: HashMap::new(),
             meter: None,
             listening: false,

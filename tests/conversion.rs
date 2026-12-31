@@ -545,3 +545,30 @@ fn when_the_card_fails_halfway_all_parts_come_from_the_processor() {
         assert_eq!(events.contains("NoCardEncoder"), encoders[0] != "libx264", "{events}");
     }
 }
+
+#[test]
+fn files_are_measured_and_a_4k_video_can_be_made() {
+    let tools = tools();
+    let dir = std::env::temp_dir().join(format!("cbvc-size-{}", uuid::Uuid::new_v4().simple()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let clip = dir.join("clip.mp4");
+    let made = std::process::Command::new(&tools.ffmpeg)
+        .args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=640x360:duration=1", "-pix_fmt", "yuv420p"]).arg(&clip).status().unwrap();
+    assert!(made.success());
+    assert_eq!(convert::dimensions(&tools, &clip), Some((640, 360)));
+    let turned = dir.join("turned.mp4");
+    let made = std::process::Command::new(&tools.ffmpeg)
+        .args(["-loglevel", "error", "-y", "-display_rotation", "90", "-i"]).arg(&clip).args(["-c", "copy"]).arg(&turned).status().unwrap();
+    assert!(made.success());
+    assert_eq!(convert::dimensions(&tools, &turned), Some((360, 640)));
+    // The largest size comes out as asked.
+    let still = dir.join("still.jpg");
+    let made = std::process::Command::new(&tools.ffmpeg)
+        .args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=800x600", "-frames:v", "1", "-update", "1"]).arg(&still).status().unwrap();
+    assert!(made.success());
+    let large = dir.join("large.mp4");
+    let output = Output { width: 3840, height: 2160, quality: Quality::Normal };
+    let made = std::process::Command::new(&tools.ffmpeg).args(convert::photo_args(&still, &large, false, 1, &output)).status().unwrap();
+    assert!(made.success());
+    assert_eq!(convert::dimensions(&tools, &large), Some((3840, 2160)));
+}

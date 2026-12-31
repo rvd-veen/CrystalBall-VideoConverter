@@ -485,6 +485,7 @@ impl App {
         if let Some((w, h)) = setting(ui, self.t(Msg::Purpose), (self.format.width, self.format.height), &choices) {
             (self.format.width, self.format.height) = (w, h);
         }
+        self.advice_part(ui);
         let choices = [(false, self.t(Msg::Fit)), (true, self.t(Msg::Fill))];
         if let Some(v) = setting(ui, self.t(Msg::Picture), self.fill, &choices) {
             self.fill = v;
@@ -496,6 +497,25 @@ impl App {
         if let Some(v) = setting(ui, self.t(Msg::Transition), self.fade, &choices) {
             self.fade = v;
         }
+    }
+
+    /// Which size suits what was added; nothing changes unless the user chooses it.
+    fn advice_part(&mut self, ui: &mut egui::Ui) {
+        let Some((w, h)) = self.advice() else { return };
+        small(ui, self.t(Msg::Advice(w, h)));
+        if self.format == convert::Output::BALL {
+            small(ui, self.t(Msg::BallStays));
+        }
+        if (self.format.width, self.format.height) != (w, h) {
+            let color = link(ui);
+            if text_button(ui, self.t(Msg::UseAdvice), color) {
+                (self.format.width, self.format.height) = (w, h);
+            }
+        }
+        if self.format.width > 1920 {
+            small(ui, self.t(Msg::LargeHint));
+        }
+        ui.add_space(4.0);
     }
 
     /// Title, music, the time of photos and whether it becomes one video.

@@ -14,14 +14,24 @@ fn app(lang: Lang) -> (App, std::path::PathBuf) {
 fn harness(mut app: App) -> Harness<'static, App> {
     // Most tests look at lines; the pictures have their own test.
     app.settings.shape = Shape::List;
-    Harness::builder().with_size(egui::vec2(880.0, 700.0)).with_max_steps(64).build_ui_state(
+    let files = !app.files.is_empty();
+    let mut h = Harness::builder().with_size(egui::vec2(880.0, 700.0)).with_max_steps(64).build_ui_state(
         |ui, app: &mut App| {
             let ctx = ui.ctx().clone();
             app.poll(&ctx);
             app.view(ui);
         },
         app,
-    )
+    );
+    // Previews and measurements arrive from the background and move things; let them finish first.
+    if files {
+        for _ in 0..40 {
+            h.step();
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        h.run();
+    }
+    h
 }
 
 #[test]
@@ -471,4 +481,29 @@ fn a_newer_version_is_offered_without_interrupting() {
     h.run();
     let folders = Folders { temp: dir.join("temp"), output: dir.join("out"), old_outputs: Vec::new(), videos: None, install: dir.clone() };
     assert!(momentreel::app::load(&folders).0.no_start_check);
+}
+
+#[test]
+fn a_size_is_advised_from_the_files_and_only_used_when_asked() {
+    use momentreel::convert::Output;
+    let (mut a, dir) = app(Lang::En);
+    let photo = dir.join("big.jpg");
+    let made = std::process::Command::new("ffmpeg")
+        .args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=red:size=4000x3000", "-frames:v", "1", "-update", "1"]).arg(&photo).status().unwrap();
+    assert!(made.success());
+    a.add_files([photo]);
+    let mut h = harness(a);
+    for _ in 0..200 {
+        h.step();
+        if h.state().advice().is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    h.run();
+    h.get_by_label("Suits your files: Landscape 4K (3840 × 2160)");
+    assert_eq!(h.state().format, Output::BALL, "advice changes nothing by itself");
+    h.get_by_label("Use this").click();
+    h.run();
+    assert_eq!((h.state().format.width, h.state().format.height), (3840, 2160));
 }
