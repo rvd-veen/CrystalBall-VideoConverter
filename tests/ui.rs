@@ -14,7 +14,7 @@ fn app(lang: Lang) -> (App, std::path::PathBuf) {
 fn harness(mut app: App) -> Harness<'static, App> {
     // Most tests look at lines; the pictures have their own test.
     app.settings.shape = Shape::List;
-    Harness::builder().with_size(egui::vec2(880.0, 700.0)).build_ui_state(
+    Harness::builder().with_size(egui::vec2(880.0, 700.0)).with_max_steps(64).build_ui_state(
         |ui, app: &mut App| {
             let ctx = ui.ctx().clone();
             app.poll(&ctx);
