@@ -92,6 +92,17 @@ Write-Host '--- convert and combine through the window'
 $a = Sample "een $([char]0xE9).mp4" '640x360' 2
 $b = Sample 'twee.mp4' '360x640' 2
 $before = (Get-FileHash -LiteralPath $a).Hash
+# Without a choice of their own, people get the language of the system.
+$settings = Join-Path $env:LOCALAPPDATA 'MomentReel\settings.json'
+Remove-Item -LiteralPath $settings -ErrorAction SilentlyContinue
+$dutch = (Get-UICulture).TwoLetterISOLanguageName -eq 'nl'
+$p = Launch @($a, $b)
+Find $p $(if ($dutch) { '+ Voeg toe' } else { '+ Add' }) | Out-Null
+$p.CloseMainWindow() | Out-Null
+$p.WaitForExit(10000) | Out-Null
+# The rest of this test reads the Dutch names, as chosen by the user.
+New-Item -ItemType Directory -Force (Split-Path $settings) | Out-Null
+Set-Content -LiteralPath $settings -Value '{"language":"nl"}' -Encoding ascii
 $p = Launch @($a, $b)
 Find $p "+ Voeg toe" | Out-Null
 Screenshot '1-nederlands'
