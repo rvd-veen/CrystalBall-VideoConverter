@@ -6,7 +6,7 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc::{channel, Receiver, Sender};
 
 /// Width and height of a preview in pixels.
-pub const SIZE: usize = 192;
+pub const SIZE: usize = 256;
 
 /// RGBA pixels of a square preview, or `None` when the file cannot be read.
 pub fn make(ffmpeg: &Path, source: &Path) -> Option<Vec<u8>> {

@@ -5,6 +5,10 @@ use super::*;
 /// The settings column: as narrow as it gets, and how much room the list always keeps.
 const SIDE: f32 = 320.0;
 const LIST: f32 = 400.0;
+/// What the settings column is at first, in a window that has the room.
+const ROOMY: f32 = 380.0;
+/// Below this width the window counts as small: a narrower column and smaller pictures.
+const SMALL: f32 = 1000.0;
 const ACCENT: egui::Color32 = egui::Color32::from_rgb(31, 95, 214);
 
 fn dark(ui: &egui::Ui) -> bool {
@@ -50,8 +54,9 @@ pub fn setup_style(ctx: &egui::Context) {
         style.text_styles.insert(TextStyle::Button, FontId::proportional(15.0));
         style.text_styles.insert(TextStyle::Small, FontId::proportional(13.0));
         style.text_styles.insert(TextStyle::Heading, FontId::proportional(20.0));
-        style.spacing.interact_size.y = 32.0;
-        style.spacing.button_padding = egui::vec2(12.0, 5.0);
+        // Large enough to hit with a finger on a touch screen.
+        style.spacing.interact_size.y = 40.0;
+        style.spacing.button_padding = egui::vec2(14.0, 8.0);
         style.spacing.item_spacing = egui::vec2(8.0, 8.0);
         style.visuals.widgets.inactive.corner_radius = 8.into();
         style.visuals.widgets.hovered.corner_radius = 8.into();
@@ -78,31 +83,54 @@ fn title_text(ui: &mut egui::Ui, text: String) {
 }
 
 fn wide(ui: &mut egui::Ui, enabled: bool, text: String, primary: bool) -> egui::Response {
-    let height = if primary { 44.0 } else { 34.0 };
+    let height = if primary { 52.0 } else { 44.0 };
     let mut label = egui::RichText::new(text);
     if primary {
         label = label.color(egui::Color32::WHITE).strong().size(16.0);
     }
-    let mut button = egui::Button::new(label).min_size(egui::vec2(ui.available_width(), height)).wrap();
+    let mut button = egui::Button::new(label).wrap();
     if primary {
         button = button.fill(ACCENT);
     }
-    ui.add_enabled(enabled, button)
+    let size = egui::vec2(ui.available_width(), height);
+    ui.add_enabled_ui(enabled, |ui| ui.add_sized(size, button)).inner
 }
 
 fn text_button(ui: &mut egui::Ui, text: String, color: egui::Color32) -> bool {
     ui.add(egui::Button::new(egui::RichText::new(text).color(color)).frame(false)).clicked()
 }
 
-/// Two or more choices next to each other; returns the one that was clicked.
-fn segments<T: PartialEq + Copy>(ui: &mut egui::Ui, current: T, choices: &[(T, String)]) -> Option<T> {
+fn track(ui: &egui::Ui) -> egui::Color32 {
+    if dark(ui) { egui::Color32::from_rgb(58, 58, 60) } else { egui::Color32::from_rgb(232, 232, 236) }
+}
+
+/// Two or more choices in one bar; returns the one that was clicked. With `fill`, as wide as the column.
+fn segments<T: PartialEq + Copy>(ui: &mut egui::Ui, current: T, choices: &[(T, String)], fill: bool) -> Option<T> {
     let mut chosen = None;
-    ui.horizontal_wrapped(|ui| {
+    egui::Frame::NONE.fill(track(ui)).corner_radius(11).inner_margin(egui::Margin::same(3)).show(ui, |ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
-        for (value, text) in choices {
-            if ui.add(egui::Button::new(text.as_str()).selected(*value == current)).clicked() {
-                chosen = Some(*value);
-            }
+        if fill {
+            let count = choices.len().max(1);
+            ui.spacing_mut().button_padding.x = 4.0;
+            ui.columns(count, |columns| {
+                for (column, (value, text)) in columns.iter_mut().zip(choices) {
+                    let on = *value == current;
+                    let button = egui::Button::new(text.as_str()).selected(on).frame_when_inactive(on).wrap();
+                    let size = egui::vec2(column.available_width(), 40.0);
+                    if column.add_sized(size, button).clicked() {
+                        chosen = Some(*value);
+                    }
+                }
+            });
+        } else {
+            ui.horizontal(|ui| {
+                for (value, text) in choices {
+                    let on = *value == current;
+                    if ui.add(egui::Button::new(text.as_str()).selected(on).frame_when_inactive(on)).clicked() {
+                        chosen = Some(*value);
+                    }
+                }
+            });
         }
     });
     chosen
@@ -111,9 +139,25 @@ fn segments<T: PartialEq + Copy>(ui: &mut egui::Ui, current: T, choices: &[(T, S
 /// One line of the settings: what it is on top, the choices under it.
 fn setting<T: PartialEq + Copy>(ui: &mut egui::Ui, name: String, current: T, choices: &[(T, String)]) -> Option<T> {
     ui.label(egui::RichText::new(name).strong());
-    let chosen = segments(ui, current, choices);
+    let chosen = segments(ui, current, choices, true);
     ui.add_space(4.0);
     chosen
+}
+
+/// A button as wide as its place, with a thin line around it.
+fn outlined(ui: &mut egui::Ui, text: String) -> egui::Response {
+    let line = egui::Stroke::new(1.0, if dark(ui) { egui::Color32::from_rgb(92, 92, 98) } else { egui::Color32::from_rgb(208, 208, 214) });
+    let fill = page(ui);
+    let size = egui::vec2(ui.available_width(), 44.0);
+    ui.add_sized(size, egui::Button::new(text).fill(fill).stroke(line).wrap())
+}
+
+/// A small dark label on a picture.
+fn badge(ui: &egui::Ui, anchor: egui::Pos2, align: egui::Align2, text: &str) {
+    let galley = ui.painter().layout_no_wrap(text.to_string(), egui::FontId::proportional(13.0), egui::Color32::WHITE);
+    let area = align.anchor_size(anchor, galley.size() + egui::vec2(14.0, 6.0));
+    ui.painter().rect_filled(area, 11, egui::Color32::from_black_alpha(190));
+    ui.painter().galley(area.min + egui::vec2(7.0, 3.0), galley, egui::Color32::WHITE);
 }
 
 fn clock(seconds: f64) -> String {
@@ -123,7 +167,7 @@ fn clock(seconds: f64) -> String {
 
 /// A button with a drawn arrow, so that it does not depend on the installed fonts.
 fn step(ui: &mut egui::Ui, enabled: bool, sign: &str, name: String) -> bool {
-    let response = ui.add_enabled(enabled, egui::Button::new(sign).min_size(egui::vec2(32.0, 32.0)));
+    let response = ui.add_enabled(enabled, egui::Button::new(sign).min_size(egui::vec2(44.0, 44.0)));
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &name));
     response.on_hover_text(name).clicked()
 }
@@ -219,10 +263,15 @@ impl App {
         }
         let frame = egui::Frame::NONE.fill(page(ui)).inner_margin(egui::Margin::same(16));
         let side = egui::Frame::NONE.fill(side_fill(ui)).inner_margin(egui::Margin::same(16));
-        if ctx.content_rect().width() >= 700.0 {
+        let window = ctx.content_rect().size();
+        if window.x >= 600.0 && window.y > window.x {
+            self.upright(ui, &ctx, frame, side);
+        } else if window.x >= 700.0 {
             // The line between the list and the settings can be dragged.
-            let widest = (ctx.content_rect().width() - LIST).max(SIDE);
-            let shown = egui::Panel::right("side").resizable(true).default_size((self.settings.side as f32).clamp(SIDE, widest))
+            let widest = (window.x - LIST).max(SIDE);
+            let first = if window.x < SMALL { SIDE } else { ROOMY };
+            let chosen = if self.settings.side == 0 { first } else { (self.settings.side as f32).max(SIDE) };
+            let shown = egui::Panel::right("side").resizable(true).default_size(chosen.min(widest))
                 .size_range(SIDE..=widest).frame(side).show(ui, |ui| {
                 if self.dialog.is_some() {
                     ui.disable();
@@ -232,14 +281,13 @@ impl App {
                 egui::Panel::bottom("actions").frame(egui::Frame::NONE.inner_margin(egui::Margin { top: 8, ..Default::default() })).show(ui, |ui| {
                     self.actions(ui, &ctx);
                 });
-                egui::ScrollArea::vertical().id_salt("choices").auto_shrink(false).show(ui, |ui| self.choices(ui, &ctx));
+                egui::ScrollArea::vertical().id_salt("choices").auto_shrink(false).show(ui, |ui| self.choices(ui, &ctx, false));
             });
             // Kept for the next start, once the mouse button is released.
             if !ctx.input(|i| i.pointer.any_down()) {
                 let width = shown.response.rect.width().round() as u32;
                 // A window that was made smaller for a moment does not change what was chosen.
-                let chosen = (self.settings.side as f32).max(SIDE).round() as u32;
-                if width != chosen && width < widest.round() as u32 {
+                if width != chosen.round() as u32 && width < widest.round() as u32 {
                     self.settings.side = width;
                 }
             }
@@ -265,18 +313,45 @@ impl App {
                     self.controls(ui, &ctx);
                     // What is being edited comes first, so that it is in view.
                     if self.selected.is_some() || self.title_open {
-                        self.choices(ui, &ctx);
+                        self.choices(ui, &ctx, false);
                         self.list_side(ui, false);
                     } else {
                         self.list_side(ui, false);
                         ui.separator();
-                        self.choices(ui, &ctx);
+                        self.choices(ui, &ctx, false);
                     }
                 });
             });
         }
         self.drop_overlay(&ctx);
         self.show_dialog(&ctx);
+    }
+
+    /// A screen held upright: the files on top, the settings below them in two columns.
+    fn upright(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, frame: egui::Frame, side: egui::Frame) {
+        egui::Panel::bottom("actions").frame(side).show(ui, |ui| {
+            if self.dialog.is_some() {
+                ui.disable();
+            }
+            self.actions(ui, ctx);
+        });
+        // Editing one file needs more height than the choices for the whole video.
+        let editing = self.selected.is_some() || self.title_open || self.showing.is_some() || self.details;
+        let share = if editing { 0.55 } else { 0.36 };
+        let height = (ctx.content_rect().height() * share).max(300.0);
+        egui::Panel::bottom(if editing { "below-editing" } else { "below" }).exact_size(height).frame(side).show(ui, |ui| {
+            if self.dialog.is_some() {
+                ui.disable();
+            }
+            self.controls(ui, ctx);
+            egui::ScrollArea::vertical().id_salt("choices").auto_shrink(false).show(ui, |ui| self.choices(ui, ctx, true));
+        });
+        egui::CentralPanel::default().frame(frame).show(ui, |ui| {
+            if self.dialog.is_some() {
+                ui.disable();
+            }
+            self.list_side(ui, true);
+        });
     }
 
     /// Theme and text size, saved between starts.
@@ -293,51 +368,61 @@ impl App {
         self.save_settings();
     }
 
+    /// The top of the settings: what they are about, and one menu for everything else.
     fn controls(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.horizontal_wrapped(|ui| {
-            ui.menu_button(self.t(Msg::View), |ui| {
-                ui.set_min_width(280.0);
-                let choices = [(ThemeChoice::System, self.t(Msg::LikeWindows)), (ThemeChoice::Light, self.t(Msg::Light)), (ThemeChoice::Dark, self.t(Msg::Dark))];
-                if let Some(v) = setting(ui, self.t(Msg::Colour), self.settings.theme, &choices) {
-                    self.settings.theme = v;
-                }
-                let choices = [(false, self.t(Msg::QualityNormal)), (true, self.t(Msg::Large))];
-                if let Some(v) = setting(ui, self.t(Msg::TextSize), self.settings.big, &choices) {
-                    self.settings.big = v;
-                }
-                let choices = [(Shape::Auto, self.t(Msg::Automatic)), (Shape::List, self.t(Msg::AsList)), (Shape::Grid, self.t(Msg::AsPictures))];
-                if let Some(v) = setting(ui, self.t(Msg::ShowFiles), self.settings.shape, &choices) {
-                    self.settings.shape = v;
-                }
-            });
-            let name = |l| if l == Lang::En { "English" } else { "Nederlands" };
-            let label = self.t(Msg::Language);
-            let combo = egui::ComboBox::from_id_salt("language").selected_text(name(self.lang)).width(100.0).show_ui(ui, |ui| {
-                for lang in [Lang::Nl, Lang::En] {
-                    ui.selectable_value(&mut self.lang, lang, name(lang));
-                }
-            });
-            combo.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &label));
-            ui.menu_button(self.t(Msg::Help), |ui| {
-                if ui.add_enabled(self.busy == Busy::Idle, egui::Button::new(self.t(Msg::CheckUpdates))).clicked() {
-                    self.check_updates(ctx);
-                    ui.close();
-                }
-                if ui.button(self.t(Msg::Details)).clicked() {
-                    self.details = !self.details;
-                    ui.close();
-                }
-                if ui.button(self.t(Msg::OpenFolder)).clicked() {
-                    self.open(&PathBuf::from(self.output.trim()));
-                    ui.close();
-                }
-            });
+        let main = !self.details && self.showing.is_none() && !self.title_open && self.selected.is_none();
+        ui.horizontal(|ui| {
+            if main {
+                title_text(ui, self.t(Msg::YourVideo));
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| self.menu(ui, ctx));
         });
         ui.add_space(4.0);
     }
 
+    fn menu(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        ui.menu_button(self.t(Msg::Help), |ui| {
+            ui.set_min_width(300.0);
+            title_text(ui, self.t(Msg::View));
+            let choices = [(ThemeChoice::System, self.t(Msg::LikeWindows)), (ThemeChoice::Light, self.t(Msg::Light)), (ThemeChoice::Dark, self.t(Msg::Dark))];
+            if let Some(v) = setting(ui, self.t(Msg::Colour), self.settings.theme, &choices) {
+                self.settings.theme = v;
+            }
+            let choices = [(false, self.t(Msg::QualityNormal)), (true, self.t(Msg::Large))];
+            if let Some(v) = setting(ui, self.t(Msg::TextSize), self.settings.big, &choices) {
+                self.settings.big = v;
+            }
+            let choices = [(Shape::Auto, self.t(Msg::Automatic)), (Shape::List, self.t(Msg::AsList)), (Shape::Grid, self.t(Msg::AsPictures))];
+            if let Some(v) = setting(ui, self.t(Msg::ShowFiles), self.settings.shape, &choices) {
+                self.settings.shape = v;
+            }
+            let choices = [(Lang::Nl, "Nederlands".to_string()), (Lang::En, "English".to_string())];
+            if let Some(v) = setting(ui, self.t(Msg::Language), self.lang, &choices) {
+                self.lang = v;
+            }
+            ui.separator();
+            let mut look = !self.settings.no_start_check;
+            let label = self.t(Msg::CheckAtStart);
+            if ui.checkbox(&mut look, label).changed() {
+                self.settings.no_start_check = !look;
+            }
+            if ui.add_enabled(self.busy == Busy::Idle, egui::Button::new(self.t(Msg::CheckUpdates))).clicked() {
+                self.check_updates(ctx);
+                ui.close();
+            }
+            if ui.button(self.t(Msg::Details)).clicked() {
+                self.details = !self.details;
+                ui.close();
+            }
+            if ui.button(self.t(Msg::OpenFolder)).clicked() {
+                self.open(&PathBuf::from(self.output.trim()));
+                ui.close();
+            }
+        });
+    }
+
     /// The right side: the choices for the whole video, or for the file that was clicked.
-    fn choices(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    fn choices(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, two: bool) {
         let idle = self.busy == Busy::Idle;
         if self.details {
             title_text(ui, self.t(Msg::Details));
@@ -361,13 +446,40 @@ impl App {
             } else if let Some(file) = self.selected.clone() {
                 self.file_panel(ui, ctx, file);
             } else {
-                self.main_panel(ui, ctx);
+                self.main_panel(ui, ctx, two);
             }
         });
     }
 
-    fn main_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        title_text(ui, self.t(Msg::YourVideo));
+    fn main_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, two: bool) {
+        if two {
+            ui.columns(2, |columns| {
+                self.look_part(&mut columns[0]);
+                self.extras_part(&mut columns[1], ctx);
+            });
+        } else {
+            self.look_part(ui);
+            self.extras_part(ui, ctx);
+        }
+        let label = self.t(Msg::MoreSettings);
+        let color = link(ui);
+        if ui.add(egui::Button::new(egui::RichText::new(label).color(color)).selected(self.more_settings).frame_when_inactive(false)).clicked() {
+            self.more_settings = !self.more_settings;
+        }
+        if self.more_settings {
+            self.more(ui);
+        }
+        if self.format != convert::Output::BALL {
+            let color = if dark(ui) { egui::Color32::from_rgb(255, 196, 120) } else { egui::Color32::from_rgb(154, 82, 0) };
+            ui.add(egui::Label::new(egui::RichText::new(self.t(Msg::FormatOther)).color(color)).wrap());
+            if ui.button(self.t(Msg::BackToBall)).clicked() {
+                self.format = convert::Output::BALL;
+            }
+        }
+    }
+
+    /// What the video is for and how it looks.
+    fn look_part(&mut self, ui: &mut egui::Ui) {
         // The sizes most people need; the others are under more settings.
         let choices = [((480, 480), "Memory ball".to_string()), ((1920, 1080), self.t(Msg::ForTv)), ((1080, 1920), self.t(Msg::ForPhone))];
         if let Some((w, h)) = setting(ui, self.t(Msg::Purpose), (self.format.width, self.format.height), &choices) {
@@ -384,46 +496,48 @@ impl App {
         if let Some(v) = setting(ui, self.t(Msg::Transition), self.fade, &choices) {
             self.fade = v;
         }
-        if self.combine {
-            ui.label(egui::RichText::new(self.t(Msg::OpeningTitle)).strong());
-            let text = if self.title.trim().is_empty() { self.t(Msg::AddTitle) } else { self.title.trim().to_string() };
-            if ui.add(egui::Button::new(text).wrap()).clicked() {
-                self.close_player();
-                self.title_open = true;
+    }
+
+    /// Title, music, the time of photos and whether it becomes one video.
+    fn extras_part(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let title = if self.title.trim().is_empty() { self.t(Msg::AddTitle) } else { self.title.trim().to_string() };
+        let mut open_title = false;
+        if self.combine && self.music.is_none() {
+            ui.columns(2, |columns| {
+                open_title = outlined(&mut columns[0], title.clone()).clicked();
+                if outlined(&mut columns[1], self.t(Msg::ChooseMusic)).clicked() {
+                    self.pick = Some(Pick::Music);
+                }
+            });
+        } else {
+            if self.combine {
+                open_title = outlined(ui, title).clicked();
             }
-            ui.add_space(4.0);
+            self.music_part(ui, ctx);
         }
-        self.music_part(ui, ctx);
+        if open_title {
+            self.close_player();
+            self.title_open = true;
+        }
+        ui.add_space(4.0);
+        if self.files.iter().any(|f| convert::is_photo(f)) {
+            ui.horizontal(|ui| {
+                ui.label(self.t(Msg::PhotoTime));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let range = convert::PHOTO_SECONDS_RANGE;
+                    if step(ui, self.photo_seconds < *range.end(), "+", self.t(Msg::AllLonger)) {
+                        self.photo_seconds += 1;
+                    }
+                    ui.label(self.t(Msg::Seconds(self.photo_seconds)));
+                    if step(ui, self.photo_seconds > *range.start(), "-", self.t(Msg::AllShorter)) {
+                        self.photo_seconds -= 1;
+                    }
+                });
+            });
+        }
         let combine = self.t(Msg::Combine);
         if ui.checkbox(&mut self.combine, combine).changed() {
             self.set_combine();
-        }
-        if self.files.iter().any(|f| convert::is_photo(f)) {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(self.t(Msg::PhotoTime));
-                let range = convert::PHOTO_SECONDS_RANGE;
-                if step(ui, self.photo_seconds > *range.start(), "-", self.t(Msg::AllShorter)) {
-                    self.photo_seconds -= 1;
-                }
-                ui.label(self.t(Msg::Seconds(self.photo_seconds)));
-                if step(ui, self.photo_seconds < *range.end(), "+", self.t(Msg::AllLonger)) {
-                    self.photo_seconds += 1;
-                }
-            });
-        }
-        let label = self.t(Msg::MoreSettings);
-        if ui.add(egui::Button::new(label).selected(self.more_settings)).clicked() {
-            self.more_settings = !self.more_settings;
-        }
-        if self.more_settings {
-            self.more(ui);
-        }
-        if self.format != convert::Output::BALL {
-            let color = if dark(ui) { egui::Color32::from_rgb(255, 196, 120) } else { egui::Color32::from_rgb(154, 82, 0) };
-            ui.add(egui::Label::new(egui::RichText::new(self.t(Msg::FormatOther)).color(color)).wrap());
-            if ui.button(self.t(Msg::BackToBall)).clicked() {
-                self.format = convert::Output::BALL;
-            }
         }
     }
 
@@ -467,14 +581,14 @@ impl App {
     }
 
     fn music_part(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.label(egui::RichText::new(self.t(Msg::Music)).strong());
         let Some(music) = self.music.clone() else {
-            if ui.button(self.t(Msg::ChooseMusic)).clicked() {
+            if outlined(ui, self.t(Msg::ChooseMusic)).clicked() {
                 self.pick = Some(Pick::Music);
             }
             ui.add_space(4.0);
             return;
         };
+        ui.label(egui::RichText::new(self.t(Msg::Music)).strong());
         ui.add(egui::Label::new(convert::file_name(&music)).truncate()).on_hover_text(music.display().to_string());
         let listening = self.player.as_ref().is_some_and(|p| p.player.request.source == music);
         ui.horizontal_wrapped(|ui| {
@@ -518,7 +632,9 @@ impl App {
             let (w, h) = v.player.request.size();
             w as f32 / h as f32
         });
-        let height = (width / shape).min(ui.ctx().content_rect().height() * 0.5).max(200.0);
+        let window = ui.ctx().content_rect().size();
+        let share = if window.y > window.x { 0.24 } else { 0.36 };
+        let height = (width / shape).min(window.y * share).max(180.0);
         let (area, response) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::click());
         ui.painter().rect_filled(area, 12, egui::Color32::BLACK);
         let Some(view) = &mut self.player else { return };
@@ -629,11 +745,13 @@ impl App {
         }
         let i = self.files.iter().position(|f| *f == file);
         if let Some(i) = i {
-            ui.horizontal_wrapped(|ui| {
-                if ui.add_enabled(i > 0, egui::Button::new(self.t(Msg::Earlier))).clicked() {
+            ui.columns(2, |columns| {
+                let (earlier, later) = (self.t(Msg::Earlier), self.t(Msg::Later));
+                let size = egui::vec2(columns[0].available_width(), 44.0);
+                if columns[0].add_enabled(i > 0, egui::Button::new(earlier).min_size(size).wrap()).clicked() {
                     self.move_file(i, false);
                 }
-                if ui.add_enabled(i + 1 < self.files.len(), egui::Button::new(self.t(Msg::Later))).clicked() {
+                if columns[1].add_enabled(i + 1 < self.files.len(), egui::Button::new(later).min_size(size).wrap()).clicked() {
                     self.move_file(i, true);
                 }
             });
@@ -724,10 +842,8 @@ impl App {
                 }
             }
             _ => {
-                if !self.files.is_empty() && wide(ui, idle, self.t(Msg::Sample), false).clicked() {
-                    self.start_sample(ctx);
-                }
-                if !self.files.is_empty() {
+                let empty = self.files.is_empty();
+                if !empty {
                     let totals = self.totals();
                     if let Some((bytes, seconds)) = totals.result {
                         let time = clock(seconds.round()).trim_end_matches(".0").to_string();
@@ -736,12 +852,21 @@ impl App {
                         small(ui, self.t(Msg::Measuring { done: totals.measured, total: self.files.len() }));
                     }
                 }
-                if wide(ui, idle, self.t(Msg::Start), true).clicked() {
+                // One blue button: the next thing to do. The status line under it says why it is off.
+                let why = self.t(Msg::NoSelection);
+                if wide(ui, idle && !empty, self.t(Msg::Start), true).on_disabled_hover_text(why).clicked() {
                     self.start(ctx);
                 }
-                if wide(ui, idle && self.device, self.t(Msg::Copy), false).on_disabled_hover_text(self.t(Msg::ConnectHint)).clicked() {
-                    self.prepare_copy();
-                }
+                let count = if empty { 1 } else { 2 };
+                ui.columns(count, |columns| {
+                    if !empty && wide(&mut columns[0], idle, self.t(Msg::Sample), false).clicked() {
+                        self.start_sample(ctx);
+                    }
+                    let copy = wide(&mut columns[count - 1], idle && self.device, self.t(Msg::Copy), false);
+                    if copy.on_disabled_hover_text(self.t(Msg::ConnectHint)).clicked() {
+                        self.prepare_copy();
+                    }
+                });
                 if !self.device {
                     small(ui, self.t(Msg::ConnectHint));
                 }
@@ -815,45 +940,35 @@ impl App {
     /// The left side: the files of the new video, or the videos made earlier.
     fn list_side(&mut self, ui: &mut egui::Ui, fill_height: bool) {
         let idle = self.busy == Busy::Idle;
-        ui.horizontal_wrapped(|ui| {
+        self.newer_line(ui);
+        ui.horizontal(|ui| {
             let choices = [(false, self.t(Msg::NewVideo)), (true, self.t(Msg::Made(self.history.len())))];
-            if let Some(v) = segments(ui, self.show_history, &choices) {
+            if let Some(v) = segments(ui, self.show_history, &choices, false) {
                 self.show_history = v;
                 self.stop_showing();
             }
-            if !self.show_history {
-                if ui.add_enabled(idle, egui::Button::new(self.t(Msg::AddVideos))).clicked() {
-                    self.pick = Some(Pick::Files);
-                }
-                if !self.files.is_empty() && ui.add_enabled(idle, egui::Button::new(self.t(Msg::Select)).selected(self.selecting)).clicked() {
-                    self.selecting = !self.selecting;
-                    self.checked.clear();
-                }
+            if !self.show_history && !self.files.is_empty() {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add_enabled(idle, egui::Button::new(self.t(Msg::AddVideos))).clicked() {
+                        self.pick = Some(Pick::Files);
+                    }
+                });
             }
         });
         if self.show_history {
             return self.history_list(ui);
         }
         if self.files.is_empty() {
-            let height = if fill_height { ui.available_height() } else { 220.0 };
-            let (area, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), egui::Sense::hover());
-            let color = sub(ui);
-            ui.painter().rect_stroke(area, 12, egui::Stroke::new(1.5, color), egui::StrokeKind::Inside);
-            let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(area.shrink(20.0)));
-            inside.vertical_centered(|ui| {
-                ui.add_space((ui.available_height() / 2.0 - 60.0).max(0.0));
-                title_text(ui, self.t(Msg::DropHere));
-                small(ui, self.t(Msg::OwnFilesSafe));
-                if ui.add_enabled(idle, egui::Button::new(self.t(Msg::SelectVideos))).clicked() {
-                    self.pick = Some(Pick::Files);
-                }
-            });
-            return;
+            return self.empty_list(ui, fill_height);
         }
         ui.horizontal_wrapped(|ui| {
-            title_text(ui, self.t(Msg::Step1));
-            small(ui, self.t(Msg::Added { total: self.files.len(), added: 0 }));
-            small(ui, self.t(Msg::NowSize(self.size_text(self.totals().bytes_now))));
+            ui.label(egui::RichText::new(self.t(Msg::FileCount(self.files.len()))).size(19.0).strong());
+            let totals = self.totals();
+            if let Some((_, seconds)) = totals.result {
+                let time = clock(seconds.round()).trim_end_matches(".0").to_string();
+                small(ui, self.t(Msg::Together(time)));
+            }
+            small(ui, self.t(Msg::NowSize(self.size_text(totals.bytes_now))));
         });
         ui.horizontal_wrapped(|ui| {
             if self.files.len() > 8 {
@@ -874,6 +989,10 @@ impl App {
                     });
                 });
             }
+            if ui.add_enabled(idle, egui::Button::new(self.t(Msg::Select)).selected(self.selecting)).clicked() {
+                self.selecting = !self.selecting;
+                self.checked.clear();
+            }
             if self.selecting {
                 if ui.button(self.t(Msg::SelectAll)).clicked() {
                     self.checked = self.files.iter().cloned().collect();
@@ -887,15 +1006,18 @@ impl App {
         let files = self.files.clone();
         let wanted: Vec<usize> = (0..files.len()).filter(|&i| convert::file_name(&files[i]).to_lowercase().contains(&search)).collect();
         let pictures: Vec<_> = files.iter().map(|f| self.preview(ui.ctx(), f)).collect();
-        let below = 30.0;
+        let below = 48.0;
         let height = if fill_height { (ui.available_height() - below).max(120.0) } else { 360.0 };
-        let cell = 104.0;
-        let columns = ((ui.available_width() / cell) as usize).max(1);
+        // Pictures as large as the window allows; smaller ones before falling back to a list.
+        let large = if ui.ctx().content_rect().width() < SMALL { 138.0 } else { 180.0 };
+        let width = ui.available_width() - 8.0;
+        let rows = |cell: f32| wanted.len().div_ceil(((width / (cell + 8.0)) as usize).max(1)) as f32 * (cell + 28.0);
+        let cell = if rows(large) <= height || self.settings.shape == Shape::Grid { large } else { 112.0 };
         let grid = !self.selecting && match self.settings.shape {
             Shape::Grid => true,
             Shape::List => false,
             // Pictures as long as they all fit, a list when there are more.
-            Shape::Auto => wanted.len().div_ceil(columns) as f32 * (cell + 24.0) <= height,
+            Shape::Auto => rows(cell) <= height,
         };
         let mut chosen = None;
         let mut drag = None;
@@ -907,7 +1029,27 @@ impl App {
                         ui.allocate_ui_with_layout(egui::vec2(cell, cell + 16.0), egui::Layout::top_down(egui::Align::Center), |ui| {
                             let movable = idle && search.is_empty();
                             let sense = if movable { egui::Sense::click_and_drag() } else { egui::Sense::click() };
-                            let response = thumbnail(ui, pictures[i].as_ref(), !convert::is_photo(file), cell - 8.0, sense);
+                            let response = thumbnail(ui, pictures[i].as_ref(), false, cell - 8.0, sense);
+                            // The place in the video, and how long it lasts there.
+                            let area = response.rect;
+                            badge(ui, area.left_top() + egui::vec2(6.0, 6.0), egui::Align2::LEFT_TOP, &(i + 1).to_string());
+                            let time = if convert::is_photo(file) {
+                                Some(self.t(Msg::Seconds(self.seconds(file))))
+                            } else {
+                                self.lengths.get(file).copied().flatten().map(|length| {
+                                    let edit = self.edits.get(file).copied().unwrap_or_default();
+                                    let kept = (edit.end.unwrap_or(length).min(length) - edit.start).max(0.0);
+                                    clock(kept.round()).trim_end_matches(".0").to_string()
+                                })
+                            };
+                            if self.missing.contains(file) {
+                                badge(ui, area.center(), egui::Align2::CENTER_CENTER, &self.t(Msg::NotFound));
+                            } else if let Some(time) = time {
+                                badge(ui, area.right_bottom() - egui::vec2(6.0, 6.0), egui::Align2::RIGHT_BOTTOM, &time);
+                            }
+                            if self.edits.contains_key(file) {
+                                badge(ui, area.left_bottom() + egui::vec2(6.0, -6.0), egui::Align2::LEFT_BOTTOM, &self.t(Msg::Changed));
+                            }
                             if movable {
                                 response.dnd_set_drag_payload(i);
                                 if response.dragged() {
@@ -1011,6 +1153,49 @@ impl App {
             let color = link(ui);
             if idle && text_button(ui, self.t(Msg::Clear), color) {
                 self.dialog = Some(Dialog::ConfirmClear);
+            }
+        });
+    }
+
+    /// A line above the list when a newer version was found at start. It never interrupts.
+    fn newer_line(&mut self, ui: &mut egui::Ui) {
+        let Some(version) = self.newer_version() else { return };
+        egui::Frame::NONE.fill(selected_fill(ui)).corner_radius(10).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                ui.label(self.t(Msg::NewerReady(version)));
+                if ui.add_enabled(self.busy == Busy::Idle, egui::Button::new(self.t(Msg::UpdateNow))).clicked() {
+                    self.offer_update();
+                }
+            });
+        });
+    }
+
+    /// Nothing added yet: one large place to drop files on, and the three steps.
+    fn empty_list(&mut self, ui: &mut egui::Ui, fill_height: bool) {
+        let idle = self.busy == Busy::Idle;
+        let height = if fill_height { ui.available_height() } else { 260.0 };
+        let (area, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), egui::Sense::hover());
+        let inner = area.shrink(1.0);
+        let corners = [inner.left_top(), inner.right_top(), inner.right_bottom(), inner.left_bottom(), inner.left_top()];
+        let line = egui::Stroke::new(1.5, sub(ui));
+        ui.painter().extend(egui::Shape::dashed_line(&corners, line, 8.0, 6.0));
+        let steps = area.width() >= 600.0 && area.height() >= 320.0;
+        let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(area.shrink(20.0)));
+        inside.vertical_centered(|ui| {
+            ui.add_space((ui.available_height() / 2.0 - if steps { 110.0 } else { 70.0 }).max(0.0));
+            title_text(ui, self.t(Msg::DropHere));
+            small(ui, self.t(Msg::OwnFilesSafe));
+            ui.add_space(8.0);
+            let label = egui::RichText::new(self.t(Msg::SelectVideos)).color(egui::Color32::WHITE).strong().size(16.0);
+            if ui.add_enabled(idle, egui::Button::new(label).fill(ACCENT).min_size(egui::vec2(260.0, 52.0))).clicked() {
+                self.pick = Some(Pick::Files);
+            }
+            if steps {
+                ui.add_space(20.0);
+                for message in [Msg::HowPick, Msg::HowChoose, Msg::HowMake] {
+                    small(ui, self.t(message));
+                }
             }
         });
     }

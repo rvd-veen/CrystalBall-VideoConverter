@@ -158,6 +158,8 @@ enum Worker {
     Convert(convert::Event),
     Copy(usb::Event),
     Checked(Result<update::Release, String>),
+    /// What the look at start found; nothing is said when it fails.
+    Found(Result<update::Release, String>),
     Downloaded(Result<PathBuf, Msg>),
     Sample(Result<PathBuf, Msg>),
 }
@@ -207,6 +209,8 @@ pub struct App {
     progress: (usize, usize),
     control: convert::Control,
     device: bool,
+    /// A newer version with a checksum, found at start.
+    newer: Option<(String, update::Installer)>,
     /// Let the graphics card read the videos.
     pub gpu: bool,
     /// Let the graphics card make the video too.
@@ -322,6 +326,7 @@ impl App {
             control: Default::default(),
             clock: Clock::new(),
             device: false,
+            newer: None,
             gpu: true,
             card_encode: false,
             made_by: None,
@@ -691,6 +696,30 @@ impl App {
         });
     }
 
+    /// Looks for a newer version in the background, without getting in the way.
+    pub fn look_for_update(&mut self, ctx: &egui::Context) {
+        self.spawn(ctx, |send, _| send(Worker::Found(update::latest())));
+    }
+
+    /// Remembers the release when it is newer and can be installed.
+    pub fn found_release(&mut self, release: update::Release) {
+        let installer = release.installer.filter(|i| i.sha256.is_some());
+        if update::is_newer(&release.version, VERSION) == Some(true) {
+            self.newer = installer.map(|i| (release.version, i));
+        }
+    }
+
+    pub fn newer_version(&self) -> Option<String> {
+        self.newer.as_ref().map(|(version, _)| version.clone())
+    }
+
+    /// The same question as after checking by hand; nothing is downloaded before "yes".
+    fn offer_update(&mut self) {
+        if let Some((version, update::Installer { url, size, sha256: Some(sha256) })) = self.newer.clone() {
+            self.dialog = Some(Dialog::ConfirmUpdate { version, url, size, sha256 });
+        }
+    }
+
     fn check_updates(&mut self, ctx: &egui::Context) {
         self.busy = Busy::Updating;
         self.status = Msg::CheckingUpdates;
@@ -819,6 +848,11 @@ impl App {
                     self.details |= failed > 0;
                     self.info(Msg::DoneTitle, Msg::CopyDone { ok, failed });
                     self.finish_close(ctx);
+                }
+                Worker::Found(result) => {
+                    if let Ok(release) = result {
+                        self.found_release(release);
+                    }
                 }
                 Worker::Checked(result) => {
                     self.busy = Busy::Idle;

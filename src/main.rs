@@ -80,6 +80,9 @@ fn main() -> eframe::Result {
             if files.iter().any(|f| f.is_file()) {
                 application.add_files(files);
             }
+            if !application.settings.no_start_check {
+                application.look_for_update(&cc.egui_ctx);
+            }
             Ok(Box::new(application))
         }),
     );

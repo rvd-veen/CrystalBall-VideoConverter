@@ -30,8 +30,8 @@ fn every_control_is_shown_in_both_languages() {
         let mut h = harness(app(lang).0);
         h.get_by_label(&Msg::MoreSettings.text(lang)).click();
         h.run();
-        for msg in [Msg::View, Msg::Help, Msg::YourVideo, Msg::Purpose, Msg::ForTv, Msg::ForPhone, Msg::Picture, Msg::Transition, Msg::OpeningTitle, Msg::Music,
-            Msg::AddVideos, Msg::Change, Msg::Fit, Msg::Fill, Msg::Combine, Msg::Start, Msg::Copy, Msg::DropHere, Msg::Ready] {
+        for msg in [Msg::Help, Msg::YourVideo, Msg::Purpose, Msg::ForTv, Msg::ForPhone, Msg::Picture, Msg::Transition, Msg::AddTitle, Msg::ChooseMusic,
+            Msg::SelectVideos, Msg::Change, Msg::Fit, Msg::Fill, Msg::Combine, Msg::Start, Msg::Copy, Msg::DropHere, Msg::Ready] {
             h.get_by_label(&msg.text(lang));
         }
     }
@@ -40,13 +40,33 @@ fn every_control_is_shown_in_both_languages() {
 #[test]
 fn start_without_videos_explains_why() {
     let mut h = harness(app(Lang::En).0);
+    // The button is off, and the screen says what to do first.
+    h.get_by_label(&Msg::Ready.text(Lang::En));
     h.get_by_label("Make video").click();
-    h.run();
-    h.get_by_label("First add a video or photo.");
-    h.get_by_label("OK").click();
     h.run();
     assert!(h.state().dialog.is_none());
     assert_eq!(h.state().busy, Busy::Idle);
+}
+
+/// Every size of window shows the list, the settings and the main button inside the window.
+#[test]
+fn the_window_adapts_to_its_size() {
+    for (w, h) in [(1368.0, 860.0), (912.0, 1368.0), (900.0, 640.0), (700.0, 500.0), (600.0, 900.0), (480.0, 800.0)] {
+        for files in [0, 3] {
+            let (mut a, dir) = app(Lang::Nl);
+            let names: Vec<_> = (0..files).map(|i| dir.join(format!("{i}.mp4"))).collect();
+            for n in &names {
+                std::fs::write(n, "x").unwrap();
+            }
+            a.add_files(names);
+            let mut h2 = harness(a);
+            h2.set_size(egui::vec2(w, h));
+            h2.run();
+            let make = h2.get_by_label("Maak video").rect();
+            assert!(make.min.x >= 0.0 && make.max.x <= w && make.max.y <= h, "{w}x{h}: {make:?}");
+            h2.get_by_label("Meer");
+        }
+    }
 }
 
 #[test]
@@ -174,9 +194,13 @@ fn the_ball_format_is_the_default_and_can_be_restored() {
     h.get_by_label("Back to memory ball").click();
     h.run();
     assert_eq!(h.state().format, Output::BALL);
+    h.get_by_label("TV").scroll_to_me();
+    h.run();
     h.get_by_label("TV").click();
     h.run();
     assert_eq!((h.state().format.width, h.state().format.height), (1920, 1080));
+    h.get_by_label("Memory ball").scroll_to_me();
+    h.run();
     h.get_by_label("Memory ball").click();
     h.run();
     assert_eq!(h.state().format, Output::BALL);
@@ -241,7 +265,7 @@ fn several_files_can_be_removed_at_once() {
     }
     a.add_files(names);
     let mut h = harness(a);
-    h.get_by_label("Select").click();
+    h.get_by_label("Choose several").click();
     h.run();
     h.get_by_label("All").click();
     h.run();
@@ -421,4 +445,30 @@ fn a_long_list_has_months() {
     let mut h = harness(a);
     h.run();
     h.get_by_label(&format!("{} {}", months[chrono::Datelike::month0(&now) as usize], chrono::Datelike::year(&now)));
+}
+
+#[test]
+fn a_newer_version_is_offered_without_interrupting() {
+    use momentreel::update::{Installer, Release};
+    let (mut a, dir) = app(Lang::En);
+    let installer = Installer { url: "https://example.invalid/x.exe".into(), size: 2 << 20, sha256: Some("00".into()) };
+    // Not newer, or without a checksum: nothing is shown.
+    a.found_release(Release { version: "0.1.0".into(), installer: Some(installer.clone()) });
+    a.found_release(Release { version: "99.0.0".into(), installer: Some(Installer { sha256: None, ..installer.clone() }) });
+    assert_eq!(a.newer_version(), None);
+    a.found_release(Release { version: "99.0.0".into(), installer: Some(installer) });
+    let mut h = harness(a);
+    h.run();
+    assert!(h.state().dialog.is_none(), "no question before the user asks for it");
+    h.get_by_label("Version 99.0.0 is available.");
+    h.get_by_label("Update").click();
+    h.run();
+    h.get_by_label("No").click();
+    h.run();
+    assert_eq!(h.state().busy, Busy::Idle);
+    // Turning the look at start off is kept.
+    h.state_mut().settings.no_start_check = true;
+    h.run();
+    let folders = Folders { temp: dir.join("temp"), output: dir.join("out"), old_outputs: Vec::new(), videos: None, install: dir.clone() };
+    assert!(momentreel::app::load(&folders).0.no_start_check);
 }

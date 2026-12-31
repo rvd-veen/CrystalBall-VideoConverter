@@ -165,7 +165,7 @@ Assert ($p.WaitForExit(10000)) 'closes normally when idle'
 
 Write-Host '--- English'
 $p = Launch @() @('--lang', 'en')
-Find $p '+ Add' | Out-Null
+Find $p 'Select videos and photos' | Out-Null
 Screenshot '4-english'
 $second = Launch @($a)
 Assert ($second.WaitForExit(15000)) 'a second start closes again'

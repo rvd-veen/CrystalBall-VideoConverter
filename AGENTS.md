@@ -29,7 +29,7 @@ The application:
 - Shows and edits files in the window (turn, choose start and end, fade, title, sample). `src/player.rs` decodes with the bundled FFmpeg and plays sound through Windows waveOut; no media library is added. Screen code is in `src/app/screen.rs`, player and settings state in `src/app/state.rs`. Settings are kept in `%LOCALAPPDATA%\CrystalBallVideoConverter\settings.json`; the output format is not kept.
 - Copies MP4 files to a connected device's root-level `VIDEO` folder after detecting/selecting the target drive.
 - Checks copy results and does not overwrite existing files.
-- Offers a manual GitHub Releases update check and, after explicit user confirmation, downloads the newer installer and starts it only when its size and SHA-256 match the GitHub release asset.
+- Offers a GitHub Releases update check (by hand, and quietly at start unless turned off) and, after explicit user confirmation, downloads the newer installer and starts it only when its size and SHA-256 match the GitHub release asset.
 - Provides Dutch and English UI text through an in-app language selector.
 
 ## 4. Non-negotiable behavior and safety invariants
