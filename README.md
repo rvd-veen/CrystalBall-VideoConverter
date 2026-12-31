@@ -89,7 +89,7 @@ Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte
 <summary><b>🔧 Alle details: formaten, muziek, fouten en mappen</b></summary>
 
 - **Video in:** MP4, MOV, AVI, MKV, WMV, WEBM, M4V en 3GP. **Foto's:** JPG, PNG, BMP, WEBP (nog geen HEIC).
-- **Uit:** MP4 (H.264, yuv420p, 30 fps, AAC), standaard 480 × 480. Kies je **Tv**, **Mobiel** of **Anders**, dan kies je ook formaat en kwaliteit, tot 4K (3840 × 2160, ook 2K) of staand 1080 × 1920, in drie kwaliteiten. Bij Tv en Mobiel is het aanbevolen formaat vooraf ingevuld; je kunt het altijd aanpassen.
+- **Uit:** MP4 (H.264, yuv420p, 30 fps, AAC), standaard 480 × 480. Kies je **Tv**, **Mobiel** of **Anders**, dan kies je ook formaat en kwaliteit, tot 4K (3840 × 2160, ook 2K) of staand 1080 × 1920, in drie kwaliteiten. Bij Tv en Mobiel is het aanbevolen formaat vooraf ingevuld; je kunt het altijd aanpassen. Met **Socials** kies je een platform (YouTube en Shorts, TikTok, Instagram, Facebook, LinkedIn, X of WhatsApp-status) en staat het formaat meteen goed, ook staand 4:5.
 - **Foto's:** standaard 4 seconden, voor allemaal of per foto (1 tot 60).
 - **Muziek:** MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA, met apart volume voor muziek en video. Beveiligde muziek van streamingdiensten werkt niet.
 - **Tijdens het maken:** pauzeren, **stoppen en bewaren** wat klaar is, of annuleren. Je ziet snelheid en resterende tijd.
@@ -182,7 +182,7 @@ Not every model has been tested and sellers may differ. Try one short video firs
 <summary><b>🔧 All the details: formats, music, errors and folders</b></summary>
 
 - **Video in:** MP4, MOV, AVI, MKV, WMV, WEBM, M4V and 3GP. **Photos:** JPG, PNG, BMP, WEBP (no HEIC yet).
-- **Out:** MP4 (H.264, yuv420p, 30 fps, AAC), 480 × 480 by default. Pick **TV**, **Mobile** or **Other** to choose size and quality, up to 4K (3840 × 2160, also 2K) or portrait 1080 × 1920, in three qualities. For TV and Mobile the advised size is filled in; you can always change it.
+- **Out:** MP4 (H.264, yuv420p, 30 fps, AAC), 480 × 480 by default. Pick **TV**, **Mobile** or **Other** to choose size and quality, up to 4K (3840 × 2160, also 2K) or portrait 1080 × 1920, in three qualities. For TV and Mobile the advised size is filled in; you can always change it. With **Socials** you pick a platform (YouTube and Shorts, TikTok, Instagram, Facebook, LinkedIn, X or WhatsApp status) and the size is set for you, including portrait 4:5.
 - **Photos:** 4 seconds by default, for all at once or per photo (1 to 60).
 - **Music:** MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA, with separate volumes for music and video. Protected music from streaming services does not work.
 - **While making:** pause, **stop and keep** what is done, or cancel. Speed and time left are shown.

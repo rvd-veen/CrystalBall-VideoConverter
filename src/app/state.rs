@@ -19,7 +19,37 @@ pub enum Purpose {
     Tv,
     Mobile,
     Other,
+    Social,
 }
+
+/// A place to post to, with the size it asks for.
+pub struct Platform {
+    pub name: (&'static str, &'static str),
+    pub size: (u32, u32),
+    /// Longest video in seconds, where the platform has one that matters here.
+    pub limit: Option<u32>,
+    /// False where the platform names no best size itself and this is the usual one.
+    pub own_advice: bool,
+}
+
+const fn platform(nl: &'static str, en: &'static str, size: (u32, u32), limit: Option<u32>, own_advice: bool) -> Platform {
+    Platform { name: (nl, en), size, limit, own_advice }
+}
+
+/// Looked up in December 2026; Meta's sizes are those of its guide for advertisers.
+pub const PLATFORMS: [Platform; 11] = [
+    platform("YouTube", "YouTube", (1920, 1080), None, true),
+    platform("YouTube Shorts", "YouTube Shorts", (1080, 1920), Some(180), false),
+    platform("TikTok", "TikTok", (1080, 1920), None, false),
+    platform("Instagram Reels", "Instagram Reels", (1080, 1920), None, false),
+    platform("Instagram Story", "Instagram Story", (1080, 1920), None, false),
+    platform("Instagram bericht", "Instagram post", (1080, 1350), None, false),
+    platform("Facebook bericht", "Facebook post", (1440, 1800), None, true),
+    platform("Facebook Reels en Story", "Facebook Reels and Story", (1440, 2560), None, true),
+    platform("LinkedIn", "LinkedIn", (1080, 1350), None, true),
+    platform("X (Twitter)", "X (Twitter)", (1920, 1080), Some(140), false),
+    platform("WhatsApp-status", "WhatsApp status", (1080, 1920), None, false),
+];
 
 impl Purpose {
     pub fn sizes(self) -> &'static [(u32, u32)] {
@@ -27,7 +57,7 @@ impl Purpose {
             Purpose::Ball => &[(480, 480)],
             Purpose::Tv => &[(1280, 720), (1920, 1080), (2560, 1440), (3840, 2160)],
             Purpose::Mobile => &[(1080, 1920), (1080, 1080), (1280, 720)],
-            Purpose::Other => &convert::SIZES,
+            Purpose::Other | Purpose::Social => &convert::SIZES,
         }
     }
 }
@@ -335,6 +365,7 @@ impl App {
             Purpose::Tv => Some(if found == (1080, 1920) { (1920, 1080) } else { found }),
             Purpose::Mobile => Some((1080, 1920)),
             Purpose::Other => Some(found),
+            Purpose::Social => None,
         }
     }
 
@@ -350,11 +381,17 @@ impl App {
             Purpose::Tv => ((1920, 1080), convert::Quality::High, true, 5),
             Purpose::Mobile => ((1080, 1920), convert::Quality::Normal, false, 3),
             Purpose::Other => ((1920, 1080), convert::Quality::Normal, false, 4),
+            Purpose::Social => (PLATFORMS[self.platform].size, convert::Quality::High, false, 3),
         };
         self.format = convert::Output { width, height, quality };
         self.fill = false;
         self.fade = fade;
         self.photo_seconds = seconds;
+    }
+
+    pub fn set_platform(&mut self, index: usize) {
+        self.platform = index.min(PLATFORMS.len() - 1);
+        (self.format.width, self.format.height) = PLATFORMS[self.platform].size;
     }
 
     /// The size for a tv or phone follows the files, until the user picks one.
@@ -396,6 +433,7 @@ impl App {
         self.show_history = false;
         self.combine = true;
         self.purpose = Purpose::Ball;
+        self.platform = 0;
         self.picked = false;
         self.format = convert::Output::BALL;
         self.fill = false;

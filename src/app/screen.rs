@@ -203,6 +203,14 @@ fn drawing(painter: &egui::Painter, purpose: Purpose, at: egui::Pos2, line: egui
             frame(11.0, 19.0, 0.0);
             painter.line_segment([point(-2.0, 6.0), point(2.0, 6.0)], line);
         }
+        Purpose::Social => {
+            let dots = [point(-7.0, 0.0), point(6.0, -7.0), point(6.0, 7.0)];
+            painter.line_segment([dots[0], dots[1]], line);
+            painter.line_segment([dots[0], dots[2]], line);
+            for dot in dots {
+                painter.circle_filled(dot, 3.0, line.color);
+            }
+        }
         Purpose::Other => {
             for (y, x) in [(-4.0, -4.0), (4.0, 4.0)] {
                 painter.line_segment([point(-9.0, y), point(9.0, y)], line);
@@ -492,6 +500,8 @@ impl App {
     /// The right side: the choices for the whole video, or for the file that was clicked.
     fn choices(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, two: bool) {
         let idle = self.busy == Busy::Idle;
+        // Room for the scroll bar, so that it does not cover the buttons.
+        ui.set_max_width(ui.available_width() - 8.0);
         if self.details {
             title_text(ui, self.t(Msg::Details));
             if self.log.is_empty() {
@@ -543,12 +553,16 @@ impl App {
     fn look_part(&mut self, ui: &mut egui::Ui) {
         ui.label(egui::RichText::new(self.t(Msg::Purpose)).strong());
         let names = [(Purpose::Ball, "Memory ball".to_string()), (Purpose::Tv, self.t(Msg::ForTv)),
-            (Purpose::Mobile, self.t(Msg::ForPhone)), (Purpose::Other, self.t(Msg::ForOther))];
+            (Purpose::Mobile, self.t(Msg::ForPhone)), (Purpose::Other, self.t(Msg::ForOther)), (Purpose::Social, "Socials".to_string())];
         if let Some(chosen) = tiles(ui, self.purpose, &names) {
             self.set_purpose(chosen);
         }
         self.follow_advice();
-        self.advice_part(ui);
+        if self.purpose == Purpose::Social {
+            self.social_part(ui);
+        } else {
+            self.advice_part(ui);
+        }
         if self.purpose != Purpose::Ball {
             self.size_part(ui);
         }
@@ -604,6 +618,51 @@ impl App {
 
     /// Size and quality; a memory ball has no choice in these.
     fn size_part(&mut self, ui: &mut egui::Ui) {
+        // A platform decides the size itself.
+        if self.purpose != Purpose::Social {
+            self.size_choice(ui);
+        }
+        let choices = [convert::Quality::Normal, convert::Quality::High, convert::Quality::Best].map(|q| (q, self.t(quality_name(q))));
+        if let Some(q) = setting(ui, self.t(Msg::QualityLabel), self.format.quality, &choices) {
+            self.format.quality = q;
+        }
+    }
+
+    /// Which platform, the size it gets and how long it may be.
+    fn social_part(&mut self, ui: &mut egui::Ui) {
+        ui.label(egui::RichText::new("Platform").strong());
+        let combo = egui::ComboBox::from_id_salt("platform").selected_text(self.platform_name(self.platform))
+            .width(ui.available_width()).height(420.0).show_ui(ui, |ui| {
+                for i in 0..PLATFORMS.len() {
+                    if ui.selectable_label(self.platform == i, self.platform_name(i)).clicked() {
+                        self.set_platform(i);
+                    }
+                }
+            });
+        combo.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Platform"));
+        ui.add_space(4.0);
+        let platform = &PLATFORMS[self.platform];
+        let (w, h) = platform.size;
+        let head = self.t(Msg::Advice(w, h));
+        let why = self.t(if platform.own_advice { Msg::PlatformAdvice } else { Msg::PlatformUsual });
+        let limit = platform.limit.map(|l| self.t(Msg::Longest(clock(f64::from(l)).trim_end_matches(".0").to_string())));
+        let over = platform.limit.is_some_and(|l| self.combine && self.totals().result.is_some_and(|(_, s)| s > f64::from(l)));
+        egui::Frame::NONE.fill(selected_fill(ui)).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 7)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.add(egui::Label::new(egui::RichText::new(head).strong()).wrap());
+            small(ui, why);
+            if let Some(limit) = limit {
+                small(ui, limit);
+            }
+            if over {
+                let color = danger(ui);
+                ui.add(egui::Label::new(egui::RichText::new(self.t(Msg::OverLimit)).color(color).strong()).wrap());
+            }
+        });
+        ui.add_space(4.0);
+    }
+
+    fn size_choice(&mut self, ui: &mut egui::Ui) {
         let lang = self.lang;
         ui.label(egui::RichText::new(Msg::SizeLabel.text(lang)).strong());
         let combo = egui::ComboBox::from_id_salt("size").selected_text(Msg::SizeName(self.format.width, self.format.height).text(lang))
@@ -621,10 +680,6 @@ impl App {
             small(ui, self.t(Msg::LargeHint));
         }
         ui.add_space(4.0);
-        let choices = [convert::Quality::Normal, convert::Quality::High, convert::Quality::Best].map(|q| (q, self.t(quality_name(q))));
-        if let Some(q) = setting(ui, self.t(Msg::QualityLabel), self.format.quality, &choices) {
-            self.format.quality = q;
-        }
     }
 
     /// Title, music, the time of photos and whether it becomes one video.

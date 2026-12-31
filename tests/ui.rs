@@ -207,6 +207,21 @@ fn the_ball_is_the_default_and_each_device_fills_in_its_own_choices() {
 }
 
 #[test]
+fn a_platform_fills_in_its_own_size() {
+    use momentreel::app::{Purpose, PLATFORMS};
+    let mut h = harness(app(Lang::En).0);
+    h.get_by_label("Socials").click();
+    h.run();
+    assert_eq!((h.state().purpose, h.state().format.width, h.state().format.height), (Purpose::Social, 1920, 1080));
+    for (i, platform) in PLATFORMS.iter().enumerate() {
+        h.state_mut().set_platform(i);
+        h.run();
+        assert_eq!((h.state().format.width, h.state().format.height), platform.size);
+        assert!(momentreel::convert::SIZES.contains(&platform.size), "{}", platform.name.1);
+    }
+}
+
+#[test]
 fn making_asks_first_and_a_new_video_starts_empty() {
     use momentreel::app::Purpose;
     let (mut a, dir) = app(Lang::En);

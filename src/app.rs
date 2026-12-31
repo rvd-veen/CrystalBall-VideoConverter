@@ -7,7 +7,7 @@ use crate::{platform, thumbs, update, usb};
 mod screen;
 mod state;
 pub use screen::setup_style;
-pub use state::{load, Purpose, Settings, Shape, ThemeChoice, hand_over};
+pub use state::{load, Platform, PLATFORMS, Purpose, Settings, Shape, ThemeChoice, hand_over};
 use eframe::egui;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -201,6 +201,8 @@ pub struct App {
     /// Always the Crystal Ball format at start.
     pub format: convert::Output,
     pub purpose: Purpose,
+    /// Which entry of `PLATFORMS` is meant when the video is for social media.
+    pub platform: usize,
     /// Set when the user picked a size by hand, so that the advice leaves it alone.
     picked: bool,
     pub more_settings: bool,
@@ -324,6 +326,7 @@ impl App {
             fill: false,
             format: convert::Output::BALL,
             purpose: Purpose::Ball,
+            platform: 0,
             picked: false,
             more_settings: false,
             show_history: false,
@@ -980,6 +983,11 @@ impl App {
         letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
     }
 
+    pub fn platform_name(&self, index: usize) -> String {
+        let (nl, en) = PLATFORMS[index].name;
+        if self.lang == Lang::Nl { nl } else { en }.to_string()
+    }
+
     /// What will be made, line by line.
     fn summary(&self) -> Vec<(String, String)> {
         let purpose = match self.purpose {
@@ -987,6 +995,7 @@ impl App {
             Purpose::Tv => self.t(Msg::ForTv),
             Purpose::Mobile => self.t(Msg::ForPhone),
             Purpose::Other => self.t(Msg::ForOther),
+            Purpose::Social => format!("Socials · {}", self.platform_name(self.platform)),
         };
         let quality = match self.format.quality {
             convert::Quality::Normal => Msg::QualityNormal,
