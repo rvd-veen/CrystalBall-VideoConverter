@@ -429,6 +429,7 @@ impl App {
         self.title_on_picture = false;
         self.title_picture = None;
         self.director = true;
+        self.style = Default::default();
         self.title_open = false;
         self.selected = None;
         self.selecting = false;
@@ -524,7 +525,7 @@ impl App {
             "files": files, "own_order": self.manual_order, "photo_seconds": self.photo_seconds,
             "music": self.music.as_ref().map(path), "music_volume": self.music_volume, "video_volume": self.video_volume,
             "music_fade_in": self.music_fade_in, "music_fade_out": self.music_fade_out, "music_repeat": self.music_repeat,
-            "title": self.title, "title_on_picture": self.title_on_picture, "fade": self.fade, "director": self.director, "title_picture": self.title_picture.as_ref().map(|p| p.to_string_lossy()), "lively": self.lively,
+            "title": self.title, "title_on_picture": self.title_on_picture, "fade": self.fade, "director": self.director, "style": self.style.key(), "title_picture": self.title_picture.as_ref().map(|p| p.to_string_lossy()), "lively": self.lively,
             "fill": self.fill, "combine": self.combine, "card_encoding": self.card_encode,
         }).to_string()
     }
@@ -571,6 +572,7 @@ impl App {
         self.title_on_picture = flag(&value["title_on_picture"], false);
         self.fade = flag(&value["fade"], false);
         self.director = flag(&value["director"], true);
+        self.style = convert::Style::from_key(value["style"].as_str().unwrap_or(""));
         self.title_picture = value["title_picture"].as_str().map(PathBuf::from);
         self.lively = flag(&value["lively"], false);
         self.fill = flag(&value["fill"], false);

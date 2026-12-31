@@ -140,7 +140,7 @@ Assert (@(Outputs).Count -eq $before + 1) 'photo and video combined'
 
 
 Click $p 'Meer instellingen'
-foreach ($pair in @(@("+ Voeg toe", "Selecteer video's en foto's"), @('Wijzig', "Kies de map waarin de omgezette video's worden opgeslagen"))) {
+foreach ($pair in @(@("+ Voeg toe", "Selecteer video's en foto's"), @('Wijzigen', "Kies de map waarin de omgezette video's worden opgeslagen"))) {
     Click $p $pair[0]
     $dialog = Find $p $pair[1]
     Screenshot "dialog-$($pair[0].Substring(0,6))"

@@ -51,7 +51,7 @@ fn files(dir: &Path) -> Vec<PathBuf> {
 fn job(dir: &Path, sources: Vec<PathBuf>, fill: bool, combine: bool) -> Job {
     let destination = dir.join("out");
     std::fs::create_dir_all(&destination).unwrap();
-    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None, output: Output::BALL, control: Default::default(), gpu: true, encoders: Vec::new(), card_fails_at: None, edits: Vec::new(), fade: false, blend: Vec::new(),
+    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None, output: Output::BALL, control: Default::default(), gpu: true, encoders: Vec::new(), card_fails_at: None, edits: Vec::new(), fade: false, blend: Vec::new(), style: Default::default(),
         motion: false, title: None, limit: None }
 }
 
@@ -342,7 +342,7 @@ fn a_broken_file_can_be_skipped_or_stops_the_combined_video() {
             music: None,
             output: convert::Output::BALL,
             control: Default::default(),
-            gpu: true, encoders: Vec::new(), card_fails_at: None, edits: Vec::new(), fade: false, blend: Vec::new(), motion: false, title: None, limit: None,
+            gpu: true, encoders: Vec::new(), card_fails_at: None, edits: Vec::new(), fade: false, blend: Vec::new(), style: Default::default(), motion: false, title: None, limit: None,
         };
         let mut asked = Vec::new();
         let events = Mutex::new(Vec::new());
@@ -724,4 +724,26 @@ fn a_title_can_have_a_picture_of_its_own() {
     let out = Command::new(exe("ffmpeg")).args(["-v", "error", "-ss", "1.5", "-i"]).arg(made)
         .args(["-frames:v", "1", "-vf", "crop=2:2:20:20", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]).output().unwrap();
     assert!((100..180).contains(&out.stdout[0]), "{}", out.stdout[0]);
+}
+
+#[test]
+fn a_style_colours_the_video_the_way_the_preview_shows_it() {
+    use momentreel::convert::Style;
+    let dir = temp();
+    let source = dir.join("blue.png");
+    colour(&source, "0x5a96d2");
+    for style in Style::ALL {
+        let mut job = job(&dir, vec![source.clone()], false, true);
+        job.destination = dir.join(style.key());
+        std::fs::create_dir_all(&job.destination).unwrap();
+        job.seconds = vec![1];
+        job.style = style;
+        let events = run(&job, &AtomicBool::new(false));
+        let made = middle(&files(&job.destination).pop().unwrap_or_else(|| panic!("{style:?} {events:?}")), 0.5);
+        let mut expected = [0x5a, 0x96, 0xd2, 255];
+        style.apply(&mut expected);
+        for (a, b) in made.iter().zip(expected) {
+            assert!(a.abs_diff(b) <= 10, "{style:?}: {made:?} against {expected:?}");
+        }
+    }
 }

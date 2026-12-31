@@ -76,6 +76,7 @@ The app must write user data only to user-writable locations, not into Program F
 - Videos given as command-line arguments are added to the list.
 - The list, its order, edits, title and music are kept in `list.json` next to `settings.json` and restored at the next start. The format stays the memory ball at every start.
 - On by default (owner, 3.3.0): making the video with the graphics card (`h264_qsv`, `h264_nvenc`, `h264_amf`). Each encoder is tried first and, for small sizes, must give a Baseline profile up to level 3.0. All parts of a combined video come from one encoder; when the card fails, the finished parts are made again with libx264. The owner reports it works on his PC.
+- Styles: `convert::Style` is one colour matrix each, so preview and FFmpeg give the same colours. Keep it that way.
 - Transitions: with `Job::blend` set, parts get a full picture every 0.5 s, are cut there without re-encoding, and only the half-second dissolve is encoded again.
 - Only one instance runs (named mutex). A second start hands its files over through the temp folder and brings the first window forward.
 - The taskbar button shows progress (`ITaskbarList3`) and lights up when a question or the end of the work waits in a window that is not in front.

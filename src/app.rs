@@ -251,6 +251,11 @@ pub struct App {
     pub more_edits: bool,
     pub more_music: bool,
     pub fade: bool,
+    /// The colour style of the video.
+    pub style: convert::Style,
+    /// The pixels of the previews, to show each style on one of them.
+    pixels: HashMap<PathBuf, Vec<u8>>,
+    styled: HashMap<(PathBuf, convert::Style), egui::TextureHandle>,
     /// Dissolve between pictures like a film director does; goes before `fade`.
     pub director: bool,
     /// The user's own picture behind the title.
@@ -305,6 +310,9 @@ impl App {
             more_edits: false,
             more_music: false,
             fade: false,
+            style: Default::default(),
+            pixels: HashMap::new(),
+            styled: HashMap::new(),
             director: true,
             title_picture: None,
             lively: false,
@@ -492,12 +500,33 @@ impl App {
     fn receive_previews(&mut self, ctx: &egui::Context) {
         let Some(worker) = &self.preview_worker else { return };
         for (path, pixels) in worker.results.try_iter() {
+            if let Some(p) = &pixels {
+                self.pixels.insert(path.clone(), p.to_vec());
+            }
             let texture = pixels.map(|p| {
                 let image = egui::ColorImage::from_rgba_unmultiplied([thumbs::SIZE; 2], &p);
                 ctx.load_texture(path.display().to_string(), image, egui::TextureOptions::LINEAR)
             });
             self.previews.insert(path, texture);
         }
+    }
+
+    /// The preview of a file as it looks in this style.
+    fn styled_preview(&mut self, ctx: &egui::Context, path: &std::path::Path, style: convert::Style) -> Option<egui::TextureHandle> {
+        let plain = self.preview(ctx, path);
+        if style == convert::Style::Original {
+            return plain;
+        }
+        let key = (path.to_path_buf(), style);
+        if let Some(known) = self.styled.get(&key) {
+            return Some(known.clone());
+        }
+        let mut pixels = self.pixels.get(path)?.clone();
+        style.apply(&mut pixels);
+        let image = egui::ColorImage::from_rgba_unmultiplied([thumbs::SIZE; 2], &pixels);
+        let texture = ctx.load_texture(format!("{} {}", path.display(), style.key()), image, egui::TextureOptions::LINEAR);
+        self.styled.insert(key, texture.clone());
+        Some(texture)
     }
 
     fn t(&self, message: Msg) -> String {
@@ -695,6 +724,7 @@ impl App {
             edits: sources.iter().map(|f| self.edits.get(f).copied().unwrap_or_default()).collect(),
             fade: self.fade || self.director,
             blend: self.dissolves(&sources),
+            style: self.style,
             motion: self.lively,
             title: (self.combine && !self.title.trim().is_empty())
                 .then(|| convert::Title { text: self.title.clone(), on_picture: self.title_on_picture, picture: self.title_picture.clone() }),
@@ -1068,6 +1098,7 @@ impl App {
             (self.t(Msg::SizeLabel), format!("{} × {}", self.format.width, self.format.height)),
             (self.t(Msg::QualityLabel), self.t(quality)),
             (self.t(Msg::Picture), self.t(if self.fill { Msg::Fill } else { Msg::Fit })),
+            (self.t(Msg::Style), self.t(Msg::StyleName(self.style))),
             (self.t(Msg::Transition), self.t(if self.director { Msg::Director } else if self.fade { Msg::Gentle } else { Msg::None })),
         ];
         if self.files.iter().any(|f| convert::is_photo(f)) {

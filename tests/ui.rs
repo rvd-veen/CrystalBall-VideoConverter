@@ -38,6 +38,9 @@ fn harness(mut app: App) -> Harness<'static, App> {
 fn every_control_is_shown_in_both_languages() {
     for lang in [Lang::Nl, Lang::En] {
         let mut h = harness(app(lang).0);
+        // The panel scrolls; a tall window shows all of it at once.
+        h.set_size(egui::vec2(880.0, 1800.0));
+        h.run();
         h.get_by_label(&Msg::MoreSettings.text(lang)).click();
         h.run();
         for msg in [Msg::Help, Msg::YourVideo, Msg::Purpose, Msg::ForTv, Msg::ForPhone, Msg::Picture, Msg::Transition, Msg::AddTitle, Msg::ChooseMusic,

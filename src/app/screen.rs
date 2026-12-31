@@ -666,6 +666,45 @@ impl App {
             self.fade = self.lively;
         }
         small(ui, self.t(Msg::LivelyHint));
+        self.style_part(ui);
+    }
+
+    /// Six styles, each shown on the first picture, like the filters on a phone.
+    fn style_part(&mut self, ui: &mut egui::Ui) {
+        // The name of the chosen one stands beside the heading, so the pictures need no labels.
+        ui.label(egui::RichText::new(format!("{}: {}", self.t(Msg::Style), self.t(Msg::StyleName(self.style)))).strong());
+        let first = self.files.first().cloned();
+        // All six side by side: nothing to scroll or to look for.
+        let size = ((ui.available_width() - 5.0 * 4.0) / 6.0).clamp(40.0, 64.0);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            for style in convert::Style::ALL {
+                let name = self.t(Msg::StyleName(style));
+                let texture = first.as_ref().and_then(|file| self.styled_preview(ui.ctx(), file, style));
+                let (area, response) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::click());
+                match texture {
+                    Some(texture) => {
+                        egui::Image::new(&texture).corner_radius(12).paint_at(ui, area.shrink(2.0));
+                    }
+                    // Without a picture yet: a sample colour in that style.
+                    None => {
+                        let mut sample = [90, 150, 210, 255];
+                        style.apply(&mut sample);
+                        ui.painter().rect_filled(area.shrink(2.0), 12, egui::Color32::from_rgb(sample[0], sample[1], sample[2]));
+                    }
+                }
+                let chosen = self.style == style;
+                if chosen || response.has_focus() || response.hovered() {
+                    let width = if chosen { 3.0 } else { 1.0 };
+                    ui.painter().rect_stroke(area, 14, egui::Stroke::new(width, ACCENT), egui::StrokeKind::Inside);
+                }
+                response.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, chosen, name.clone()));
+                if response.on_hover_text(name.clone()).clicked() {
+                    self.style = style;
+                }
+            }
+        });
+        ui.add_space(4.0);
     }
 
     /// What the chosen device calls for. Nothing is changed here; see `follow_advice`.
