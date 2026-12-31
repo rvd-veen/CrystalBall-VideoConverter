@@ -234,7 +234,7 @@ fn tiles(ui: &mut egui::Ui, current: Purpose, choices: &[(Purpose, String)]) -> 
         ui.columns(choices.len(), |columns| {
             for (column, (value, name)) in columns.iter_mut().zip(choices) {
                 let on = *value == current;
-                let (area, response) = column.allocate_exact_size(egui::vec2(column.available_width(), 58.0), egui::Sense::click());
+                let (area, response) = column.allocate_exact_size(egui::vec2(column.available_width(), 66.0), egui::Sense::click());
                 response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, name));
                 let color = if on { link(column) } else { column.visuals().text_color() };
                 let edge = if response.hovered() || response.has_focus() { egui::Stroke::new(1.0, link(column)) } else { egui::Stroke::NONE };

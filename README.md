@@ -19,7 +19,13 @@
 
 ## Nederlands
 
-Maak van losse video's en foto's één filmpje, met muziek, een titel en rustige overgangen. Kies waarvoor: **tv**, **telefoon** of een **memory ball** (*Crystal Ball*, *videobol*).
+Maak van losse video's en foto's één filmpje, met muziek, een titel en rustige overgangen. Kies waarvoor: een **memory ball** (*Crystal Ball*, *videobol*), **tv**, **telefoon** of **social media**.
+
+### ✨ Nieuw in 3.1
+- **Eerst kiezen waarvoor.** Memory ball, Tv, Mobiel, Anders of Socials; de passende instellingen staan dan al ingevuld.
+- **Socials.** Kies het platform en het formaat staat goed.
+- **Controleren vóór het maken**, en met **Nieuwe video** begin je weer leeg.
+- **Nieuwe stijl.** Ronde kaarten, een doorschijnende balk voor de hoofdknoppen en duidelijke schakelaars, licht en donker.
 
 ### 🎬 In vier stappen
 
@@ -112,7 +118,13 @@ De aanvraag bij het open-sourceprogramma van SignPath Foundation is niet geaccep
 
 ## English
 
-Turn loose videos and photos into one movie, with music, a title and gentle transitions. Pick what it is for: **TV**, **phone** or a **memory ball** (*Crystal Ball*, *video orb*).
+Turn loose videos and photos into one movie, with music, a title and gentle transitions. Pick what it is for: a **memory ball** (*Crystal Ball*, *video orb*), **TV**, **phone** or **social media**.
+
+### ✨ New in 3.1
+- **Pick the use first.** Memory ball, TV, Mobile, Other or Socials; the matching settings are then filled in.
+- **Socials.** Pick the platform and the size is right.
+- **Check before making**, and **New video** starts over.
+- **New look.** Rounded cards, a see-through bar for the main buttons and clear switches, light and dark.
 
 ### 🎬 Four steps
 

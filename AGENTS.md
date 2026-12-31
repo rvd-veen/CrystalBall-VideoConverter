@@ -26,7 +26,8 @@ The application:
 - Supports Fit (preserve the complete image with bars where needed) and Fill (crop to fill).
 - Supports adding multiple videos, arranging their order, and optionally combining them.
 - Lets the user choose an output folder.
-- "What is it for?" (`Purpose` in `src/app/state.rs`: ball, TV, mobile, other) fills in size, quality, transition and photo time. Every start and "New video" begin at the ball. Making asks for confirmation first.
+- "What is it for?" (`Purpose` in `src/app/state.rs`: ball, TV, mobile, other, social) fills in size, quality, transition and photo time. Every start and "New video" begin at the ball. Making asks for confirmation first.
+- Look (3.1): rounded cards over a soft gradient, a see-through action bar (no real blur in egui), own switch widget, corners 26, text 16 and never below 13. It follows the web version.
 - Shows and edits files in the window (turn, choose start and end, fade, title, sample). `src/player.rs` decodes with the bundled FFmpeg and plays sound through Windows waveOut; no media library is added. Screen code is in `src/app/screen.rs`, player and settings state in `src/app/state.rs`. Settings are kept in `%LOCALAPPDATA%\CrystalBallVideoConverter\settings.json`; the output format is not kept.
 - Copies MP4 files to a connected device's root-level `VIDEO` folder after detecting/selecting the target drive.
 - Checks copy results and does not overwrite existing files.
