@@ -197,7 +197,7 @@ fn every_music_format_can_be_laid_under_a_silent_video() {
         sample(&clip, "320x240", 3, false);
         song(&music);
         let mut job = job(&dir, vec![clip], false, true);
-        job.music = Some(Music { path: music, volume: 100, video_volume: 100 });
+        job.music = Some(Music { path: music, volume: 100, video_volume: 100, fade_in: true, fade_out: true, repeat: true });
         let events = run(&job, &AtomicBool::new(false));
         assert!(matches!(events.last(), Some(Event::Finished { ok: 1, failed: 0, .. })), "{extension}: {events:?}");
         let out = &files(&job.destination)[0];
@@ -218,7 +218,7 @@ fn music_and_video_sound_have_their_own_volume() {
         let mut job = job(&dir, vec![clip.clone()], false, combine);
         job.destination = dir.join(uuid::Uuid::new_v4().simple().to_string());
         std::fs::create_dir_all(&job.destination).unwrap();
-        job.music = Some(Music { path: music.clone(), volume, video_volume });
+        job.music = Some(Music { path: music.clone(), volume, video_volume, fade_in: false, fade_out: false, repeat: true });
         run(&job, &AtomicBool::new(false));
         loudness(&files(&job.destination)[0])
     };
@@ -237,7 +237,7 @@ fn unusable_music_is_reported_and_leaves_nothing_behind() {
     sample(&clip, "320x240", 1, true);
     std::fs::write(&music, "not music").unwrap();
     let mut job = job(&dir, vec![clip], false, true);
-    job.music = Some(Music { path: music, volume: 30, video_volume: 100 });
+    job.music = Some(Music { path: music, volume: 30, video_volume: 100, fade_in: true, fade_out: true, repeat: true });
     let events = run(&job, &AtomicBool::new(false));
     assert!(matches!(events.last(), Some(Event::Finished { ok: 0, failed: 1, .. })), "{events:?}");
     assert!(files(&job.destination).is_empty());
@@ -600,4 +600,35 @@ fn files_are_measured_and_a_4k_video_can_be_made() {
     let made = std::process::Command::new(&tools.ffmpeg).args(convert::photo_args(&still, &large, false, 1, &output)).status().unwrap();
     assert!(made.success());
     assert_eq!(convert::dimensions(&tools, &large), Some((3840, 2160)));
+}
+
+/// How loud it is from a moment on, for a short stretch.
+fn loudness_at(path: &Path, from: &str) -> f64 {
+    let out = Command::new(exe("ffmpeg")).args(["-hide_banner", "-ss", from, "-t", "0.3", "-i"]).arg(path)
+        .args(["-vn", "-af", "volumedetect", "-f", "null", "-"]).output().unwrap();
+    let text = String::from_utf8_lossy(&out.stderr).into_owned();
+    text.split("mean_volume: ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap()
+}
+
+#[test]
+fn music_starts_softly_and_may_end_before_the_video() {
+    let dir = temp();
+    let (clip, music) = (dir.join("silent.mp4"), dir.join("short.wav"));
+    sample(&clip, "320x240", 6, false);
+    song(&music);
+    let made = |fade_in, repeat| {
+        let mut job = job(&dir, vec![clip.clone()], false, true);
+        job.destination = dir.join(uuid::Uuid::new_v4().simple().to_string());
+        std::fs::create_dir_all(&job.destination).unwrap();
+        job.music = Some(Music { path: music.clone(), volume: 100, video_volume: 100, fade_in, fade_out: false, repeat });
+        run(&job, &AtomicBool::new(false));
+        files(&job.destination)[0].clone()
+    };
+    let soft = made(true, true);
+    assert!(loudness_at(&soft, "0") < loudness_at(&soft, "3") - 6.0);
+    // The one second song is not repeated, and the video keeps its full length.
+    let once = made(false, false);
+    assert!((5.8..6.3).contains(&duration(&once)), "{}", duration(&once));
+    assert!(loudness_at(&once, "0.3") > -30.0);
+    assert!(loudness_at(&once, "3") < -60.0);
 }

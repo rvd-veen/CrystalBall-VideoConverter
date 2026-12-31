@@ -190,6 +190,11 @@ pub struct App {
     pub music: Option<PathBuf>,
     pub music_volume: u32,
     pub video_volume: u32,
+    pub music_fade_in: bool,
+    pub music_fade_out: bool,
+    pub music_repeat: bool,
+    /// The length of the chosen song, asked once.
+    song: Option<(PathBuf, Option<f64>)>,
     dates: Vec<Option<SystemTime>>,
     /// How each date is known, and which files break the order of date.
     pub sources: Vec<convert::DateSource>,
@@ -323,6 +328,10 @@ impl App {
             music: None,
             music_volume: 30,
             video_volume: 100,
+            music_fade_in: true,
+            music_fade_out: true,
+            music_repeat: true,
+            song: None,
             dates: Vec::new(),
             sources: Vec::new(),
             odd: Vec::new(),
@@ -534,6 +543,18 @@ impl App {
         self.status = if skipped > 0 { Msg::Skipped(skipped) } else { Msg::Added { total: self.files.len(), added } };
     }
 
+    /// A piece that comes with the app: made once and kept, so a saved list finds it again.
+    pub fn use_tune(&mut self, index: usize) {
+        let folder = self.folders.temp.with_file_name("music");
+        match crate::tunes::file(&folder, index, self.lang == Lang::En) {
+            Ok(path) => {
+                self.close_player();
+                self.set_music(path);
+            }
+            Err(e) => self.info(Msg::MusicTitle, Msg::MusicFailed(e.to_string())),
+        }
+    }
+
     pub fn set_music(&mut self, path: PathBuf) {
         let path = std::path::absolute(&path).unwrap_or(path);
         let unreadable = self.folders.tools()
@@ -647,7 +668,8 @@ impl App {
             None => self.files.clone(),
         };
         convert::Job {
-            music: self.music.clone().map(|path| convert::Music { path, volume: self.music_volume, video_volume: self.video_volume }),
+            music: self.music.clone().map(|path| convert::Music { path, volume: self.music_volume, video_volume: self.video_volume,
+                fade_in: self.music_fade_in, fade_out: self.music_fade_out, repeat: self.music_repeat }),
             destination,
             temp: self.folders.temp.clone(),
             fill: self.fill,

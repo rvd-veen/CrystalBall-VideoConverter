@@ -63,6 +63,10 @@ Je hoeft niets te sorteren. MomentReel kijkt eerst naar de opnamedatum van de ca
 
 De app verandert jouw eigen volgorde niet; nieuwe bestanden komen op hun datum ertussen.
 
+### 🎵 Muziek
+
+Er zitten 10 muziekjes bij (Zonnig, Rustig, Feest, Avontuur, Warm, Dromerig, Speels, Herinnering, Zomer, Winter), door de app zelf gemaakt en vrij te gebruiken in je video's. Ze lopen naadloos door. Eigen muziek kan ook. De muziek begint en eindigt zacht (beide uit te zetten) en herhaalt als hij korter is dan de video, of stopt, als je dat liever hebt. Een balk toont welk bestand op welk stuk van de muziek valt.
+
 ### ✨ Wat kun je ermee?
 
 | | |
@@ -170,6 +174,10 @@ Nothing to sort by hand. MomentReel looks at the camera's recording date first, 
 - **!** you moved this file out of date order. **Put in date order** puts everything back.
 
 The app does not change your own order; new files go in at their date.
+
+### 🎵 Music
+
+Ten pieces come with the app (Sunny, Calm, Party, Adventure, Warm, Dreamy, Playful, Memories, Summer, Winter), synthesised by the app itself and free to use in your videos. They loop without a seam. Your own music works too. Music fades in and out (both can be switched off) and repeats when it is shorter than the video, or just ends if you prefer. A bar shows which file falls on which part of the music.
 
 ### ✨ What can it do?
 

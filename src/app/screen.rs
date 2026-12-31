@@ -769,9 +769,7 @@ impl App {
         if self.combine && self.music.is_none() {
             ui.columns(2, |columns| {
                 open_title = outlined(&mut columns[0], title.clone()).clicked();
-                if outlined(&mut columns[1], self.t(Msg::ChooseMusic)).clicked() {
-                    self.pick = Some(Pick::Music);
-                }
+                self.music_menu(&mut columns[1]);
             });
         } else {
             if self.combine {
@@ -820,11 +818,28 @@ impl App {
         small(ui, hint);
     }
 
+    /// One of the pieces that come with the app, or a song of your own.
+    fn music_menu(&mut self, ui: &mut egui::Ui) {
+        let title = self.t(Msg::ChooseMusic);
+        ui.menu_button(title, |ui| {
+            if ui.button(self.t(Msg::OwnMusic)).clicked() {
+                self.pick = Some(Pick::Music);
+                ui.close();
+            }
+            ui.separator();
+            for (i, tune) in crate::tunes::TUNES.iter().enumerate() {
+                let name = if self.lang == Lang::Nl { tune.name.0 } else { tune.name.1 };
+                if ui.button(name).clicked() {
+                    self.use_tune(i);
+                    ui.close();
+                }
+            }
+        });
+    }
+
     fn music_part(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let Some(music) = self.music.clone() else {
-            if outlined(ui, self.t(Msg::ChooseMusic)).clicked() {
-                self.pick = Some(Pick::Music);
-            }
+            self.music_menu(ui);
             ui.add_space(4.0);
             return;
         };
@@ -839,9 +854,7 @@ impl App {
                     self.play(ctx, music.clone(), Default::default(), 0.0, None, true);
                 }
             }
-            if ui.button(self.t(Msg::ChooseMusic)).clicked() {
-                self.pick = Some(Pick::Music);
-            }
+            self.music_menu(ui);
             if ui.button(self.t(Msg::RemoveMusic)).clicked() {
                 self.music = None;
                 self.close_player();
@@ -861,7 +874,93 @@ impl App {
         ui.add(egui::Slider::new(&mut self.music_volume, 0..=100).suffix("%"));
         ui.label(video_label);
         ui.add(egui::Slider::new(&mut self.video_volume, 0..=100).suffix("%"));
-        small(ui, self.t(Msg::MusicHint));
+        let (a, b, c) = (self.t(Msg::SoftStart), self.t(Msg::SoftEnd), self.t(Msg::RepeatSong));
+        switch(ui, &mut self.music_fade_in, &a);
+        switch(ui, &mut self.music_fade_out, &b);
+        switch(ui, &mut self.music_repeat, &c);
+        self.music_timeline(ui, &music);
+    }
+
+    /// Which file is seen while which part of the song is heard.
+    fn music_timeline(&mut self, ui: &mut egui::Ui, music: &std::path::Path) {
+        if self.song.as_ref().is_none_or(|(path, _)| path != music) {
+            let length = self.folders.tools().and_then(|t| convert::length(&t, music));
+            self.song = Some((music.to_path_buf(), length));
+        }
+        let Some(song) = self.song.as_ref().and_then(|(_, length)| *length) else { return };
+        let mut parts = Vec::new();
+        if !self.title.trim().is_empty() {
+            parts.push((self.t(Msg::RowTitle), f64::from(convert::TITLE_SECONDS)));
+        }
+        for file in &self.files {
+            let Some(lasts) = self.part_seconds(file) else { return };
+            parts.push((convert::file_name(file), lasts));
+        }
+        let total: f64 = parts.iter().map(|p| p.1).sum();
+        if total <= 0.0 {
+            return;
+        }
+        let time = |seconds: f64| clock(seconds.round()).trim_end_matches(".0").to_string();
+
+        ui.add_space(8.0);
+        let (area, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 44.0), egui::Sense::hover());
+        let x = |seconds: f64| area.left() + area.width() * (seconds / total).min(1.0) as f32;
+        let dim = sub(ui);
+        // Above: the files of the video.
+        let mut from = 0.0;
+        for (i, (_, lasts)) in parts.iter().enumerate() {
+            let block = egui::Rect::from_min_max(egui::pos2(x(from), area.top()), egui::pos2((x(from + lasts) - 1.0).max(x(from)), area.top() + 20.0));
+            ui.painter().rect_filled(block, 4, dim.gamma_multiply(if i % 2 == 0 { 0.45 } else { 0.25 }));
+            if block.width() >= 16.0 {
+                ui.painter().text(block.center(), egui::Align2::CENTER_CENTER, (i + 1).to_string(), egui::FontId::proportional(13.0), ui.visuals().text_color());
+            }
+            from += lasts;
+        }
+        // Below: the music, once or repeated, with its soft start and end.
+        let (top, bottom) = (area.top() + 26.0, area.bottom());
+        let end = if self.music_repeat { total } else { song.min(total) };
+        let mut start = 0.0;
+        while start < end - 0.01 {
+            let stop = (start + song).min(end);
+            let mut shape = vec![egui::pos2(x(start), bottom)];
+            let first = start == 0.0 && self.music_fade_in;
+            let last = stop >= end - 0.01 && self.music_fade_out;
+            let rise = if first { convert::FADE_IN.min((stop - start) / 2.0) } else { 0.0 };
+            let fall = if last { convert::FADE_OUT.min((stop - start) / 2.0) } else { 0.0 };
+            shape.push(egui::pos2(x(start + rise), top));
+            shape.push(egui::pos2((x(stop - fall) - 1.0).max(x(start + rise)), top));
+            shape.push(egui::pos2((x(stop) - 1.0).max(x(start)), bottom));
+            ui.painter().add(egui::Shape::convex_polygon(shape, ACCENT, egui::Stroke::NONE));
+            start += song.max(1.0);
+        }
+        // What is under the pointer.
+        if let Some(pointer) = response.hover_pos() {
+            let at = f64::from((pointer.x - area.left()) / area.width()) * total;
+            let mut from = 0.0;
+            for (i, (name, lasts)) in parts.iter().enumerate() {
+                if at < from + lasts || i + 1 == parts.len() {
+                    response.on_hover_text(format!("{} · {name}\n{} – {}", i + 1, time(from), time(from + lasts)));
+                    break;
+                }
+                from += lasts;
+            }
+        }
+        // And in words, for the part that needs attention: where the song ends.
+        let during = |moment: f64| {
+            let mut from = 0.0;
+            parts.iter().find(|p| {
+                from += p.1;
+                moment < from
+            }).map_or_else(String::new, |p| p.0.clone())
+        };
+        let text = if song >= total - 0.5 {
+            Msg::SongLonger(time(song), time(total))
+        } else if self.music_repeat {
+            Msg::SongRepeats(time(song), during(song))
+        } else {
+            Msg::SongStops(time(song), during(song))
+        };
+        small(ui, self.t(text));
     }
 
     /// The picture of the player with play and pause under it.

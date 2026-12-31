@@ -421,6 +421,9 @@ impl App {
         self.music = None;
         self.music_volume = 30;
         self.video_volume = 100;
+        self.music_fade_in = true;
+        self.music_fade_out = true;
+        self.music_repeat = true;
         self.title.clear();
         self.title_on_picture = false;
         self.title_open = false;
@@ -442,18 +445,23 @@ impl App {
         self.status = Msg::Ready;
     }
 
+    /// How long a file lasts in the video; `None` while a video is still being measured.
+    pub fn part_seconds(&self, file: &std::path::Path) -> Option<f64> {
+        if convert::is_photo(file) {
+            return Some(f64::from(self.seconds(file)));
+        }
+        let length = self.lengths.get(file)?.unwrap_or(0.0);
+        let edit = self.edits.get(file).copied().unwrap_or_default();
+        Some((edit.end.unwrap_or(length).min(length) - edit.start).max(0.0) / edit.speed.factor())
+    }
+
     pub fn totals(&self) -> Totals {
         let mut totals = Totals { bytes_now: 0, result: None, measured: 0 };
         let mut seconds = 0.0;
         for file in &self.files {
             totals.bytes_now += self.sizes.get(file).copied().unwrap_or(0);
-            if convert::is_photo(file) {
-                seconds += f64::from(self.seconds(file));
-                totals.measured += 1;
-            } else if let Some(length) = self.lengths.get(file) {
-                let edit = self.edits.get(file).copied().unwrap_or_default();
-                let length = length.unwrap_or(0.0);
-                seconds += (edit.end.unwrap_or(length).min(length) - edit.start).max(0.0) / edit.speed.factor();
+            if let Some(lasts) = self.part_seconds(file) {
+                seconds += lasts;
                 totals.measured += 1;
             }
         }
@@ -489,6 +497,7 @@ impl App {
         serde_json::json!({
             "files": files, "own_order": self.manual_order, "photo_seconds": self.photo_seconds,
             "music": self.music.as_ref().map(path), "music_volume": self.music_volume, "video_volume": self.video_volume,
+            "music_fade_in": self.music_fade_in, "music_fade_out": self.music_fade_out, "music_repeat": self.music_repeat,
             "title": self.title, "title_on_picture": self.title_on_picture, "fade": self.fade,
             "fill": self.fill, "combine": self.combine, "card_encode": self.card_encode,
         }).to_string()
@@ -529,6 +538,9 @@ impl App {
         self.music = value["music"].as_str().map(PathBuf::from).filter(|m| m.is_file());
         self.music_volume = number(&value["music_volume"], self.music_volume);
         self.video_volume = number(&value["video_volume"], self.video_volume);
+        self.music_fade_in = flag(&value["music_fade_in"], true);
+        self.music_fade_out = flag(&value["music_fade_out"], true);
+        self.music_repeat = flag(&value["music_repeat"], true);
         self.title = value["title"].as_str().unwrap_or_default().to_string();
         self.title_on_picture = flag(&value["title_on_picture"], false);
         self.fade = flag(&value["fade"], false);

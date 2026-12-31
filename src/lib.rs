@@ -5,5 +5,6 @@ pub mod photo;
 pub mod player;
 pub mod platform;
 pub mod thumbs;
+pub mod tunes;
 pub mod update;
 pub mod usb;

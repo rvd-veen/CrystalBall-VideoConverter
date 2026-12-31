@@ -122,3 +122,4 @@ When acting on this repository:
 
 MomentReel (earlier Memory Ball Video Maker, before that Crystal Ball Video Converter). The AppId stays, so that upgrades work. The repository keeps its old name until the owner renames it. The icon source is `assets/icon.svg`; sizes up to 32 px in `assets/MomentReel.ico` leave out the sun and mountains.
 - Order: `convert::moments` decides (camera date, file name, camera number, file date; estimates are marked). Never rearrange an order the user made.
+- Background music that ships with the app is synthesised in `src/tunes.rs`; never add recorded music without clear rights.
