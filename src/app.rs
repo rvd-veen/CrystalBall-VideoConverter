@@ -364,7 +364,7 @@ impl App {
             device: false,
             newer: None,
             gpu: true,
-            card_encode: false,
+            card_encode: true,
             made_by: None,
             watching: false,
             cancel: Arc::new(AtomicBool::new(false)),

@@ -117,7 +117,7 @@ Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte
 - **Muziek:** MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA, met apart volume voor muziek en video. Beveiligde muziek van streamingdiensten werkt niet.
 - **Tijdens het maken:** pauzeren, **stoppen en bewaren** wat klaar is, of annuleren. Je ziet snelheid en resterende tijd.
 - **Lukt een bestand niet** bij het samenvoegen, dan zie je waarom en kies je overslaan of stoppen. Tijdelijke bestanden worden opgeruimd.
-- **Videokaart:** helpt op Windows met het lezen van video's en kan, als je dat aanzet, ook de video maken. Lukt dat niet, dan doet de processor het (zie **Meer → Details**). Instellen onder **Meer instellingen**.
+- **Videokaart:** leest en maakt op Windows je video's, dat staat standaard aan. Lukt dat niet, dan doet de processor het (zie **Meer → Details**). Instellen onder **Meer instellingen**.
 - **Updates:** de app kijkt bij het starten of er een nieuwe versie is (uit te zetten onder **Meer**). Downloaden gebeurt alleen na jouw akkoord, en de installer wordt alleen gestart als de SHA-256 klopt met die op GitHub.
 - **Eerder gemaakt:** je video's in de bewaarmap terugzien en afspelen.
 - **Programma:** `%ProgramFiles%\MomentReel` (een update blijft in de map waar de app al staat)
@@ -233,7 +233,7 @@ Not every model has been tested and sellers may differ. Try one short video firs
 - **Music:** MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA, with separate volumes for music and video. Protected music from streaming services does not work.
 - **While making:** pause, **stop and keep** what is done, or cancel. Speed and time left are shown.
 - **A file that fails** while combining shows why, and you choose to skip it or stop. Temporary files are removed.
-- **Graphics card:** helps reading videos on Windows and, if you turn it on, can make the video too. If that fails, the processor does it (see **More → Details**). Set it under **More settings**.
+- **Graphics card:** reads and makes your videos on Windows, on by default. If that fails, the processor does it (see **More → Details**). Set it under **More settings**.
 - **Updates:** the app looks for a new version at start (turn this off under **More**). Nothing is downloaded without your yes, and the installer is only started when its SHA-256 matches the one on GitHub.
 - **Made earlier:** see and play the videos in your save folder.
 - **Program:** `%ProgramFiles%\MomentReel` (an update stays in the folder the app is already in)

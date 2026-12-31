@@ -501,7 +501,7 @@ impl App {
             "music": self.music.as_ref().map(path), "music_volume": self.music_volume, "video_volume": self.video_volume,
             "music_fade_in": self.music_fade_in, "music_fade_out": self.music_fade_out, "music_repeat": self.music_repeat,
             "title": self.title, "title_on_picture": self.title_on_picture, "fade": self.fade, "lively": self.lively,
-            "fill": self.fill, "combine": self.combine, "card_encode": self.card_encode,
+            "fill": self.fill, "combine": self.combine, "card_encoding": self.card_encode,
         }).to_string()
     }
 
@@ -549,7 +549,7 @@ impl App {
         self.lively = flag(&value["lively"], false);
         self.fill = flag(&value["fill"], false);
         self.combine = flag(&value["combine"], true);
-        self.card_encode = flag(&value["card_encode"], false);
+        self.card_encode = flag(&value["card_encoding"], true);
         self.list_changed();
         if !self.files.is_empty() {
             self.status = Msg::Restored(self.files.len());
