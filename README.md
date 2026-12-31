@@ -21,7 +21,11 @@
 
 Maak van losse video's en foto's één filmpje, met muziek, een titel en rustige overgangen. Kies waarvoor: een **memory ball** (*Crystal Ball*, *videobol*), **tv**, **telefoon** of **social media**.
 
-### ✨ Nieuw in 3.1
+### ✨ Nieuw in 3.2
+- **Slimme volgorde.** Vanzelf op opnamedatum, met een teken bij wat geschat is of afwijkt.
+- **Maak het levendig.** Eén schakelaar: rustige overgangen en foto's die langzaam bewegen.
+- **Muziek.** 10 muziekjes erbij, zacht beginnen en eindigen, en een balk die toont wat waar valt.
+- **Per bestand aanpassen.** Draaien, spiegelen, rechtzetten, inkorten, helderheid, snelheid en geluid.
 - **Eerst kiezen waarvoor.** Memory ball, Tv, Mobiel, Anders of Socials; de passende instellingen staan dan al ingevuld.
 - **Socials.** Kies het platform en het formaat staat goed.
 - **Controleren vóór het maken**, en met **Nieuwe video** begin je weer leeg.
@@ -133,7 +137,11 @@ De aanvraag bij het open-sourceprogramma van SignPath Foundation is niet geaccep
 
 Turn loose videos and photos into one movie, with music, a title and gentle transitions. Pick what it is for: a **memory ball** (*Crystal Ball*, *video orb*), **TV**, **phone** or **social media**.
 
-### ✨ New in 3.1
+### ✨ New in 3.2
+- **Smart order.** Sorted by when it was taken, with a mark on what is estimated or moved.
+- **Make it lively.** One switch: gentle transitions and slowly moving photos.
+- **Music.** Ten pieces included, fade in and out, and a bar showing what falls where.
+- **Change one file.** Turn, mirror, straighten, trim, brightness, speed and sound.
 - **Pick the use first.** Memory ball, TV, Mobile, Other or Socials; the matching settings are then filled in.
 - **Socials.** Pick the platform and the size is right.
 - **Check before making**, and **New video** starts over.

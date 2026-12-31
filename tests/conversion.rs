@@ -51,7 +51,8 @@ fn files(dir: &Path) -> Vec<PathBuf> {
 fn job(dir: &Path, sources: Vec<PathBuf>, fill: bool, combine: bool) -> Job {
     let destination = dir.join("out");
     std::fs::create_dir_all(&destination).unwrap();
-    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None, output: Output::BALL, control: Default::default(), gpu: true, encoders: Vec::new(), card_fails_at: None, edits: Vec::new(), fade: false, title: None, limit: None }
+    Job { sources, destination, temp: dir.join("temp"), fill, combine, seconds: Vec::new(), music: None, output: Output::BALL, control: Default::default(), gpu: true, encoders: Vec::new(), card_fails_at: None, edits: Vec::new(), fade: false,
+        motion: false, title: None, limit: None }
 }
 
 /// `rate` is empty for combined files: at each joint one frame lasts a few milliseconds longer
@@ -341,7 +342,7 @@ fn a_broken_file_can_be_skipped_or_stops_the_combined_video() {
             music: None,
             output: convert::Output::BALL,
             control: Default::default(),
-            gpu: true, encoders: Vec::new(), card_fails_at: None, edits: Vec::new(), fade: false, title: None, limit: None,
+            gpu: true, encoders: Vec::new(), card_fails_at: None, edits: Vec::new(), fade: false, motion: false, title: None, limit: None,
         };
         let mut asked = Vec::new();
         let events = Mutex::new(Vec::new());
@@ -631,4 +632,32 @@ fn music_starts_softly_and_may_end_before_the_video() {
     assert!((5.8..6.3).contains(&duration(&once)), "{}", duration(&once));
     assert!(loudness_at(&once, "0.3") > -30.0);
     assert!(loudness_at(&once, "3") < -60.0);
+}
+
+/// One frame as grey bytes.
+fn frame(path: &Path, at: &str) -> Vec<u8> {
+    Command::new(exe("ffmpeg")).args(["-loglevel", "error", "-ss", at, "-i"]).arg(path)
+        .args(["-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"]).output().unwrap().stdout
+}
+
+#[test]
+fn a_lively_photo_moves_and_keeps_its_time() {
+    let dir = temp();
+    let source = dir.join("bars.png");
+    assert!(Command::new(exe("ffmpeg")).args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=640x480", "-frames:v", "1"])
+        .arg(&source).status().unwrap().success());
+    let moved = |motion| {
+        let mut job = job(&dir, vec![source.clone()], false, false);
+        job.destination = dir.join(uuid::Uuid::new_v4().simple().to_string());
+        std::fs::create_dir_all(&job.destination).unwrap();
+        job.seconds = vec![3];
+        job.motion = motion;
+        run(&job, &AtomicBool::new(false));
+        let out = files(&job.destination)[0].clone();
+        assert!((2.8..3.3).contains(&duration(&out)), "{}", duration(&out));
+        let (first, last) = (frame(&out, "0"), frame(&out, "2.8"));
+        first.iter().zip(&last).map(|(a, b)| u64::from(a.abs_diff(*b))).sum::<u64>() / first.len() as u64
+    };
+    let (still, lively) = (moved(false), moved(true));
+    assert!(lively > still + 3, "{lively} {still}");
 }

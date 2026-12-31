@@ -250,6 +250,8 @@ pub struct App {
     pub more_edits: bool,
     pub more_music: bool,
     pub fade: bool,
+    /// Gentle transitions and photos that move.
+    pub lively: bool,
     pub title: String,
     pub title_on_picture: bool,
     pub title_open: bool,
@@ -298,6 +300,7 @@ impl App {
             more_edits: false,
             more_music: false,
             fade: false,
+            lively: false,
             title: String::new(),
             title_on_picture: false,
             title_open: false,
@@ -684,6 +687,7 @@ impl App {
             card_fails_at: None,
             edits: sources.iter().map(|f| self.edits.get(f).copied().unwrap_or_default()).collect(),
             fade: self.fade,
+            motion: self.lively,
             title: (self.combine && !self.title.trim().is_empty())
                 .then(|| convert::Title { text: self.title.clone(), on_picture: self.title_on_picture }),
             limit: None,

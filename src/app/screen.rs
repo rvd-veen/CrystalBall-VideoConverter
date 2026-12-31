@@ -657,6 +657,11 @@ impl App {
         if let Some(v) = setting(ui, self.t(Msg::Transition), self.fade, &choices) {
             self.fade = v;
         }
+        let label = self.t(Msg::Lively);
+        if switch(ui, &mut self.lively, &label).changed() {
+            self.fade = self.lively;
+        }
+        small(ui, self.t(Msg::LivelyHint));
     }
 
     /// What the chosen device calls for. Nothing is changed here; see `follow_advice`.

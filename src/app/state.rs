@@ -385,7 +385,8 @@ impl App {
         };
         self.format = convert::Output { width, height, quality };
         self.fill = false;
-        self.fade = fade;
+        // What was asked to be lively stays so.
+        self.fade = fade || self.lively;
         self.photo_seconds = seconds;
     }
 
@@ -441,6 +442,7 @@ impl App {
         self.format = convert::Output::BALL;
         self.fill = false;
         self.fade = false;
+        self.lively = false;
         self.photo_seconds = convert::PHOTO_SECONDS;
         self.status = Msg::Ready;
     }
@@ -498,7 +500,7 @@ impl App {
             "files": files, "own_order": self.manual_order, "photo_seconds": self.photo_seconds,
             "music": self.music.as_ref().map(path), "music_volume": self.music_volume, "video_volume": self.video_volume,
             "music_fade_in": self.music_fade_in, "music_fade_out": self.music_fade_out, "music_repeat": self.music_repeat,
-            "title": self.title, "title_on_picture": self.title_on_picture, "fade": self.fade,
+            "title": self.title, "title_on_picture": self.title_on_picture, "fade": self.fade, "lively": self.lively,
             "fill": self.fill, "combine": self.combine, "card_encode": self.card_encode,
         }).to_string()
     }
@@ -544,6 +546,7 @@ impl App {
         self.title = value["title"].as_str().unwrap_or_default().to_string();
         self.title_on_picture = flag(&value["title_on_picture"], false);
         self.fade = flag(&value["fade"], false);
+        self.lively = flag(&value["lively"], false);
         self.fill = flag(&value["fill"], false);
         self.combine = flag(&value["combine"], true);
         self.card_encode = flag(&value["card_encode"], false);
