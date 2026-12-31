@@ -57,6 +57,7 @@ Maak van losse video's en foto's één filmpje, met muziek, een titel en rustige
 | 🌙 **Sfeer** | Rustige overgang via zwart, een titel aan het begin (tot 40 tekens) en je eigen muziek. |
 | 👀 **Eerst kijken** | Video's en foto's bekijken in de app, met een proefje van het begin. |
 | 📐 **Passend beeld** | Alles zichtbaar met zwarte randen, of het scherm vol. |
+| 🔍 **Scherp** | Van 480 × 480 tot 2K en 4K, met advies welk formaat bij je bestanden past. |
 | 🎨 **Zoals jij wilt** | Licht of donker, grotere tekst, lijst of plaatjes, Nederlands of Engels (onder **Meer**). |
 | 🖥️ **Elk scherm** | Breed, staand of een klein venster, met knoppen die ook met je vinger goed te raken zijn. |
 
@@ -149,6 +150,7 @@ Turn loose videos and photos into one movie, with music, a title and gentle tran
 | 🌙 **Atmosphere** | A gentle transition through black, a title at the start (up to 40 characters) and your own music. |
 | 👀 **Look first** | Watch videos and photos inside the app, with a sample of the start. |
 | 📐 **A picture that fits** | Show everything with black bars, or fill the screen. |
+| 🔍 **Sharp** | From 480 × 480 up to 2K and 4K, with advice on the size that suits your files. |
 | 🎨 **Your way** | Light or dark, larger text, list or pictures, Dutch or English (under **More**). |
 | 🖥️ **Any screen** | Wide, upright or a small window, with buttons that are easy to hit with a finger. |
 
