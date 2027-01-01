@@ -355,13 +355,22 @@ fn thumbnail(ui: &mut egui::Ui, texture: Option<&egui::TextureHandle>, video: bo
     response
 }
 
+/// A round button with a chevron, drawn here because the font has no arrows.
+fn arrow(ui: &mut egui::Ui, down: f32) -> egui::Response {
+    let response = ui.add_sized([36.0, 36.0], egui::Button::new(""));
+    let c = response.rect.center();
+    let points = vec![c + egui::vec2(-6.0, -3.0 * down), c + egui::vec2(0.0, 3.0 * down), c + egui::vec2(6.0, -3.0 * down)];
+    ui.painter().add(egui::Shape::line(points, egui::Stroke::new(2.0, sub(ui))));
+    response
+}
+
 /// A list line. With `drag`, it can be picked up and moved.
-fn row(ui: &mut egui::Ui, drag: Option<usize>, selected: bool, item: Item, clicked: &mut bool, check: Option<&mut bool>) -> egui::Response {
+fn row(ui: &mut egui::Ui, drag: Option<usize>, selected: bool, item: Item, clicked: &mut bool, check: Option<&mut bool>, place: usize, moved: &mut isize) -> egui::Response {
     let fill = if selected { selected_fill(ui) } else { egui::Color32::TRANSPARENT };
     egui::Frame::NONE.fill(fill).corner_radius(14).inner_margin(egui::Margin::symmetric(6, 4)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
-            ui.set_height(40.0);
+            ui.set_height(72.0);
             if let Some(check) = check {
                 let response = ui.checkbox(check, "");
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::CheckBox, true, &item.name));
@@ -374,14 +383,27 @@ fn row(ui: &mut egui::Ui, drag: Option<usize>, selected: bool, item: Item, click
                 }
                 handle
             });
-            *clicked |= thumbnail(ui, item.picture.as_ref(), item.video, 40.0, egui::Sense::click()).clicked();
+            if place > 0 {
+                let number = egui::RichText::new(place.to_string()).color(sub(ui));
+                ui.add_sized([24.0, 24.0], egui::Label::new(number));
+            }
+            *clicked |= thumbnail(ui, item.picture.as_ref(), item.video, 72.0, egui::Sense::click()).clicked();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let color = if item.warn { amber(ui) } else { sub(ui) };
-                ui.label(egui::RichText::new(&item.note).small().color(color)).on_hover_text(&item.full);
-                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                if drag.is_some() {
+                    if arrow(ui, 1.0).clicked() {
+                        *moved = 1;
+                    }
+                    if arrow(ui, -1.0).clicked() {
+                        *moved = -1;
+                    }
+                }
+                ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                     let sense = if drag.is_some() { egui::Sense::click_and_drag() } else { egui::Sense::click() };
+                    ui.add_space(14.0);
                     let label = ui.add(egui::Label::new(item.name.as_str()).truncate().selectable(false).sense(sense))
                         .on_hover_text(&item.full);
+                    let color = if item.warn { amber(ui) } else { sub(ui) };
+                    ui.add(egui::Label::new(egui::RichText::new(&item.note).small().color(color)).truncate()).on_hover_text(&item.full);
                     *clicked |= label.clicked();
                     let (Some(index), Some(handle)) = (drag, grip) else { return };
                     let source = handle | label;
@@ -529,7 +551,7 @@ impl App {
         let main = !self.details && self.showing.is_none() && !self.title_open && self.selected.is_none();
         ui.horizontal(|ui| {
             if main {
-                title_text(ui, self.t(Msg::YourVideo));
+                title_text(ui, self.t(Msg::Purpose));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| self.menu(ui, ctx));
         });
@@ -631,7 +653,6 @@ impl App {
 
     /// What the video is for and how it looks.
     fn look_part(&mut self, ui: &mut egui::Ui) {
-        ui.label(egui::RichText::new(self.t(Msg::Purpose)).strong());
         let names = [(Purpose::Ball, "Memory ball".to_string()), (Purpose::Tv, self.t(Msg::ForTv)),
             (Purpose::Mobile, self.t(Msg::ForPhone)), (Purpose::Other, self.t(Msg::ForOther)), (Purpose::Social, "Socials".to_string())];
         if let Some(chosen) = tiles(ui, self.purpose, &names) {
@@ -1617,12 +1638,19 @@ impl App {
                 if odd {
                     note = format!("{} · {note}", self.t(Msg::NotByDate));
                 }
+                if let Some(length) = self.lengths.get(file).copied().flatten().filter(|_| !photo) {
+                    note = format!("{} · {note}", clock(length.round()).trim_end_matches(".0"));
+                }
                 let item = Item { warn: odd || unsure, name: convert::file_name(file), full: format!("{}\n{hint}", file.display()), note, picture: pictures[i].clone(), video: !photo };
                 let mut clicked = false;
                 let mut checked = self.checked.contains(file);
                 let movable = idle && search.is_empty() && !self.selecting;
+                let mut step = 0;
                 let line = row(ui, movable.then_some(i), self.selected.as_ref() == Some(file), item, &mut clicked,
-                    self.selecting.then_some(&mut checked));
+                    self.selecting.then_some(&mut checked), i + 1, &mut step);
+                if step != 0 {
+                    drag = i.checked_add_signed(step).map(|to| (i, to));
+                }
                 if self.selecting {
                     if clicked {
                         checked = !checked;
@@ -1729,7 +1757,7 @@ impl App {
             for (i, (file, date)) in files.iter().enumerate() {
                 let item = Item { warn: false, name: convert::file_name(file), full: file.display().to_string(), note: self.date(*date), picture: pictures[i].clone(), video: true };
                 let mut clicked = false;
-                row(ui, None, self.showing.as_ref() == Some(file), item, &mut clicked, None);
+                row(ui, None, self.showing.as_ref() == Some(file), item, &mut clicked, None, 0, &mut 0);
                 if clicked {
                     play = Some(file.clone());
                 }
