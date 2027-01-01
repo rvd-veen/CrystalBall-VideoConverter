@@ -71,10 +71,18 @@ pub enum Shape {
     Grid,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum TextSize {
+    Small,
+    #[default]
+    Normal,
+    Large,
+}
+
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct Settings {
     pub theme: ThemeChoice,
-    pub big: bool,
+    pub text: TextSize,
     pub shape: Shape,
     /// Width of the settings column; 0 until the user drags it.
     pub side: u32,
@@ -98,10 +106,20 @@ pub fn load(folders: &Folders) -> (Settings, Option<Lang>) {
     let text = |key: &str| value.get(key).and_then(|v| v.as_str()).unwrap_or_default().to_string();
     let settings = Settings {
         theme: match text("theme").as_str() { "light" => ThemeChoice::Light, "dark" => ThemeChoice::Dark, _ => ThemeChoice::System },
-        big: value.get("large_text").and_then(|v| v.as_bool()).unwrap_or(false),
+        // "large_text" is from before there were three sizes.
+        text: match (text("text_size").as_str(), value.get("large_text").and_then(|v| v.as_bool())) {
+            ("small", _) => TextSize::Small,
+            ("large", _) | ("", Some(true)) => TextSize::Large,
+            _ => TextSize::Normal,
+        },
         no_start_check: !value.get("check_updates").and_then(|v| v.as_bool()).unwrap_or(true),
         side: value.get("side_width").and_then(|v| v.as_u64()).unwrap_or(0).min(4000) as u32,
-        shape: match text("files").as_str() { "list" => Shape::List, "pictures" => Shape::Grid, _ => Shape::Auto },
+        // "view" replaced "files" when the list became the usual view.
+        shape: match (text("view").as_str(), text("files").as_str()) {
+            ("auto", _) => Shape::Auto,
+            ("pictures", _) | ("", "pictures") => Shape::Grid,
+            _ => Shape::List,
+        },
     };
     let lang = match text("language").as_str() { "en" => Some(Lang::En), "nl" => Some(Lang::Nl), _ => None };
     (settings, lang)
@@ -172,10 +190,10 @@ impl App {
         if self.saved.is_some() {
             let value = serde_json::json!({
                 "theme": match now.0.theme { ThemeChoice::System => "system", ThemeChoice::Light => "light", ThemeChoice::Dark => "dark" },
-                "large_text": now.0.big,
+                "text_size": match now.0.text { TextSize::Small => "small", TextSize::Normal => "normal", TextSize::Large => "large" },
                 "side_width": now.0.side,
                 "check_updates": !now.0.no_start_check,
-                "files": match now.0.shape { Shape::Auto => "auto", Shape::List => "list", Shape::Grid => "pictures" },
+                "view": match now.0.shape { Shape::Auto => "auto", Shape::List => "list", Shape::Grid => "pictures" },
                 "language": if now.1 == Lang::En { "en" } else { "nl" },
             });
             let _ = std::fs::write(settings_file(&self.folders), value.to_string());
@@ -355,6 +373,19 @@ impl App {
             .filter_map(|f| self.dims.get(f).copied().flatten().map(|(w, h)| (convert::is_photo(f), w, h)))
             .collect();
         convert::recommended(&known)
+    }
+
+    /// When every file has to be blown up to the chosen size, the largest of them.
+    pub fn enlarged_from(&self) -> Option<(u32, u32)> {
+        let known: Vec<_> = self.files.iter().filter_map(|f| self.dims.get(f).copied().flatten()).collect();
+        let grows = |&(w, h): &(u32, u32)| (self.format.width as f32 / w as f32).min(self.format.height as f32 / h as f32) > 1.05;
+        known.iter().all(grows).then(|| known.iter().copied().max_by_key(|&(w, h)| w as u64 * h as u64)).flatten()
+    }
+
+    /// Whether a higher quality is chosen for material that is not sharp itself.
+    pub fn quality_wasted(&self) -> bool {
+        let known: Vec<_> = self.files.iter().filter_map(|f| self.dims.get(f).copied().flatten()).collect();
+        self.format.quality != convert::Quality::Normal && !known.is_empty() && known.iter().all(|&(w, h)| w.min(h) < 720)
     }
 
     /// The advice, put in terms of the chosen device.

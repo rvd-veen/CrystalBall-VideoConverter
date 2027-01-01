@@ -356,16 +356,26 @@ fn thumbnail(ui: &mut egui::Ui, texture: Option<&egui::TextureHandle>, video: bo
 }
 
 /// A round button with a chevron, drawn here because the font has no arrows.
-fn arrow(ui: &mut egui::Ui, down: f32) -> egui::Response {
-    let response = ui.add_sized([36.0, 36.0], egui::Button::new(""));
+fn arrow(ui: &mut egui::Ui, down: f32, enabled: bool, name: &str) -> egui::Response {
+    let response = ui.add_enabled_ui(enabled, |ui| ui.add_sized([36.0, 36.0], egui::Button::new(""))).inner.on_hover_text(name);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, name));
     let c = response.rect.center();
     let points = vec![c + egui::vec2(-6.0, -3.0 * down), c + egui::vec2(0.0, 3.0 * down), c + egui::vec2(6.0, -3.0 * down)];
-    ui.painter().add(egui::Shape::line(points, egui::Stroke::new(2.0, sub(ui))));
+    ui.painter().add(egui::Shape::line(points, egui::Stroke::new(2.0, sub(ui).gamma_multiply(if enabled { 1.0 } else { 0.3 }))));
     response
 }
 
+/// The buttons that move a line one place.
+struct Arrows {
+    first: bool,
+    last: bool,
+    up: String,
+    down: String,
+}
+
 /// A list line. With `drag`, it can be picked up and moved.
-fn row(ui: &mut egui::Ui, drag: Option<usize>, selected: bool, item: Item, clicked: &mut bool, check: Option<&mut bool>, place: usize, moved: &mut isize) -> egui::Response {
+#[allow(clippy::too_many_arguments)]
+fn row(ui: &mut egui::Ui, drag: Option<usize>, selected: bool, item: Item, clicked: &mut bool, check: Option<&mut bool>, place: usize, arrows: Option<Arrows>, moved: &mut isize) -> egui::Response {
     let fill = if selected { selected_fill(ui) } else { egui::Color32::TRANSPARENT };
     egui::Frame::NONE.fill(fill).corner_radius(14).inner_margin(egui::Margin::symmetric(6, 4)).show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -389,11 +399,11 @@ fn row(ui: &mut egui::Ui, drag: Option<usize>, selected: bool, item: Item, click
             }
             *clicked |= thumbnail(ui, item.picture.as_ref(), item.video, 72.0, egui::Sense::click()).clicked();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if drag.is_some() {
-                    if arrow(ui, 1.0).clicked() {
+                if let Some(arrows) = arrows {
+                    if arrow(ui, 1.0, !arrows.last, &arrows.down).clicked() {
                         *moved = 1;
                     }
-                    if arrow(ui, -1.0).clicked() {
+                    if arrow(ui, -1.0, !arrows.first, &arrows.up).clicked() {
                         *moved = -1;
                     }
                 }
@@ -539,7 +549,11 @@ impl App {
             ThemeChoice::Light => egui::ThemePreference::Light,
             ThemeChoice::Dark => egui::ThemePreference::Dark,
         });
-        let zoom = if self.settings.big { 1.2 } else { 1.0 };
+        let zoom = match self.settings.text {
+            TextSize::Small => 0.9,
+            TextSize::Normal => 1.0,
+            TextSize::Large => 1.2,
+        };
         if (ctx.zoom_factor() - zoom).abs() > 0.01 {
             ctx.set_zoom_factor(zoom);
         }
@@ -566,9 +580,9 @@ impl App {
             if let Some(v) = setting(ui, self.t(Msg::Colour), self.settings.theme, &choices) {
                 self.settings.theme = v;
             }
-            let choices = [(false, self.t(Msg::QualityNormal)), (true, self.t(Msg::Large))];
-            if let Some(v) = setting(ui, self.t(Msg::TextSize), self.settings.big, &choices) {
-                self.settings.big = v;
+            let choices = [(TextSize::Small, self.t(Msg::Small)), (TextSize::Normal, self.t(Msg::QualityNormal)), (TextSize::Large, self.t(Msg::Large))];
+            if let Some(v) = setting(ui, self.t(Msg::TextSize), self.settings.text, &choices) {
+                self.settings.text = v;
             }
             let choices = [(Shape::Auto, self.t(Msg::Automatic)), (Shape::List, self.t(Msg::AsList)), (Shape::Grid, self.t(Msg::AsPictures))];
             if let Some(v) = setting(ui, self.t(Msg::ShowFiles), self.settings.shape, &choices) {
@@ -776,6 +790,16 @@ impl App {
         let choices = [convert::Quality::Normal, convert::Quality::High, convert::Quality::Best].map(|q| (q, self.t(quality_name(q))));
         if let Some(q) = setting(ui, self.t(Msg::QualityLabel), self.format.quality, &choices) {
             self.format.quality = q;
+        }
+        // Never sharper than the original; say so before a needlessly large file is made.
+        let note = match self.enlarged_from() {
+            Some((w, h)) => Some(Msg::Enlarged(w, h)),
+            None => self.quality_wasted().then_some(Msg::QualityWasted),
+        };
+        if let Some(note) = note {
+            let color = amber(ui);
+            let text = egui::RichText::new(self.t(note)).small().color(color);
+            ui.add(egui::Label::new(text).wrap());
         }
     }
 
@@ -1646,8 +1670,9 @@ impl App {
                 let mut checked = self.checked.contains(file);
                 let movable = idle && search.is_empty() && !self.selecting;
                 let mut step = 0;
+                let arrows = movable.then(|| Arrows { first: i == 0, last: i + 1 == files.len(), up: self.t(Msg::MoveUp), down: self.t(Msg::MoveDown) });
                 let line = row(ui, movable.then_some(i), self.selected.as_ref() == Some(file), item, &mut clicked,
-                    self.selecting.then_some(&mut checked), i + 1, &mut step);
+                    self.selecting.then_some(&mut checked), i + 1, arrows, &mut step);
                 if step != 0 {
                     drag = i.checked_add_signed(step).map(|to| (i, to));
                 }
@@ -1757,7 +1782,7 @@ impl App {
             for (i, (file, date)) in files.iter().enumerate() {
                 let item = Item { warn: false, name: convert::file_name(file), full: file.display().to_string(), note: self.date(*date), picture: pictures[i].clone(), video: true };
                 let mut clicked = false;
-                row(ui, None, self.showing.as_ref() == Some(file), item, &mut clicked, None, 0, &mut 0);
+                row(ui, None, self.showing.as_ref() == Some(file), item, &mut clicked, None, 0, None, &mut 0);
                 if clicked {
                     play = Some(file.clone());
                 }

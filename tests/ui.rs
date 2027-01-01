@@ -43,7 +43,7 @@ fn every_control_is_shown_in_both_languages() {
         h.run();
         h.get_by_label(&Msg::MoreSettings.text(lang)).click();
         h.run();
-        for msg in [Msg::Help, Msg::YourVideo, Msg::Purpose, Msg::ForTv, Msg::ForPhone, Msg::Picture, Msg::Transition, Msg::AddTitle, Msg::ChooseMusic,
+        for msg in [Msg::Help, Msg::Purpose, Msg::ForTv, Msg::ForPhone, Msg::Picture, Msg::Transition, Msg::AddTitle, Msg::ChooseMusic,
             Msg::SelectVideos, Msg::Change, Msg::Fit, Msg::Fill, Msg::Combine, Msg::Start, Msg::Copy, Msg::DropHere, Msg::Ready] {
             h.get_by_label(&msg.text(lang));
         }
@@ -77,7 +77,7 @@ fn the_window_adapts_to_its_size() {
             h2.run();
             let make = h2.get_by_label("Maak video…").rect();
             assert!(make.min.x >= 0.0 && make.max.x <= w && make.max.y <= h, "{w}x{h}: {make:?}");
-            h2.get_by_label("Meer");
+            h2.get_by_label("Instellingen");
         }
     }
 }
@@ -322,7 +322,7 @@ fn several_files_can_be_removed_at_once() {
     let mut h = harness(a);
     h.get_by_label("Choose several").click();
     h.run();
-    h.get_by_label("All").click();
+    h.get_by_label("Select all").click();
     h.run();
     h.get_by_label("Remove 2 from the list").click();
     h.run();
@@ -331,17 +331,17 @@ fn several_files_can_be_removed_at_once() {
 
 #[test]
 fn theme_and_text_size_are_kept_for_the_next_start() {
-    use momentreel::app::{load, ThemeChoice};
+    use momentreel::app::{load, TextSize, ThemeChoice};
     let dir = std::env::temp_dir().join(format!("cbvc-ui-{}", uuid::Uuid::new_v4().simple()));
     let folders = Folders { temp: dir.join("temp"), output: dir.join("out"), old_outputs: Vec::new(), videos: None, install: dir.clone() };
     let mut h = harness(App::new(Lang::En, folders.clone()));
     h.run();
     assert!(!dir.join("settings.json").exists(), "nothing is written without a change");
     h.state_mut().settings.theme = ThemeChoice::Dark;
-    h.state_mut().settings.big = true;
+    h.state_mut().settings.text = TextSize::Small;
     h.run();
     let (settings, lang) = load(&folders);
-    assert_eq!((settings.theme, settings.big, lang), (ThemeChoice::Dark, true, Some(Lang::En)));
+    assert_eq!((settings.theme, settings.text, lang), (ThemeChoice::Dark, TextSize::Small, Some(Lang::En)));
 }
 
 #[test]
@@ -411,7 +411,7 @@ fn the_taskbar_follows_the_work_and_the_size_is_shown() {
     assert_eq!(totals.result, Some((664_000, 4.0)));
     let mut h = harness(a);
     h.run();
-    h.get_by_label("nu samen 3 MB");
+    h.get_by_label("bestanden 3 MB");
     h.get_by_label("Je video: ongeveer 1 MB, speelduur 0:04");
 }
 
@@ -580,4 +580,28 @@ fn another_order_is_shown_and_can_be_put_back() {
     h.run();
     assert_eq!(h.state().files, files);
     h.get_by_label(&Msg::AllByDate.text(Lang::En));
+}
+
+#[test]
+fn a_size_above_the_originals_is_pointed_out() {
+    let (mut a, dir) = app(Lang::Nl);
+    std::fs::create_dir_all(&dir).unwrap();
+    let small = dir.join("small.png");
+    assert!(std::process::Command::new(if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" })
+        .args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=640x480", "-frames:v", "1"]).arg(&small).status().unwrap().success());
+    a.add_files(vec![small]);
+    let mut h = harness(a);
+    for _ in 0..200 {
+        h.step();
+        if h.state().advice().is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert_eq!(h.state().enlarged_from(), None, "the memory ball is smaller than the photo");
+    h.state_mut().format.width = 1920;
+    h.state_mut().format.height = 1080;
+    assert_eq!(h.state().enlarged_from(), Some((640, 480)));
+    h.state_mut().format.quality = momentreel::convert::Quality::Best;
+    assert!(h.state().quality_wasted());
 }

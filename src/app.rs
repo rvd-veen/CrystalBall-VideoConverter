@@ -7,7 +7,7 @@ use crate::{platform, thumbs, update, usb};
 mod screen;
 mod state;
 pub use screen::setup_style;
-pub use state::{load, Platform, PLATFORMS, Purpose, Settings, Shape, ThemeChoice, hand_over};
+pub use state::{load, Platform, PLATFORMS, Purpose, Settings, Shape, TextSize, ThemeChoice, hand_over};
 use eframe::egui;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;

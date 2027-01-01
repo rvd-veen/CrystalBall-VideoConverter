@@ -139,7 +139,7 @@ Click $p 'OK'
 Assert (@(Outputs).Count -eq $before + 1) 'photo and video combined'
 
 
-Click $p 'Meer instellingen'
+Click $p 'Geavanceerd'
 foreach ($pair in @(@("+ Voeg toe", "Selecteer video's en foto's"), @('Wijzigen', "Kies de map waarin de omgezette video's worden opgeslagen"))) {
     Click $p $pair[0]
     $dialog = Find $p $pair[1]
@@ -171,7 +171,7 @@ try {
 } finally { subst X: /D }
 
 Write-Host '--- manual update check against GitHub'
-Click $p 'Meer'
+Click $p 'Instellingen'
 Click $p 'Zoek naar updates'
 $version = [regex]::Match((Split-Path $Installer -Leaf), '\d+\.\d+\.\d+').Value
 Find $p "Je gebruikt al de nieuwste versie ($version)." 40 | Out-Null

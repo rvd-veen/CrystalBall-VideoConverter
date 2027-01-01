@@ -23,13 +23,21 @@ Liever in de browser, op je eigen server? / Rather in the browser, on your own s
 
 Maak van losse video's en foto's één filmpje, met muziek, een titel en vloeiende overgangen. Kies waarvoor: een **memory ball** (*Crystal Ball*, *videobol*), **tv**, **telefoon** of **social media**.
 
+### ✨ Nieuw in 3.4
+
+- **Lijst als standaard**, met grotere plaatjes, nummer, duur en datum. Liever tegels? Kies dat onder **Instellingen**.
+- **Pijltjes om de volgorde te veranderen**; slepen kan ook nog.
+- **Duidelijkere namen:** *Instellingen*, *Geavanceerd* en *Waar is je video voor?*
+- **Tekst klein, normaal of groot.**
+- **Eerlijk kwaliteitsadvies:** de app zegt het als groter of hoger niets scherper maakt.
+
 ### ✨ Nieuw in 3.3
 
 - **Vloeiende overgangen, zoals een regisseur.** Beelden lopen in elkaar over; zit er meer dan zes uur tussen, dan gaat het eerst even naar zwart. Kies anders "Via zwart" of "Geen".
 - **Geluid in balans.** Alle video's klinken ongeveer even hard, en de muziek gaat zachter als je in de video stemmen of andere geluiden hoort. Allebei uit te zetten.
 - **Stijl kiezen** voor de hele video: Origineel, Levendig, Warm, Koel, Zwart-wit of Nostalgie, met een voorbeeld van je eigen foto.
 - **Eigen foto achter de titel**, naast zwart en het eerste beeld.
-- **De videokaart maakt standaard de video** (Windows). Hapert je video, zet dit dan uit onder **Meer instellingen**.
+- **De videokaart maakt standaard de video** (Windows). Hapert je video, zet dit dan uit onder **Geavanceerd**.
 - Op een niet-Nederlands systeem start de app in het Engels.
 
 ### ✨ Nieuw in 3.2
@@ -51,7 +59,7 @@ Maak van losse video's en foto's één filmpje, met muziek, een titel en vloeien
 
 ### 📸 Zo ziet het eruit
 
-**1. Je overzicht.** Links je video's en foto's als genummerde plaatjes met speelduur, rechts hoe de video wordt. Sleep om de volgorde te veranderen. Onderaan maak je eerst een korte demo of meteen de video. Met **Nieuwe video** begin je weer leeg.
+**1. Je overzicht.** Links je video's en foto's als genummerde lijst met plaatjes en speelduur, rechts hoe de video wordt. Verander de volgorde met de pijltjes of door te slepen. Onderaan maak je eerst een korte demo of meteen de video. Met **Nieuwe video** begin je weer leeg.
 
 <p align="center"><img src="docs/screenshots/nl-overview.png" width="760" alt="Hoofdscherm met vier video's en foto's en rechts de keuzes"></p>
 
@@ -92,7 +100,7 @@ Er zitten 10 muziekjes bij (Zonnig, Rustig, Feest, Avontuur, Warm, Dromerig, Spe
 | 👀 **Eerst kijken** | Video's en foto's bekijken in de app, met een korte demo van het begin. |
 | 📐 **Passend beeld** | *Alles zien* met zwarte randen, of *Vullen*. |
 | 🔍 **Scherp** | Van 480 × 480 tot 2K en 4K, met advies welk formaat bij je bestanden past. |
-| 🎨 **Zoals jij wilt** | Licht of donker, grotere tekst, lijst of plaatjes, Nederlands of Engels (onder **Meer**). |
+| 🎨 **Zoals jij wilt** | Licht of donker, tekst klein, normaal of groot, lijst of tegels, Nederlands of Engels (onder **Instellingen**). |
 | 🖥️ **Elk scherm** | Breed, staand of een klein venster, met knoppen die ook met je vinger goed te raken zijn. |
 
 **Je eigen video's en foto's worden nooit gewijzigd of verwijderd.** Bestaande bestanden worden nooit overschreven.
@@ -128,8 +136,8 @@ Niet elk model is getest en verkopers kunnen afwijken. Probeer eerst één korte
 - **Muziek:** MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA, met apart volume voor muziek en video. Beveiligde muziek van streamingdiensten werkt niet.
 - **Tijdens het maken:** pauzeren, **stoppen en bewaren** wat klaar is, of annuleren. Je ziet snelheid en resterende tijd.
 - **Lukt een bestand niet** bij het samenvoegen, dan zie je waarom en kies je overslaan of stoppen. Tijdelijke bestanden worden opgeruimd.
-- **Videokaart:** leest en maakt op Windows je video's, dat staat standaard aan. Lukt dat niet, dan doet de processor het (zie **Meer → Details**). Instellen onder **Meer instellingen**.
-- **Updates:** de app kijkt bij het starten of er een nieuwe versie is (uit te zetten onder **Meer**). Downloaden gebeurt alleen na jouw akkoord, en de installer wordt alleen gestart als de SHA-256 klopt met die op GitHub.
+- **Videokaart:** leest en maakt op Windows je video's, dat staat standaard aan. Lukt dat niet, dan doet de processor het (zie **Instellingen → Details**). Instellen onder **Geavanceerd**.
+- **Updates:** de app kijkt bij het starten of er een nieuwe versie is (uit te zetten onder **Instellingen**). Downloaden gebeurt alleen na jouw akkoord, en de installer wordt alleen gestart als de SHA-256 klopt met die op GitHub.
 - **Eerder gemaakt:** je video's in de bewaarmap terugzien en afspelen.
 - **Programma:** `%ProgramFiles%\MomentReel` (een update blijft in de map waar de app al staat)
 - **Tijdelijke bestanden:** `%LOCALAPPDATA%\MomentReel\Temp`
@@ -148,13 +156,21 @@ De aanvraag bij het open-sourceprogramma van SignPath Foundation is niet geaccep
 
 Turn loose videos and photos into one movie, with music, a title and smooth transitions. Pick what it is for: a **memory ball** (*Crystal Ball*, *video orb*), **TV**, **phone** or **social media**.
 
+### ✨ New in 3.4
+
+- **The list is the usual view**, with larger pictures, number, length and date. Rather have tiles? Pick them under **Settings**.
+- **Arrows to change the order**; dragging still works.
+- **Clearer names:** *Settings*, *Advanced* and *What is your video for?*
+- **Small, normal or large text.**
+- **Honest quality advice:** the app says so when larger or higher does not make it any sharper.
+
 ### ✨ New in 3.3
 
 - **Smooth transitions, like a director.** Pictures flow into each other; more than six hours apart, it goes to black first. Or choose "Through black" or "None".
 - **Balanced sound.** All videos sound about equally loud, and the music goes down when voices or other sounds are heard in the video. Both can be turned off.
 - **Pick a style** for the whole video: Original, Vivid, Warm, Cool, Mono or Nostalgia, previewed on your own picture.
 - **Your own photo behind the title**, besides black and the first picture.
-- **The graphics card makes the video by default** (Windows). If your video stutters, turn it off under **More settings**.
+- **The graphics card makes the video by default** (Windows). If your video stutters, turn it off under **Advanced**.
 - On a system that is not Dutch, the app starts in English.
 
 ### ✨ New in 3.2
@@ -176,7 +192,7 @@ Turn loose videos and photos into one movie, with music, a title and smooth tran
 
 ### 📸 What it looks like
 
-**1. Your overview.** Videos and photos on the left as numbered thumbnails with their duration, how your video will be made on the right. Drag to change the order. At the bottom, watch a short demo first or make the video straight away.
+**1. Your overview.** Videos and photos on the left as a numbered list with pictures and duration, how your video will be made on the right. Change the order with the arrows or by dragging. At the bottom, watch a short demo first or make the video straight away.
 
 <p align="center"><img src="docs/screenshots/en-overview.png" width="760" alt="Main window with four videos and photos and the choices on the right"></p>
 
@@ -217,7 +233,7 @@ Ten pieces come with the app (Sunny, Calm, Party, Adventure, Warm, Dreamy, Playf
 | 👀 **Look first** | Watch videos and photos inside the app, with a short demo of the start. |
 | 📐 **A picture that fits** | *Show all* with black bars, or *Fill*. |
 | 🔍 **Sharp** | From 480 × 480 up to 2K and 4K, with advice on the size that suits your files. |
-| 🎨 **Your way** | Light or dark, larger text, list or pictures, Dutch or English (under **More**). |
+| 🎨 **Your way** | Light or dark, small, normal or large text, list or tiles, Dutch or English (under **Settings**). |
 | 🖥️ **Any screen** | Wide, upright or a small window, with buttons that are easy to hit with a finger. |
 
 **Your own videos and photos are never changed or deleted.** Existing files are never overwritten.
@@ -253,8 +269,8 @@ Not every model has been tested and sellers may differ. Try one short video firs
 - **Music:** MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, WMA, with separate volumes for music and video. Protected music from streaming services does not work.
 - **While making:** pause, **stop and keep** what is done, or cancel. Speed and time left are shown.
 - **A file that fails** while combining shows why, and you choose to skip it or stop. Temporary files are removed.
-- **Graphics card:** reads and makes your videos on Windows, on by default. If that fails, the processor does it (see **More → Details**). Set it under **More settings**.
-- **Updates:** the app looks for a new version at start (turn this off under **More**). Nothing is downloaded without your yes, and the installer is only started when its SHA-256 matches the one on GitHub.
+- **Graphics card:** reads and makes your videos on Windows, on by default. If that fails, the processor does it (see **Settings → Details**). Set it under **Advanced**.
+- **Updates:** the app looks for a new version at start (turn this off under **Settings**). Nothing is downloaded without your yes, and the installer is only started when its SHA-256 matches the one on GitHub.
 - **Made earlier:** see and play the videos in your save folder.
 - **Program:** `%ProgramFiles%\MomentReel` (an update stays in the folder the app is already in)
 - **Temporary files:** `%LOCALAPPDATA%\MomentReel\Temp`
