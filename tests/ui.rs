@@ -584,11 +584,17 @@ fn another_order_is_shown_and_can_be_put_back() {
 
 #[test]
 fn a_size_above_the_originals_is_pointed_out() {
-    let (mut a, dir) = app(Lang::Nl);
+    // The build machine has FFmpeg only in the folder that FFMPEG_DIR names, laid out as installed.
+    let bin = std::env::var_os("FFMPEG_DIR").map(std::path::PathBuf::from);
+    let dir = std::env::temp_dir().join(format!("cbvc-ui-{}", uuid::Uuid::new_v4().simple()));
+    let install = bin.as_deref().and_then(|b| b.parent()?.parent()).map_or_else(|| dir.clone(), Into::into);
+    let folders = Folders { temp: dir.join("temp"), output: dir.join("out"), old_outputs: Vec::new(), videos: None, install };
+    let mut a = App::new(Lang::Nl, folders);
     std::fs::create_dir_all(&dir).unwrap();
     let small = dir.join("small.png");
-    assert!(std::process::Command::new(if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" })
-        .args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=640x480", "-frames:v", "1"]).arg(&small).status().unwrap().success());
+    let ffmpeg = bin.map_or_else(|| "ffmpeg".into(), |b| b.join(format!("ffmpeg{}", std::env::consts::EXE_SUFFIX)));
+    assert!(std::process::Command::new(ffmpeg)
+        .args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=640x480", "-frames:v", "1", "-update", "1"]).arg(&small).status().unwrap().success());
     a.add_files(vec![small]);
     let mut h = harness(a);
     for _ in 0..200 {
